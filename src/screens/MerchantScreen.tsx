@@ -864,12 +864,22 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
       {exit}
     </Regroup>
   )
+  // The least brings the code's place up as Charge is pressed, and in its shortest windows Exit with it, where
+  // the last row of keys was. A charge being made is no step, so only the header takes a touch meant for a key.
+  const headerGuard = useSwapGuard()
+  const madeInLeast = phase.kind === 'creating' && form?.form === 'least'
+  useLayoutEffect(() => {
+    if (madeInLeast) {
+      headerGuard.arm()
+    }
+  }, [madeInLeast, headerGuard])
   // The same inside a block that has its own gutters, in the rows its own width asks for. Keyed by them, as
   // Regroup is by the side it is on.
   const headerInside = (stacked: boolean) => (
     <View
       key={stacked ? 'stacked' : 'beside'}
-      style={[styles.header, stacked && styles.headerStacked, styles.headerInside]}>
+      style={[styles.header, stacked && styles.headerStacked, styles.headerInside]}
+      onStartShouldSetResponderCapture={headerGuard.early}>
       {titled}
       {exit}
     </View>

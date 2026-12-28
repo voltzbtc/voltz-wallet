@@ -994,6 +994,27 @@ describe('a button whose place another takes', () => {
     expect(touchReaches(native(say('merchant.charge'))!)).toBe(true)
   })
 
+  // In the shortest of the least the header scrolls, and stands where the last row of keys was.
+  test.each([
+    ['with its header in the scroll', { ...SMALL, height: 440 }, false],
+    ['with its header held', { ...SMALL, height: 520 }, true],
+  ])('in the least %s Exit takes no touch meant for a key as Charge is pressed', async (_, window, headerHeld) => {
+    await open(window)
+    await walkTo(tree, 'typed')
+    await pass(SWAP_GUARD_MS)
+    const exit = (): Node => tree.root.findAllByType(Text).find(node => node.props.children === say('merchant.exit'))!
+    expect(scrolls(exit())).toBe(!headerHeld)
+    expect(touchReaches(exit())).toBe(true)
+    jest.mocked(sparkCreateCharge).mockImplementationOnce(() => new Promise(() => undefined))
+    await act(() => native(say('merchant.charge'))!.props.onClick(event))
+    expect(tree.root.findByType(GradientButton).props.loading).toBe(true)
+    expect(touchReaches(exit())).toBe(false)
+    await pass(SWAP_GUARD_MS - 1)
+    expect(touchReaches(exit())).toBe(false)
+    await pass(1)
+    expect(touchReaches(exit())).toBe(true)
+  })
+
   // The least form draws the charge being made in another tree.
   test.each([...FORMS.filter(([, window]) => window !== SMALL), ['one column at the largest text', { ...STANDING, text: 2 }] as const])(
     'in %s Charge is one button from the press to the failure',
