@@ -7,7 +7,9 @@ import { AmountKeypad } from '../src/components/AmountKeypad'
 import { EnlargeableCode } from '../src/components/EnlargeableCode'
 import { FontScaleProvider, Text } from '../src/components/Text'
 import { GradientButton } from '../src/components/GradientButton'
+import { drawnPng } from '../src/components/drawnPng'
 import { PaperCopy } from '../src/components/PaperCopy'
+import { PaperReceipt } from '../src/components/PaperReceipt'
 import { SegmentedControl } from '../src/components/SegmentedControl'
 import { SWAP_GUARD_MS } from '../src/hooks/useSwapGuard'
 import { MerchantScreen } from '../src/screens/MerchantScreen'
@@ -37,6 +39,8 @@ import {
 } from './support/counter'
 import { entryFigures } from './support/entryFigure'
 import { touchReaches } from './support/swapGuard'
+import Svg from 'react-native-svg'
+import type * as Share from '../specs/__mocks__/NativeVoltzShare'
 import type * as Receipt from '../specs/__mocks__/NativeVoltzReceipt'
 
 // Charge mode where its one column does not fit: two halves in a window lying down, and the figure held over
@@ -47,6 +51,10 @@ const mockInsets = { top: 0, bottom: 0, left: 0, right: 0 }
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => mockInsets }))
 jest.mock('../specs/NativeVoltzReceipt')
 jest.mock('../specs/NativeVoltzShare')
+jest.mock('../src/components/drawnPng', () => {
+  const actual = jest.requireActual('../src/components/drawnPng')
+  return { ...actual, drawnPng: jest.fn(actual.drawnPng) }
+})
 jest.mock('../src/wallet/exitHold', () => ({ exitHoldOnSigner: jest.fn(async () => 'none') }))
 jest.mock('../src/wallet/fiatDisplay', () => ({ resolveDisplayCurrency: jest.fn(async () => 'BRL') }))
 jest.mock('../src/wallet/spark', () => require('./support/counter').sdkDouble())
@@ -59,6 +67,7 @@ const LYING: Window = { width: 891, height: 411, top: 24, bottom: 48 }
 const LOW: Window = { width: 720, height: 360, top: 24, bottom: 48 }
 const SMALL: Window = { width: 320, height: 480, top: 24, bottom: 48 }
 
+const { shareSheet } = jest.requireMock('../specs/NativeVoltzShare') as typeof Share
 const { printer } = jest.requireMock('../specs/NativeVoltzReceipt') as typeof Receipt
 const start = Dimensions.get('window')
 const onExit = jest.fn()
@@ -75,6 +84,7 @@ const turn = (to: Window): Promise<void> =>
 async function open(window: Window): Promise<void> {
   await openCounter()
   resetReceipt()
+  shareSheet.reset()
   onExit.mockClear()
   await turn(window)
   await act(() => {
@@ -195,6 +205,21 @@ describe('a window that turns in the middle of a sale', () => {
     expect(words(tree)).toContain(say('receipt.notPrinted'))
     await turn(STANDING)
     expect(words(tree)).toContain(say('receipt.notPrinted'))
+  })
+
+  test('a receipt being shared is drawn again in the other form, and shared once', async () => {
+    await open(STANDING)
+    await walkTo(tree, 'receipt')
+    // The drawing first asked never answers, as one that left the screen, and the next one does.
+    const asked = jest.mocked(drawnPng).mockReset().mockReturnValueOnce(new Promise(() => undefined)).mockResolvedValueOnce('iVBORw0KGgo=')
+    await press(tree, say('merchant.sendPhoto'))
+    expect([asked.mock.calls.length, shareSheet.shared().length]).toEqual([1, 0])
+    await turn(LYING)
+    expect([asked.mock.calls.length, shareSheet.shared().length]).toEqual([2, 1])
+    expect(asked.mock.calls[1]![0]).toBe(tree.root.findAllByType(PaperReceipt)[0]!.findByType(Svg).instance)
+    await turn(STANDING)
+    expect([asked.mock.calls.length, shareSheet.shared().length]).toEqual([2, 1])
+    expect(words(tree)).not.toContain(say('merchant.receiptFailed'))
   })
 
   test('takes a late touch for half a second and no longer', async () => {

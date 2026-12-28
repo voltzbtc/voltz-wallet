@@ -102,8 +102,9 @@ At the largest text sizes it opens at its top. With the phone lying down Paid is
 figure, the sats received and the buttons are the merchant's ([design-system.md](design-system.md)).
 
 A window that turns or is resized in the middle of a sale loses nothing of it: the digits, the unit, the
-invoice and its countdown, a card being charged and a print stay, and none is asked for again
-(`__tests__/merchantForms.test.tsx`).
+invoice and its countdown, a card being charged, a print and a share stay, and none is asked for again
+(`__tests__/merchantForms.test.tsx`). A share under way asks the receipt drawn in the new window for its
+picture, since the one that left never answers.
 
 A tap enlarges the code, with the piece Receive draws (`src/components/EnlargeableCode.tsx`). The enlarged code
 is a window over the whole screen, and a Paid under it would leave the counter waiting in front of a code

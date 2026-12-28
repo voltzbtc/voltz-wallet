@@ -289,6 +289,10 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   const paper = useRef<PaperCopyHandle>(null)
   const preview = useRef<Svg>(null)
   const exportCopy = useRef<Svg>(null)
+  // A window that changes form draws the receipt again in it, and a picture asked of the drawing that left
+  // never comes, so a share under way asks the one that took its place.
+  const formTurned = useRef<() => void>(() => undefined)
+  useLayoutEffect(() => formTurned.current(), [form?.form])
   // On iOS the PNG comes from a copy laid out at the export size; Android maps the viewBox onto the
   // bitmap it is asked for, so the preview serves there (docs/address-card.md).
   const fromCopy = Platform.OS === 'ios'
@@ -715,7 +719,13 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   const sendReceipt = (as: 'photo' | 'pdf', { receipt, record }: ReceiptPhase): Promise<void> =>
     jobs.share(as, async live => {
       const size = paperExportSize(receiptCardView(receipt, t))
-      const png = await drawnPng((fromCopy ? exportCopy : preview).current, size)
+      let png: string | null = null
+      while (png === null) {
+        const turned = new Promise<null>(resolve => {
+          formTurned.current = () => resolve(null)
+        })
+        png = await Promise.race([drawnPng((fromCopy ? exportCopy : preview).current, size), turned])
+      }
       if (!live()) {
         return null
       }
