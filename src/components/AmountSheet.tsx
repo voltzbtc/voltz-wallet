@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { I18nManager, Keyboard, Platform, Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
+import { I18nManager, Keyboard, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { Text, useFontScale } from './Text'
+import { useFontScale } from './Text'
 import { useTranslation } from 'react-i18next'
+import { entryText, pressAmountKey, stripZeros, type KeypadKey } from '../wallet/amountEntry'
 import { withUnit, formatSats, formatBtcTrim, groupDigits, parseConvertAmount } from '../wallet/amount'
 import { formatSmallFiat } from '../wallet/assets'
 import { formatBaseUnitsExact, roundBaseUnits, toBaseUnitsExact } from '../wallet/sparkConvert'
@@ -18,19 +19,21 @@ import {
   type FiatCurrency,
 } from '../wallet/fiat'
 import { TabIcon } from './TabIcon'
+import { AMOUNT_KEYPAD, AmountKeypad } from './AmountKeypad'
+import { EntryFigure } from './EntryFigure'
 import { GradientButton } from './GradientButton'
 import { SegmentedControl } from './SegmentedControl'
-import { font, press, radius, space, textScale, touch } from '../theme'
+import { font, space, textScale, touch } from '../theme'
 import { Field } from './Field'
 import { Sheet, sheetRoom } from './Sheet'
-import { holdDirection, leadingText } from '../i18n/direction'
+import { holdDirection } from '../i18n/direction'
 import { Txt } from './Txt'
 import { Figure } from './Amount'
 import { Row } from './Row'
 import { Touch } from './Touch'
 import { useAnnounced } from '../hooks/useAnnounced'
 import { useSideBySide } from '../hooks/useSideBySide'
-import { makeStyles, useColors } from '../hooks/useTheme'
+import { useColors } from '../hooks/useTheme'
 
 export type Denom = 'sats' | 'btc' | 'fiat'
 
@@ -107,21 +110,18 @@ type Confirm =
       onConfirm: (base: bigint | undefined) => void | Promise<void>
     }
 
-const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
 const SATS_PER_BTC = 100_000_000
-// A key row's height when there is room, shrinking towards the touch floor when there is not.
-const KEY_HEIGHT = 56
 // The close mark, drawn beside the subheading title.
 const CLOSE_ICON = 22
-// Four rows at the touch floor and the three gaps between them. Without it the keypad box shrinks
-// below its rows on a short window, and the rows, held at the floor, run onto the error line below.
-const KEYPAD_FLOOR = 4 * touch.min + 3 * space.sm
+// Sheet's gap stands above the keypad and below it, and this brings the space above Confirm back to
+// space.xl.
+const UNDER_KEYPAD = space.sm
 // The scroll's weight when the sheet is short, against the keypad's 1. Yoga takes a shortfall from
 // each child in proportion to flexShrink times basis, and the scroll's basis is all of its content,
 // so at an equal weight it gives up more than the keypad and cuts the note at its end while the key
-// rows still have room. At this weight its share stays far under a pixel until the keypad reaches
-// KEYPAD_FLOOR, where Yoga holds the keypad and hands the rest to the scroll. It is never 0, since past
-// the floor only the scroll can give way, and without it Confirm leaves a short screen.
+// rows still have room. At this weight its share stays far under a pixel until the keypad reaches its
+// floor, where Yoga holds the keypad and hands the rest to the scroll. It is never 0, since past the
+// floor only the scroll can give way, and without it Confirm leaves a short screen.
 const SCROLL_SHRINK = 1e-4
 
 // How the sheet shares its height where the text is too large for a label and its figure side by side.
@@ -132,7 +132,7 @@ function largeShares(window: { height: number; fontScale: number }, bottomInset:
   const figure = font.leading.display * Math.min(fontScale, textScale.aboveKeypadMax)
   const title = font.size.lg * font.naturalLine * Math.min(fontScale, textScale.sheetTitleMax) + space.lg
   const confirm = Math.max(touch.action, 2 * touch.actionPad + font.size.base * font.naturalLine * fontScale)
-  const keypad = space.lg + KEYPAD_FLOOR + space.sm + space.lg
+  const keypad = space.lg + AMOUNT_KEYPAD.floor + UNDER_KEYPAD + space.lg
   const left = sheetRoom(height, bottomInset) - figure - keypad - confirm
   // On a window too short for both, the title scrolls, since a scroll of no height hides the unit
   // toggle for good.
@@ -173,7 +173,6 @@ function useOverflowFlash(up: boolean) {
 // An error in Confirm's place. It fills the place and scrolls inside it, so however long it runs the
 // place keeps its height.
 function ErrorOverConfirm({ text, up }: { text: string; up: boolean }): React.JSX.Element {
-  const styles = useStyles()
   const { scroll, measured } = useOverflowFlash(up)
   return (
     <ScrollView
@@ -190,22 +189,6 @@ function ErrorOverConfirm({ text, up }: { text: string; up: boolean }): React.JS
       </Txt>
     </ScrollView>
   )
-}
-
-// The entry keeps a dot as it is typed, and reads in the app language's separators, except sats, which
-// keep their own grouping in every language.
-function formatEntry(entry: string, sats: boolean): string {
-  if (entry.length === 0) {
-    return '0'
-  }
-  if (sats) {
-    return formatSats(Number(entry))
-  }
-  return localizeAmount(entry.startsWith('.') ? `0${entry}` : entry)
-}
-
-function stripZeros(value: string): string {
-  return value.includes('.') ? value.replace(/0+$/, '').replace(/\.$/, '') : value
 }
 
 function cutToEightPlaces(value: number): string {
@@ -235,7 +218,6 @@ function parseBtc(raw: string): number | null {
 // scroll. While the OS keyboard is up for the note the keypad steps aside, since the keyboard covers
 // its place and the note would otherwise have no room above it.
 export function AmountSheet(props: Props): React.JSX.Element {
-  const styles = useStyles()
   const colors = useColors()
   const {
     visible,
@@ -493,32 +475,9 @@ export function AmountSheet(props: Props): React.JSX.Element {
           })
   }
 
-  function append(key: string) {
+  function pressKey(key: KeypadKey) {
     setError(null)
-    setEntry(current => {
-      if (key === '.') {
-        // An asset with no places takes whole units only.
-        if (maxDecimals === 0) {
-          return current
-        }
-        return current.includes('.') ? current : current.length === 0 ? '0.' : `${current}.`
-      }
-      // Only digits after the point count against the places, so a whole figure always takes one.
-      const places = current.includes('.') ? current.length - current.indexOf('.') - 1 : 0
-      if (maxDecimals !== undefined && current.includes('.') && places >= maxDecimals) {
-        return current
-      }
-      // Drop a lone leading zero so "0" + "5" reads "5", not "05".
-      if (current === '0') {
-        return key
-      }
-      return current + key
-    })
-  }
-
-  function backspace() {
-    setError(null)
-    setEntry(current => current.slice(0, -1))
+    setEntry(current => pressAmountKey(current, key, { places: maxDecimals ?? Infinity }))
   }
 
   function switchDenom(next: Denom) {
@@ -596,13 +555,6 @@ export function AmountSheet(props: Props): React.JSX.Element {
     denomOptions.push({ label: fiatSymbol(fiatCurrency as FiatCurrency), value: 'fiat' })
   }
 
-  const rows = [
-    KEYS.slice(0, 3),
-    KEYS.slice(3, 6),
-    KEYS.slice(6, 9),
-    [effDecimal ? '.' : '', '0', 'back'],
-  ]
-
   // At large text the title and the figure stand over the scroll, so the amount is in view whatever is
   // scrolled. The keyboard leaves the note no room under them, so they scroll with it until it goes,
   // except under an error, which is about the figure.
@@ -627,33 +579,22 @@ export function AmountSheet(props: Props): React.JSX.Element {
     </View>
   )
 
-  // The entry and its unit are one paragraph, as in Amount, so they shrink together and never part. A
-  // unit drawn beside the figure keeps its width and takes the figure's room. At large text the box
-  // keeps the line's height when a long entry shrinks, or what is under it would move with each digit.
+  // At large text the box keeps the line's height when a long entry shrinks, or what is under it would
+  // move with each digit.
   const figure = (
-    <View
+    <EntryFigure
+      figure={entryText(entry, satsEntry)}
+      money={money}
+      unit={effUnit}
+      empty={entry.length === 0}
+      maxFontSizeMultiplier={large ? textScale.aboveKeypadMax : undefined}
       style={[
         styles.display,
         large && styles.displayLarge,
         large && { height: shares.figure },
         pinned && !titlePinned && styles.displayFirst,
-      ]}>
-      <Figure
-        role="display"
-        tone={entry.length === 0 ? 'muted' : 'default'}
-        maxFontSizeMultiplier={large ? textScale.aboveKeypadMax : undefined}>
-        {money?.before ? <Text style={styles.unit}>{money.before}</Text> : null}
-        {formatEntry(entry, satsEntry)}
-        {money ? (
-          money.after ? <Text style={styles.unit}>{money.after}</Text> : null
-        ) : (
-          <Text style={styles.unit}>
-            {'\u00A0'}
-            {effUnit}
-          </Text>
-        )}
-      </Figure>
-    </View>
+      ]}
+    />
   )
 
   const confirmButton = (
@@ -773,41 +714,7 @@ export function AmountSheet(props: Props): React.JSX.Element {
       </ScrollView>
 
       {!typingNote && (
-        // Keyed by its side, since only one of them names a flex basis (see Regroup).
-        <View key={large ? 'keypad-large' : 'keypad'} style={[styles.keypad, large && styles.keypadLarge]}>
-          {rows.map((row, r) => (
-            <View key={r} style={styles.row}>
-              {row.map((key, c) => {
-                if (key === '') {
-                  return <View key={c} style={[styles.key, styles.keyEmpty]} />
-                }
-                if (key === 'back') {
-                  return (
-                    <Pressable
-                      key={c}
-                      onPress={backspace}
-                      accessibilityRole="button"
-                      accessibilityLabel={t('common.backspace')}
-                      style={({ pressed }) => [styles.key, pressed && styles.keyPressed]}>
-                      <TabIcon name="backspace" color={colors.text} size={24} />
-                    </Pressable>
-                  )
-                }
-                return (
-                  <Pressable
-                    key={c}
-                    onPress={() => append(key)}
-                    accessibilityRole="button"
-                    style={({ pressed }) => [styles.key, pressed && styles.keyPressed]}>
-                    <Text maxFontSizeMultiplier={textScale.keypadMax} style={[leadingText(), styles.keyLabel]}>
-                      {key === '.' ? decimalMark() : key}
-                    </Text>
-                  </Pressable>
-                )
-              })}
-            </View>
-          ))}
-        </View>
+        <AmountKeypad onKey={pressKey} decimals={effDecimal} atFloor={large} marginBottom={UNDER_KEYPAD} />
       )}
 
       {/* Beside Confirm, which raises it, and outside the scroll, which a short screen shows only in
@@ -838,7 +745,7 @@ export function AmountSheet(props: Props): React.JSX.Element {
   )
 }
 
-const useStyles = makeStyles(colors => ({
+const styles = StyleSheet.create({
   scroll: {
     flexShrink: SCROLL_SHRINK,
   },
@@ -860,8 +767,6 @@ const useStyles = makeStyles(colors => ({
     marginTop: space.lg,
   },
   display: {
-    flexDirection: 'row',
-    justifyContent: 'center',
     marginTop: space.lg,
   },
   displayLarge: {
@@ -869,12 +774,6 @@ const useStyles = makeStyles(colors => ({
   },
   displayFirst: {
     marginTop: 0,
-  },
-  // A run inside the entry's paragraph, on its baseline, so it takes no margin of its own.
-  unit: {
-    ...font.family.semibold,
-    color: colors.textSecondary,
-    fontSize: font.size.lg,
   },
   // A readout, not a CTA, so muted: orange is reserved for actions.
   conversion: {
@@ -916,46 +815,4 @@ const useStyles = makeStyles(colors => ({
   comment: {
     marginTop: space.sm,
   },
-  // Sheet's gap stands above the keypad and below it, and the margin brings the space above Confirm
-  // back to space.xl. A phone keypad reads 1 2 3 from the left in every language, so it never mirrors
-  // in RTL.
-  keypad: {
-    direction: 'ltr',
-    flexShrink: 1,
-    minHeight: KEYPAD_FLOOR,
-    marginBottom: space.sm,
-    gap: space.sm,
-  },
-  // At its floor from the start, so what is above it can change height and no key does.
-  keypadLarge: {
-    flexBasis: KEYPAD_FLOOR,
-    flexShrink: 0,
-  },
-  row: {
-    flexDirection: 'row',
-    gap: space.sm,
-    flexBasis: KEY_HEIGHT,
-    flexShrink: 1,
-    minHeight: touch.min,
-  },
-  // A key is a button, so it takes the button radius rather than a card's.
-  key: {
-    flex: 1,
-    borderRadius: radius.md,
-    borderCurve: 'continuous',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surfaceVariant,
-  },
-  keyEmpty: {
-    backgroundColor: 'transparent',
-  },
-  keyPressed: {
-    opacity: press.dim,
-  },
-  keyLabel: {
-    color: colors.text,
-    fontSize: font.size.xxl,
-    ...font.family.medium,
-  },
-}))
+})

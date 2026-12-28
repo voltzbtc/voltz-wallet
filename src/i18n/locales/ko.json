@@ -1709,7 +1709,7 @@
     "title": "결제 받기 모드",
     "exit": "나가기",
     "charge": "결제 요청",
-    "noRate": "지금은 {{currency}} 시세가 없어 sats로 요청합니다.",
+    "noRate": "지금은 {{currency}} 시세가 없습니다.",
     "createFailed": "결제 요청을 만들지 못했습니다. 다시 시도하세요.",
     "waiting": "결제 대기 중",
     "expiresIn": "{{time}} 후 만료",

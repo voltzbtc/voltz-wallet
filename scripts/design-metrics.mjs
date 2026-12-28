@@ -370,10 +370,24 @@ rules.inputOutsideField = outside(/<TextInput\b/g, ['src/components/Field.tsx', 
 rules.switchOutsideToggle = outside(/<Switch\b/g, ['src/components/Toggle.tsx'])
 // A list's search is SearchField, so no screen spells one out with a Field of its own.
 rules.searchOutsidePiece = outside(/\bplaceholder=\{t\('[^']*[sS]earch[^']*'\)\}/g, [])
-// A screen's title is ScreenTitle, which owns the space around it.
-rules.titleOutsidePiece = parsed
-  .filter(f => f.path.startsWith('src/screens/') || f.fixture)
-  .reduce((n, f) => n + (f.bare.match(/<Txt\s+role="title"/g)?.length ?? 0), 0)
+// The round key is the PIN's. An amount is typed on AmountKeypad, which takes no style.
+rules.padKeyOutsidePin = outside(/<PadKey\b/g, ['src/screens/PinScreen.tsx'])
+// A keypad drawn some other way still has a delete key. DiceScreen's is a link over the faces of a die.
+rules.keypadOutsidePiece = outside(/\bname=(?:"backspace"|\{[^}]*(['"])backspace\1[^}]*\})/g, [
+  'src/components/AmountKeypad.tsx',
+  'src/screens/PinScreen.tsx',
+  'src/screens/DiceScreen.tsx',
+])
+// A screen's title is ScreenTitle, or HeaderTitle in a header, which own its size and the space around it.
+// A text the screen itself marks as a header is a title whatever its role. EmergencyExitScreen's heads a
+// phase inside the page, under the header's own title.
+const inScreens = (re, exempt = []) =>
+  parsed
+    .filter(f => (f.path.startsWith('src/screens/') || f.fixture) && !exempt.includes(f.path))
+    .reduce((n, f) => n + (f.bare.match(re)?.length ?? 0), 0)
+rules.titleOutsidePiece =
+  inScreens(/<Txt\s+role="title"/g) +
+  inScreens(/<Txt\b(?!\s+role="title")[^>]*\baccessibilityRole="header"/g, ['src/screens/EmergencyExitScreen.tsx'])
 // A word the type system keeps alive for one call, and the tokens only the pending files reach.
 rules.borderedCard = count(/<Card\b[^>]*\sbordered\b/g)
 rules.outlineToken = outside(/\bstroke\.(?:thin|control)\b|\bcolors\.(?:glassBorder|pressedOverlayBorder)\b/g, [
@@ -904,6 +918,8 @@ if (fixtureFlag === '--shared') {
     'inputOutsideField',
     'switchOutsideToggle',
     'searchOutsidePiece',
+    'padKeyOutsidePin',
+    'keypadOutsidePiece',
     'titleOutsidePiece',
     'borderedCard',
     'outlineToken',

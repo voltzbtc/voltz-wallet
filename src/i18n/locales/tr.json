@@ -1729,7 +1729,7 @@
     "title": "Tahsilat modu",
     "exit": "Çık",
     "charge": "Tahsil et",
-    "noRate": "Şu an {{currency}} fiyatı yok, bu yüzden tutar sats cinsinden.",
+    "noRate": "Şu an {{currency}} fiyatı yok.",
     "createFailed": "Tahsilat oluşturulamadı. Tekrar deneyin.",
     "waiting": "Ödeme bekleniyor",
     "expiresIn": "{{time}} sonra bitiyor",

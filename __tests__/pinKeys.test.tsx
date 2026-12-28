@@ -42,8 +42,8 @@ test('the keys are the same solid fill where the native glass exists, with no ou
   expect(faces.every(style => style.borderWidth === undefined)).toBe(true)
 })
 
-// The amount keypad draws the same key in rows that give up height. Here every key keeps its 72 by 72
-// and the grid keeps wrapping them.
+// The window Jest gives has room for the whole PIN screen, so every key keeps its 72 by 72 and the grid
+// keeps wrapping them.
 test('every key and the grid keep their size and place', async () => {
   const tree = await render()
   const styled = tree.root.findAllByType(View).map(node => StyleSheet.flatten(node.props.style) ?? {})

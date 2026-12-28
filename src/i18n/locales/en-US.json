@@ -1729,7 +1729,7 @@
     "title": "Charge mode",
     "exit": "Exit",
     "charge": "Charge",
-    "noRate": "No {{currency}} price right now, so the charge is in sats.",
+    "noRate": "No {{currency}} price right now.",
     "createFailed": "The charge was not created. Try again.",
     "waiting": "Waiting for payment",
     "expiresIn": "Expires in {{time}}",

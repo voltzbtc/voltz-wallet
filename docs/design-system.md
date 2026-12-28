@@ -144,10 +144,12 @@ One rule, in `rhythm` in `theme.ts`, for every screen.
 | One section | the next | `section` | 32 |
 | A search field | its list | `searchToList` | 8 |
 
-A title the screen draws itself is `ScreenTitle` (`title`, `subtitle`, `onBack`, `centered`, `identifier`),
+A title the screen draws itself is `ScreenTitle` (`title`, `subtitle`, `figure`, `onBack`, `centered`, `identifier`),
 which owns the space inside and below it and takes no style, so a screen cannot choose its own. A
 centred screen passes `centered`, and its group ends at `groupToAction`, since what follows is the
-action. A pushed screen's title stays the native header's (`HeaderTitle`). `searchToList` is 8 because
+action. `figure` is the amount a word such as charge mode's Paid speaks of, which stands in the title's
+group. A pushed screen's title stays the native header's (`HeaderTitle`), and charge mode, which stands
+outside the navigator, draws the same piece beside Exit, after `BackButton` on the receipt. `searchToList` is 8 because
 a row's own 16 of padding makes up the 24 under a title; a list that opens on a section label, which
 has no padding, adds that 16 itself, as Currency does.
 A step inside a navigator whose header carries its title takes `headerTitled` and passes no `title`,
@@ -198,8 +200,9 @@ do not need it, since curvature does not change on a perfect circle.)
    - importing `Switch`, `Text`, `TextInput`, `ActivityIndicator` or `Alert` from React Native.
 4. **The ratchet, `__tests__/designRatchet.test.ts`.** It counts what a line of lint cannot see,
    through `scripts/design-metrics.mjs`: an input outside `Field`, a switch outside `Toggle`, a search
-   outside `SearchField`, a title outside `ScreenTitle`, a margin, padding or gap written as a number.
-   A number that falls lowers its line in the same commit.
+   outside `SearchField`, a title outside `ScreenTitle` and `HeaderTitle`, the PIN's round key outside
+   `PinScreen`, a keypad outside the app's two (found by its delete key), a margin, padding or gap written
+   as a number. A number that falls lowers its line in the same commit.
 
 `__tests__/designGates.test.ts` plants each mistake and sees it refused through the config CI runs,
 beside a control that passes. A file that cannot meet the outline rule yet goes in
@@ -270,7 +273,9 @@ and 2 times on Android, and every screen is checked at both.
   width is laid out at its full width past the row's edge and cut, with nothing left to shrink. Every
   box between a figure and its row gives way too, or is capped at a share of the row, which
   `FigureRow` does for every row that pairs a label with a figure (below). `Amount` draws the value
-  and its unit as one paragraph so the two shrink together and never part. The floor is the platform's 4pt; the
+  and its unit as one paragraph so the two shrink together and never part. The amount typed on the
+  keypad is `EntryFigure`, the same paragraph at 40 with its currency or its unit muted at 18, and
+  muted whole while nothing is typed. A charge's code and its Paid draw their amount with it too. The floor is the platform's 4pt; the
   New Architecture parses `minimumFontScale` but its text layout on both platforms reads only an
   absolute minimum, so the prop does nothing. On iOS the fit compares the text with its frame in height too and a fixed line height never shrinks, so a frame a rounding error short would fall to that floor; `Figure` keeps the line half a point under the box it holds. `rules.figureOutsidePrimitive` in the design ratchet
   counts a formatter's output written into any other text and holds it at zero; an amount inside a
@@ -365,11 +370,11 @@ and 2 times on Android, and every screen is checked at both.
   `FooterAnswer` grows with what it holds up to a third of the window and scrolls inside past it.
   Where the summary's rows stack it takes that height alone, so the answer stands before it there
   (the batch list). What a person presses, such as Import's word suggestions, is an action and stays
-  outside. A footer under a keypad is an exception, below `useSideBySide`'s width: an answer there
-  would take its height out of the keys, so the charge screen puts a failure in the scrolling area
-  above them, scrolls to it and says it to a screen reader. What became of a card on the charge screen
-  is another. It takes the place of the line that waits for the payment, under the code the customer is
-  looking at, and `useRevealAnswer` scrolls it above the footer through `Screen`'s `scroller`.
+  outside. A footer under a keypad is an exception: an answer there would take its height out of the
+  keys, so the charge screen says a failure in the line under the figure, where the conversion
+  stands, and its footer holds Charge alone. What became of a card on the charge screen is another. It
+  takes the place of the line that waits for the payment, under the code the customer is looking at,
+  and `useRevealAnswer` scrolls it above the footer through `Screen`'s `scroller`.
   `footerAnswerSource.test.ts` reads every `footer=` and fails on anything but an action left
   outside it, and on a second one drawn at the same time. An answer drawn in the body is held by the
   screen's own test, since a source scan cannot tell it from a state of the screen.
@@ -475,7 +480,8 @@ printed paper, whose head has one ink.
 with black content on it (a checked box, a success badge, the received payment's check) and for the
 wordmark, which is the brand orange everywhere and never white. In the light theme a flag sits inset
 on a light grey well (`imageWell`, `imageWellInset`), and a code keeps its white frame (`qrFrame`) in
-both themes, on a card that is light grey in light, so the frame never melts into the page.
+both themes, on a card that is light grey in light, so the frame never melts into the page. A code that a
+tap enlarges is `EnlargeableCode`, on Receive and on the charge screen.
 
 `__tests__/themePalettes.test.tsx` measures every ink on every ground in both palettes at 4.5:1. The
 dark palette keeps three pairs it had before the light one, each pinned at its figure: the green ink
@@ -635,7 +641,7 @@ the native driver last put it. In React Native's `Animated` that is an output ra
 ends, or a `setValue`; a number in the value's place is ignored there, and holds only in a Reanimated style. A sheet fades in instead of sliding, a button press only dims, the banners and the received
 overlay only fade, a dragged asset row keeps its size while the rows it passes jump to their slots,
 the splash stands at rest, and a wrong PIN or recovery phrase order clears without a shake, its
-error line being the feedback. A spinner keeps turning, since it says work is under way. Receive's
+error line being the feedback. A spinner keeps turning, since it says work is under way. An
 enlarged code fades in where it is drawn rather than flying out of the small one, Convert's arrow
 stays put when the sides swap, the edit controls of the wallets list and Explorers appear in
 place rather than sliding the rows over, the rings on the Android tag sheet stand still, and the
@@ -927,13 +933,22 @@ error takes Confirm's place until the amount changes, scrolling inside it when i
 moves while an amount is typed. A window too short for both lets the title scroll and keeps the figure,
 and the keyboard for the note takes both into the scroll until it goes or an error comes.
 
-The app has two keypads on purpose. The PIN's keys are round and keep one size and place for as long as
-the window does, since it is a gate with nothing else on it and the keys stay under the thumb from one
-digit to the next; the amount sheet's take the sheet's width and shrink with it, since the sheet shares
-the screen with what it pays. The charge screen draws the PIN's keys in rows that give up height together
-on a short window, from 72 down to the 44pt floor, with the width and the full radius kept (`AmountKeypad`). Below
-`useSideBySide`'s width the area above them takes its height from the window and the text size and
-never from what it holds, so a longer amount, a late rate or a failure notice moves no key.
+The app has two keypads on purpose, one for the PIN and one for an amount. The PIN's keys are round
+(`PadKey`, drawn by `PinScreen` alone) and keep one size and place for as long as the window does, since it
+is a gate with nothing else on it and the keys stay under the thumb from one digit to the next. An amount is
+typed on `AmountKeypad` everywhere, in the amount sheet and on the charge screen, since it shares the screen
+with what is being paid. It has three keys to a row across the width it is given, with the button radius on
+`surfaceVariant`, 8 apart. Its rows are 56 high and give up height together on a short window, down to the
+44pt floor, and `atFloor` starts them there. It takes no style, so no screen gives it a width or a look of its
+own. Disabled, it takes no touch and dims to `alpha.inert`.
+
+On the charge screen the unit switch, the keys and the button stand together at the bottom, the switch 16 over
+the keys as in the sheet, and the figure is centred in the height they leave. No key moves while an amount is
+typed, whatever the screen has to say. The line under the figure keeps its height when it is empty, and says
+one sentence on one line, which shrinks as a figure does. The sentences written for it fit 312 at the default
+size, the content width of a 360 window, in every language, so they are read at their own size. Below
+`useSideBySide`'s width the keys are at their floor and a sentence wraps. The figure, its line and the switch
+then scroll over the keys where they do not fit together, the figure first, so it is whole on every window.
 
 On the PIN screen the error line and the rows under the keypad are held whether they show or not, and over
 the keys an error longer than its two lines scrolls inside them, so a reject never moves a key from under

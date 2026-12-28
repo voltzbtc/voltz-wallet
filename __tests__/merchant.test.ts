@@ -4,32 +4,49 @@ import {
   MAX_CHARGE_SATS,
   MAX_INTEGER_DIGITS,
   MAX_WATCHED,
+  NOTHING_TYPED,
   WATCH_AFTER_EXPIRY_MS,
   chargePaidBy,
+  chargeRefusal,
   chargeSats,
   chargedFigure,
+  chargedParts,
   chargesToWatch,
   counterOffers,
+  digitsOnScreen,
   hasExpired,
+  mostCharged,
   msLeft,
   newCharge,
+  nextSale,
+  pickUnit,
   pressKey,
+  putBack,
+  rateAfter,
+  typeKey,
   typedSats,
   typedValue,
+  unitFraction,
+  unitOnScreen,
   watchedSince,
   type Charge,
+  type ChargePrice,
   type ChargeRecord,
   type ChargeUnit,
   type ClosedPrinter,
   type CounterOffers,
-  type KeypadKey,
   type LockState,
+  type TypedCharge,
 } from '../src/wallet/merchant'
+import { fiatToSats, setNumberLanguage } from '../src/wallet/fiat'
+import { PRICE_MAX_AGE_MS } from '../src/wallet/priceLine'
+import type { KeypadKey } from '../src/wallet/amountEntry'
 
 const BRL: ChargeUnit = { kind: 'fiat', currency: 'BRL' }
 const JPY: ChargeUnit = { kind: 'fiat', currency: 'JPY' }
 const KWD: ChargeUnit = { kind: 'fiat', currency: 'KWD' }
 const SATS: ChargeUnit = { kind: 'sats' }
+const BTC: ChargeUnit = { kind: 'btc' }
 
 const typeKeys = (keys: KeypadKey[], unit: ChargeUnit, from = '', rate: number | null = null): string =>
   keys.reduce((typed, key) => pressKey(typed, key, unit, rate), from)
@@ -151,6 +168,196 @@ describe('what a charge asks for (I4)', () => {
     expect(chargeSats('21', BRL, 0)).toBeNull()
     expect(chargeSats('21', BRL, Number.NaN)).toBeNull()
   })
+})
+
+describe('bitcoin as the unit (I3, I4)', () => {
+  test('takes eight places, and charges the typed figure times 1e8 with no rate', () => {
+    expect(unitFraction(BTC)).toBe(8)
+    expect(typeKeys(['0', 'decimal', '0', '0', '0', '0', '7', '8', '5', '2', '9'], BTC)).toBe('0.00007852')
+    expect(chargeSats('0.00007852', BTC, null)).toBe(7852)
+    expect(chargeSats('0.00000001', BTC, null)).toBe(1)
+    // Figures a double does not hold: 0.29 times 1e8 is 28999999.999999996.
+    expect(chargeSats('0.29', BTC, null)).toBe(29_000_000)
+    expect(chargeSats('1.13', BTC, null)).toBe(113_000_000)
+  })
+
+  test('takes no rate into account', () => {
+    expect(chargeSats('0.00007852', BTC, 267_445.65339)).toBe(7852)
+  })
+
+  test('stops at the one limit every unit has, with or without a price', () => {
+    for (const rate of [null, 267_445.65339]) {
+      expect(typeKeys(['9', 'decimal', ...Array.from({ length: 8 }, () => '9' as KeypadKey)], BTC, '', rate)).toBe('9.99999999')
+      expect(typeKeys(['1', '0'], BTC, '', rate)).toBe('1')
+    }
+    expect(chargeSats('9.99999999', BTC, null)).toBe(MAX_CHARGE_SATS)
+    expect(chargeSats('10', BTC, null)).toBeNull()
+  })
+})
+
+describe('why an amount cannot be charged', () => {
+  test('over the limit in any unit, and under one sat in a currency', () => {
+    expect(chargeRefusal('1000000000', SATS, null)).toBe('over')
+    expect(chargeRefusal('10', BTC, null)).toBe('over')
+    expect(chargeRefusal('9999999', BRL, 100_000)).toBe('over')
+    expect(chargeRefusal('0.001', KWD, 267_445_000_000)).toBe('under')
+  })
+
+  test('nothing is said of an amount that can be charged, of none, of a zero, or before a rate', () => {
+    expect(chargeRefusal('999999999', SATS, null)).toBeNull()
+    expect(chargeRefusal('21', BRL, 267_445.65339)).toBeNull()
+    expect(chargeRefusal('', BRL, 267_445.65339)).toBeNull()
+    expect(chargeRefusal('0.0', BRL, 267_445.65339)).toBeNull()
+    expect(chargeRefusal('9999999', BRL, null)).toBeNull()
+  })
+})
+
+describe('the limit in the unit on screen', () => {
+  const t = (key: string, opts?: Record<string, unknown>): string => i18n.t(key, opts) as string
+  beforeAll(async () => {
+    await i18n.changeLanguage('pt-BR')
+  })
+
+  test('sats, bitcoin and the currency each name it their own way', () => {
+    expect(mostCharged(SATS, null, t)).toBe('999\u00a0999\u00a0999\u00a0sats')
+    expect(mostCharged(BTC, null, t)).toBe('9,99999999\u00a0BTC')
+    expect(mostCharged(BRL, 500_000, t)).toBe('R$\u00a04.999.999,99')
+  })
+
+  test('typed back as drawn, a currency’s limit is charged', () => {
+    for (const rate of [100_000, 267_445.65339, 333_333.33, 500_000, 7_457_149.681129]) {
+      const drawn = mostCharged(BRL, rate, t).replace(/[^0-9,]/g, '').replace(',', '.')
+      expect(chargeSats(drawn, BRL, rate)).not.toBeNull()
+    }
+  })
+})
+
+// `rate` is null both while a price is read and when it is missing, and only the second takes the currency away.
+describe('what is typed, and the unit it is in (I5)', () => {
+  const READING: ChargePrice = { currency: 'BRL', rate: null, missing: false }
+  const MISSING: ChargePrice = { currency: 'BRL', rate: null, missing: true }
+  const KNOWN: ChargePrice = { currency: 'BRL', rate: 267_445.65339, missing: false }
+  const type = (keys: string, price: ChargePrice, from: TypedCharge = NOTHING_TYPED): TypedCharge =>
+    [...keys].reduce(
+      (entry, key) => typeKey(entry, key === '.' ? 'decimal' : key === '<' ? 'del' : (key as KeypadKey), price),
+      from,
+    )
+  const onScreen = (entry: TypedCharge, price: ChargePrice): [string, string] => [
+    unitOnScreen(entry, price).kind,
+    digitsOnScreen(entry, price),
+  ]
+
+  test('opens in the currency, and in sats once the price is known to be missing', () => {
+    expect(onScreen(NOTHING_TYPED, READING)).toEqual(['fiat', ''])
+    expect(onScreen(NOTHING_TYPED, KNOWN)).toEqual(['fiat', ''])
+    expect(onScreen(NOTHING_TYPED, MISSING)).toEqual(['sats', ''])
+  })
+
+  test('a price that lands turns the screen from nothing, and moves neither digits nor a pick', () => {
+    expect(onScreen(type('78', MISSING), KNOWN)).toEqual(['sats', '78'])
+    expect(onScreen(pickUnit(NOTHING_TYPED, 'sats', MISSING), KNOWN)).toEqual(['sats', ''])
+    expect(onScreen(pickUnit(NOTHING_TYPED, 'btc', MISSING), KNOWN)).toEqual(['btc', ''])
+    // Typed and taken back is nothing typed.
+    expect(onScreen(type('78<<', MISSING), KNOWN)).toEqual(['fiat', ''])
+  })
+
+  test('a price that turns out missing leaves no digit of the currency on the sats screen', () => {
+    expect(onScreen(type('21', READING), MISSING)).toEqual(['sats', ''])
+    expect(onScreen(pickUnit(NOTHING_TYPED, 'fiat', READING), MISSING)).toEqual(['sats', ''])
+  })
+
+  test('sats typed where a picked currency has no price stay sats when it comes', () => {
+    const picked = pickUnit(NOTHING_TYPED, 'fiat', READING)
+    expect(onScreen(type('78', MISSING, picked), KNOWN)).toEqual(['sats', '78'])
+    // With nothing typed the pick still stands.
+    expect(onScreen(picked, KNOWN)).toEqual(['fiat', ''])
+  })
+
+  test('the last digit taken back leaves the unit it was in, or the next digits would be another amount', () => {
+    const late = type('78', MISSING)
+    expect(onScreen(type('<<', KNOWN, late), KNOWN)).toEqual(['sats', ''])
+    expect(onScreen(type('<<500', KNOWN, late), KNOWN)).toEqual(['sats', '500'])
+  })
+
+  test('the unit picked outranks the one of the digits, which then count for nothing', () => {
+    expect(onScreen({ digits: '21', unit: BRL, picked: 'sats' }, KNOWN)).toEqual(['sats', ''])
+  })
+
+  test('digits of another currency count for nothing', () => {
+    const euros: ChargePrice = { ...KNOWN, currency: 'EUR' }
+    expect(onScreen(type('21', KNOWN), euros)).toEqual(['fiat', ''])
+  })
+
+  test('a pick converts the digits through sats', () => {
+    const typed = type('21.00', KNOWN)
+    expect(onScreen(pickUnit(typed, 'sats', KNOWN), KNOWN)).toEqual(['sats', '7852'])
+    expect(onScreen(pickUnit(typed, 'btc', KNOWN), KNOWN)).toEqual(['btc', '0.00007852'])
+    const sats = pickUnit(typed, 'sats', KNOWN)
+    expect(onScreen(pickUnit(sats, 'btc', KNOWN), KNOWN)).toEqual(['btc', '0.00007852'])
+    expect(onScreen(pickUnit(sats, 'fiat', KNOWN), KNOWN)).toEqual(['fiat', '21'])
+  })
+
+  test('a pick of the unit on screen keeps the digits as they are, and is a pick', () => {
+    expect(pickUnit(type('21.50', KNOWN), 'fiat', KNOWN)).toEqual({ digits: '21.50', unit: BRL, picked: 'fiat' })
+    expect(onScreen(pickUnit(type('78', MISSING), 'sats', MISSING), KNOWN)).toEqual(['sats', '78'])
+  })
+
+  test.each([
+    ['still read', READING],
+    ['missing', MISSING],
+  ])('with a price %s, sats and bitcoin convert and a currency clears', (_, price) => {
+    const sats = type('7852', price, pickUnit(NOTHING_TYPED, 'sats', price))
+    const btc = pickUnit(sats, 'btc', price)
+    expect(onScreen(btc, price)).toEqual(['btc', '0.00007852'])
+    expect(onScreen(pickUnit(btc, 'sats', price), price)).toEqual(['sats', '7852'])
+    expect(pickUnit(sats, 'fiat', price).digits).toBe('')
+    expect(pickUnit(btc, 'fiat', price).digits).toBe('')
+    expect(pickUnit(type('21', READING), 'sats', READING).digits).toBe('')
+  })
+
+  test('a conversion past the limit or past the digits the keys take is shown, says so, and can be taken back', () => {
+    const cheap: ChargePrice = { currency: 'IDR', rate: 1_700_000_000, missing: false }
+    const most = pickUnit(type('999999999', cheap, pickUnit(NOTHING_TYPED, 'sats', cheap)), 'fiat', cheap)
+    expect(most.digits.length).toBeGreaterThan(MAX_INTEGER_DIGITS)
+    expect(digitsOnScreen(type('5', cheap, most), cheap)).toBe(most.digits)
+    expect(digitsOnScreen(type('<', cheap, most), cheap)).toBe(most.digits.slice(0, -1))
+    const over = pickUnit(type('9999999', READING), 'fiat', READING)
+    expect(chargeRefusal(pickUnit(over, 'sats', { ...KNOWN, rate: 100_000 }).digits, SATS, null)).toBe('over')
+    expect(fiatToSats(9_999_999, 100_000)).toBeGreaterThan(MAX_CHARGE_SATS)
+  })
+
+  test('an amount put back reads in the unit it was charged in, whatever was picked', () => {
+    for (const from of [NOTHING_TYPED, pickUnit(NOTHING_TYPED, 'btc', KNOWN), pickUnit(NOTHING_TYPED, 'fiat', KNOWN)]) {
+      expect(onScreen(putBack(from, '7852', SATS), KNOWN)).toEqual(['sats', '7852'])
+      expect(onScreen(putBack(from, '21', BRL), KNOWN)).toEqual(['fiat', '21'])
+    }
+    // It picks nothing by itself.
+    expect(putBack(NOTHING_TYPED, '7852', SATS).picked).toBeNull()
+  })
+
+  test('the next sale has nothing typed and the unit that was picked', () => {
+    expect(onScreen(nextSale(type('1', KNOWN, pickUnit(NOTHING_TYPED, 'btc', KNOWN))), KNOWN)).toEqual(['btc', ''])
+    // Sats typed for want of a price were no choice, so the next sale is in the currency again.
+    expect(onScreen(nextSale(type('78', MISSING)), KNOWN)).toEqual(['fiat', ''])
+  })
+})
+
+test('the figure in its parts is the figure Paid and the paper state, in any language', () => {
+  const t = (key: string, opts?: Record<string, unknown>): string => i18n.t(key, opts) as string
+  try {
+    for (const language of ['pt-BR', 'en-US', 'de', 'pt-PT', 'ja', 'ar', 'he', 'fr-CA']) {
+      setNumberLanguage(language)
+      for (const currency of ['BRL', 'USD', 'JPY', 'KWD', 'CHF']) {
+        const paid = newCharge('lnbc1', 7852, { typed: '1234.5', currency, rate: 1 }, 0)
+        const { money, figure } = chargedParts(paid, t)
+        expect(`${money!.before}${figure}${money!.after}`).toBe(chargedFigure(paid, t))
+        expect(figure).toMatch(/^\d.*\d$/)
+      }
+    }
+  } finally {
+    setNumberLanguage('pt-BR')
+  }
+  expect(chargedParts({ sats: 7852, fiat: null }, t)).toEqual({ figure: '7\u00a0852', money: null, unit: 'sats' })
 })
 
 const NOW = 1_796_750_000_000
@@ -283,4 +490,34 @@ describe('what the counter is offered', () => {
       )
     },
   )
+})
+
+describe('rateAfter', () => {
+  const known = (value: number, readAt: number) => ({ kind: 'known' as const, value, readAt })
+  const AGE = PRICE_MAX_AGE_MS
+
+  test('the newest read wins whatever the order of the answers', () => {
+    expect(rateAfter(known(1, 1_000), { value: 2, readAt: 2_000 }, 3_000)).toEqual(known(2, 2_000))
+    expect(rateAfter(known(2, 2_000), { value: 1, readAt: 1_000 }, 3_000)).toEqual(known(2, 2_000))
+    expect(rateAfter({ kind: 'reading' }, { value: 1, readAt: 1_000 }, 3_000)).toEqual(known(1, 1_000))
+    expect(rateAfter({ kind: 'none' }, { value: 1, readAt: 1_000 }, 3_000)).toEqual(known(1, 1_000))
+  })
+
+  test('a price held from before the clock was set back gives way to the next one', () => {
+    expect(rateAfter(known(1, 9_000), { value: 2, readAt: 1_000 }, 2_000)).toEqual(known(2, 1_000))
+  })
+
+  test('a read that brought nothing leaves a price only while it counts', () => {
+    expect(rateAfter(known(1, 0), null, AGE - 1)).toEqual(known(1, 0))
+    expect(rateAfter(known(1, 0), null, AGE)).toEqual({ kind: 'lapsed' })
+    expect(rateAfter(known(1, 9_000), null, 2_000)).toEqual({ kind: 'lapsed' })
+  })
+
+  test('only a start with no price says there is none, and a price that was known has lapsed', () => {
+    expect(rateAfter({ kind: 'reading' }, null, 0)).toEqual({ kind: 'none' })
+    expect(rateAfter({ kind: 'none' }, null, 0)).toEqual({ kind: 'none' })
+    expect(rateAfter({ kind: 'again' }, null, 0)).toEqual({ kind: 'lapsed' })
+    expect(rateAfter({ kind: 'lapsed' }, null, 0)).toEqual({ kind: 'lapsed' })
+    expect(rateAfter({ kind: 'lapsed' }, { value: 1, readAt: 1_000 }, 3_000)).toEqual(known(1, 1_000))
+  })
 })

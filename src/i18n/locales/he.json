@@ -1749,7 +1749,7 @@
     "title": "מצב גבייה",
     "exit": "יציאה",
     "charge": "גבייה",
-    "noRate": "אין כרגע מחיר של {{currency}}, ולכן הגבייה ב-sats.",
+    "noRate": "אין כרגע מחיר של {{currency}}.",
     "createFailed": "הגבייה לא נוצרה. נסה שוב.",
     "waiting": "ממתין לתשלום",
     "expiresIn": "פג תוקף בעוד {{time}}",

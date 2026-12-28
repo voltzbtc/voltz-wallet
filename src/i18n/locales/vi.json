@@ -1709,7 +1709,7 @@
     "title": "Chế độ thu tiền",
     "exit": "Thoát",
     "charge": "Thu tiền",
-    "noRate": "Hiện chưa có giá {{currency}}, nên khoản thu tính bằng sats.",
+    "noRate": "Hiện chưa có giá {{currency}}.",
     "createFailed": "Chưa tạo được khoản thu. Hãy thử lại.",
     "waiting": "Đang chờ thanh toán",
     "expiresIn": "Hết hạn sau {{time}}",

@@ -77,8 +77,9 @@ address, and between letters only where one part is wider than the paper. A hash
 such mark and fills as many lines as it needs.
 
 The spaces of the paper come from `space` and `rhythm` (`PAPER_GAPS`), and `__tests__/paperReceipt.test.tsx`
-holds them. The caller picks the wordmark's colour: the brand orange for an image and a PDF, black for printed paper alone. The photo
-is drawn 768 pixels wide and leaves by the path below, with the same text beside it.
+holds them. The caller picks the wordmark's colour: the brand orange for an image and a PDF, black for printed
+paper alone. The counter shows the paper at 0.6 of its width, in the middle of a card as wide as the content, as
+it shows the code. The photo is drawn 768 pixels wide and leaves by the path below, with the same text beside it.
 
 ## How it is drawn and shared
 

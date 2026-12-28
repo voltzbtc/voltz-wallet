@@ -1,6 +1,6 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { Platform, Text, TextInput } from 'react-native'
+import { Platform, StyleSheet, Text, TextInput } from 'react-native'
 import RNFS from 'react-native-fs'
 import i18n from '../src/i18n'
 import { MerchantIntroScreen } from '../src/screens/MerchantIntroScreen'
@@ -8,8 +8,10 @@ import { ErrorBox } from '../src/components/ErrorBox'
 import { Field } from '../src/components/Field'
 import { MenuRow } from '../src/components/MenuRow'
 import { FooterAnswer, Screen } from '../src/components/Screen'
+import { SectionLabel } from '../src/components/SectionLabel'
 import { Toggle } from '../src/components/Toggle'
 import { Txt } from '../src/components/Txt'
+import { rhythm } from '../src/theme'
 import { exitHoldOnSigner } from '../src/wallet/exitHold'
 import { onChargeModeChanged, readChargeMode } from '../src/wallet/merchantMode'
 import { canPickPrinter, counterHasReceipts, pickPrinter } from '../src/wallet/receiptOut'
@@ -200,6 +202,15 @@ describe('the Receipts card', () => {
   }
 
   afterEach(() => jest.restoreAllMocks())
+
+  test('stands a section under what comes before it', async () => {
+    await mount()
+    const label = tree!.root.findAllByType(SectionLabel).find(node => node.props.children === i18n.t('merchant.receipts'))!
+    expect(StyleSheet.flatten(label.props.style)).toMatchObject({
+      marginTop: rhythm.section,
+      marginBottom: rhythm.sectionLabelToList,
+    })
+  })
 
   test('starts with no name and the phone’s screens shut, and says what they show on this phone', async () => {
     await mount()

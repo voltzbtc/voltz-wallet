@@ -1749,7 +1749,7 @@
     "title": "Modo cobro",
     "exit": "Salir",
     "charge": "Cobrar",
-    "noRate": "No hay cotización de {{currency}} ahora, así que el cobro sale en sats.",
+    "noRate": "No hay cotización de {{currency}} ahora.",
     "createFailed": "No se creó el cobro. Intenta de nuevo.",
     "waiting": "Esperando el pago",
     "expiresIn": "Vence en {{time}}",
