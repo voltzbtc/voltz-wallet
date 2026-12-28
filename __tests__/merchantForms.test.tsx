@@ -15,14 +15,17 @@ import { SWAP_GUARD_MS } from '../src/hooks/useSwapGuard'
 import { MerchantScreen } from '../src/screens/MerchantScreen'
 import { font, space, touch } from '../src/theme'
 import { qrModuleCount } from '../src/wallet/addressCard'
-import { readChargeMode, type MerchantRecord } from '../src/wallet/merchantMode'
-import { sparkCreateCharge, sparkGetFiatRates, sparkWatchCharges } from '../src/wallet/spark'
+import { formatSats } from '../src/wallet/amount'
+import { newCharge } from '../src/wallet/merchant'
+import { noteCharge, readChargeMode, type MerchantRecord } from '../src/wallet/merchantMode'
+import { sparkCreateCharge, sparkFindChargeRecords, sparkGetFiatRates, sparkWatchCharges } from '../src/wallet/spark'
 import {
   act,
   closeCounter,
   comesUp,
   drawEachSvg,
   INVOICE,
+  NOW,
   offers,
   openCounter,
   pass,
@@ -81,19 +84,21 @@ const turn = (to: Window): Promise<void> =>
     Dimensions.set({ window, screen: window })
   })
 
-async function open(window: Window): Promise<void> {
-  await openCounter()
-  resetReceipt()
-  shareSheet.reset()
-  onExit.mockClear()
-  await turn(window)
-  await act(() => {
+const mount = (): Promise<void> =>
+  act(() => {
     tree = ReactTestRenderer.create(
       <FontScaleProvider>
         <MerchantScreen walletId={WALLET} onExit={onExit} />
       </FontScaleProvider>,
     )
   })
+async function open(window: Window): Promise<void> {
+  await openCounter()
+  resetReceipt()
+  shareSheet.reset()
+  onExit.mockClear()
+  await turn(window)
+  await mount()
 }
 async function close(): Promise<void> {
   await act(() => tree.unmount())
@@ -191,6 +196,34 @@ describe('a window that turns in the middle of a sale', () => {
     expect(entryFigures(tree.root)).toEqual([figure[0]!.replace('21', '214')])
   })
 
+  test('a price still being read is read once, and lands in the other form', async () => {
+    let lands!: (rates: Record<string, number>) => void
+    jest.mocked(sparkGetFiatRates).mockClear().mockImplementationOnce(() => new Promise(resolve => (lands = resolve)))
+    await open(STANDING)
+    await type(tree, '21')
+    await turn(LYING)
+    expect(words(tree).filter(word => word.startsWith('≈'))).toEqual([])
+    await act(() => lands({ BRL: 100_000 }))
+    expect(words(tree)).toContain(say('merchant.approxSats', { amount: formatSats(21_000) }))
+    expect(sparkGetFiatRates).toHaveBeenCalledTimes(1)
+  })
+
+  test('a code from before a restart is read back once, and comes up in the other form', async () => {
+    let history!: (records: []) => void
+    await openCounter()
+    await noteCharge(WALLET, newCharge(INVOICE, 7852, null, NOW), NOW)
+    jest.mocked(sparkFindChargeRecords).mockClear().mockImplementationOnce(() => new Promise(resolve => (history = resolve)))
+    await turn(STANDING)
+    await mount()
+    expect(tree.root.findByType(AmountKeypad).props.disabled).toBe(true)
+    await turn(LYING)
+    expect(tree.root.findByType(AmountKeypad).props.disabled).toBe(true)
+    await act(() => history([]))
+    expect(tree.root.findByType(EnlargeableCode).props.value).toBe(INVOICE)
+    expect(inHalves()).toBe(true)
+    expect(sparkFindChargeRecords).toHaveBeenCalledTimes(1)
+  })
+
   test('a print under way is still drawn, handed over once and answered in the other form', async () => {
     await open(STANDING)
     await walkTo(tree, 'paid')
@@ -211,7 +244,7 @@ describe('a window that turns in the middle of a sale', () => {
     await open(STANDING)
     await walkTo(tree, 'receipt')
     // The drawing first asked never answers, as one that left the screen, and the next one does.
-    const asked = jest.mocked(drawnPng).mockReset().mockReturnValueOnce(new Promise(() => undefined)).mockResolvedValueOnce('iVBORw0KGgo=')
+    const asked = jest.mocked(drawnPng).mockClear().mockReturnValueOnce(new Promise(() => undefined)).mockResolvedValueOnce('iVBORw0KGgo=')
     await press(tree, say('merchant.sendPhoto'))
     expect([asked.mock.calls.length, shareSheet.shared().length]).toEqual([1, 0])
     await turn(LYING)
@@ -377,6 +410,15 @@ describe('two halves', () => {
     expect(scrollTo('charge-words')).toHaveBeenLastCalledWith({ y: 16, animated: true })
     await lay(120, 64, 200)
     expect(scrollTo('charge-words')).toHaveBeenLastCalledWith({ y: 64 - space.sm, animated: true })
+  })
+
+  test('a receipt that was not made is told from its first line, wherever its buttons had scrolled to', async () => {
+    await open(LOW)
+    await walkTo(tree, 'receipt')
+    scrollTo('charge-words').mockClear()
+    await STEPS.notMade!(tree)
+    expect(list('charge-words').findAllByType(Text).map(text => text.props.children)).toContain(say('merchant.receiptFailed'))
+    expect(scrollTo('charge-words')).toHaveBeenLastCalledWith({ y: 0, animated: false })
   })
 
   test('a screen reader is through with the merchant’s half before the counter’s', async () => {

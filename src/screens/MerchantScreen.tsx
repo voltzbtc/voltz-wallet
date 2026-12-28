@@ -911,6 +911,13 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   useAnnounced(said?.words, tap?.id)
   const reveal = useRevealAnswer(said !== null)
   const { line, sharing, printing } = jobs
+  // Beside the paper a receipt that was not made is told over the buttons, some of which can scroll with it.
+  const beside = half !== null && phase.kind === 'receipt'
+  useEffect(() => {
+    if (beside && line !== null) {
+      figures.current?.scrollTo({ y: 0, animated: false })
+    }
+  }, [beside, line])
   const offers = counterOffers(prefs, lock, printerFor(prefs))
   // At the largest text sizes a receipt's buttons and their answer scroll with the body, since a footer
   // that holds them all grows past a short window and takes its last button along.
