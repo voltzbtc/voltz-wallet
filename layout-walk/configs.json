@@ -25,12 +25,9 @@
   ],
   "only": {
     "configs": [
-      "android-terminal",
       "android-phone-landscape",
-      "android-phone-landscape-side-bar",
       "android-phone-font-1.3",
-      "android-phone-font-2.0",
-      "iphone-small-portrait",
+      "android-terminal",
       "iphone-duo-closed-portrait"
     ],
     "screens": [
@@ -40,10 +37,7 @@
       "send-pt-note-refused",
       "receive-pt-typed",
       "convert-pt-typed",
-      "contact-edit",
-      "address",
-      "send",
-      "contacts"
+      "contact-edit"
     ]
   },
   "devices": {
