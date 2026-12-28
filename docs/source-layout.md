@@ -100,6 +100,7 @@ src/
     hooks/useSelectedItem.ts   the one holder of the payment an open detail shows, chosen by a row or found by a
                         link, and whether the list still holds it
     hooks/useFocusOnShow.ts   the keyboard for a sheet that opens on a field
+    hooks/useScreenReader.ts   whether a screen reader is on, for a drawing that says less than its words
     hooks/usePinLayout.ts   how the PIN screen stands in the height it gets, and how tall its keys are
   assets/               bundled flags, asset and network marks, logos
 native/dnssec/          the Rust crate that proves a BIP-353 record on the device, behind a C interface and JNI

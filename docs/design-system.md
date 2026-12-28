@@ -377,6 +377,9 @@ and 2 times on Android, and every screen is checked at both.
   draws, the capped one when the caller caps it, and a trailing piece that would leave less wraps onto
   a line of its own inside the box, as the address sheet's domain suffix does at the largest sizes,
   where the suffix alone would fill the box and leave the typed name no width.
+- **A placeholder is one line.** What does not fit ends with an ellipsis, on Android as on iOS, where
+  the system does it. Android would break it, and draw half of the second line over the box's edge.
+  With TalkBack on it stays whole, since that is what an empty field is read by.
 - **Every sheet scrolls what it says.** A few sentences and two buttons can pass the cap at the
   largest sizes, so `Sheet` puts its children in a `SheetBody` under the grabber, which stands still when they
   fit and brings the focused field above the keyboard. `ownScroll` takes that scroll away from a sheet
