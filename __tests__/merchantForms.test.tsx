@@ -837,7 +837,7 @@ describe.each([
   ['two halves', LYING],
   ['the least', SMALL],
 ])('a late touch in %s', (_, window) => {
-  // One column has the buttons of every step in one place, and over it nothing that a button gives way to.
+  // One column guards the buttons every step has in one place, and neither the code nor the keys over them.
   const column = window.width === STANDING.width
   const pressable = (label: string): Node =>
     tree.root
