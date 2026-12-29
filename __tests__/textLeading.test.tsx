@@ -65,11 +65,12 @@ describe.each(TABLE_SCALES)('at %s on Android 14 or later', scale => {
     expect(sizes.drawn(lineHeight!) / sizes.drawn(fontSize!)).toBeCloseTo(written.lineHeight / written.fontSize, 6)
   })
 
-  test('under a cap too', () => {
+  // The cap holds the type and never the leading, which the system grows in full.
+  test.each([false, true])('under a cap too, whole words %s', whole => {
     textSize(scale, true)
-    const cap = 1.4
-    const { lineHeight } = styleOf(draw(<Txt role="body" maxFontSizeMultiplier={cap}>words</Txt>))
-    expect(sizes.drawn(lineHeight!, cap) / sizes.drawn(font.size.base, cap)).toBeCloseTo(font.leading.base / font.size.base, 6)
+    const cap = 1.2
+    const { lineHeight } = styleOf(draw(<Txt role="body" wholeWords={whole} maxFontSizeMultiplier={cap}>words</Txt>))
+    expect(sizes.drawn(lineHeight!) / sizes.drawn(font.size.base, cap)).toBeCloseTo(font.leading.base / font.size.base, 6)
   })
 
   test('a figure with a smaller unit takes the line of the figure', () => {
@@ -99,6 +100,30 @@ test.each([1, 1.3, 2, 3.12])('where one multiplier says it all a text keeps the 
   textSize(scale, false)
   const style = { fontSize: 16, lineHeight: 24 }
   expect(draw(<Text style={style}>words</Text>).findByType(NativeText).props.style).toBe(style)
+})
+
+describe('a cap where one multiplier says it all', () => {
+  const capped = (whole: boolean) => (
+    <Txt role="body" wholeWords={whole} maxFontSizeMultiplier={1.4}>
+      words
+    </Txt>
+  )
+
+  test.each([false, true])('holds the leading on Android as it holds the type, whole words %s', whole => {
+    textSize(2, false)
+    expect(styleOf(draw(capped(whole))).lineHeight! * 2).toBeCloseTo(font.leading.base * 1.4, 6)
+  })
+
+  test.each([false, true])('leaves it to iOS, which holds both, whole words %s', whole => {
+    Platform.OS = 'ios'
+    textSize(2, false)
+    expect(styleOf(draw(capped(whole))).lineHeight).toBe(font.leading.base)
+  })
+
+  test('changes nothing at a text size under it', () => {
+    textSize(1.3, false)
+    expect(styleOf(draw(capped(false))).lineHeight).toBe(font.leading.base)
+  })
 })
 
 test('a style with no leading is given none, and one that names no size has the default one', () => {
