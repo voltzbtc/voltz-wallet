@@ -50,6 +50,7 @@ export function screensFor(platform, config) {
         waitFor: step.await && words(step.await, screen.lang),
         scroll: step.scroll,
         times: step.times,
+        fontScale: step.fontScale,
         from: step.from,
         to: step.to,
       })),

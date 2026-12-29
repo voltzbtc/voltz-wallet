@@ -29,7 +29,7 @@ async function startEmpty() {
 
 export async function seedState(screen) {
   await startEmpty()
-  if (screen.boot === 'welcome' || screen.boot === 'metrics') {
+  if (['welcome', 'metrics', 'type'].includes(screen.boot)) {
     return
   }
   for (const wallet of WALLETS) {

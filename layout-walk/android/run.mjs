@@ -105,11 +105,15 @@ function photograph(path) {
   return { width: png.readUInt32BE(16), height: png.readUInt32BE(20) }
 }
 
-async function shoot(screen, dir, size) {
+async function shoot(screen, dir, size, config) {
   const began = Date.now()
   const problems = []
   launch(screen.name)
   for (const step of screen.steps) {
+    if (step.fontScale) {
+      shell('settings', 'put', 'system', 'font_scale', step.fontScale)
+      await sleep(2000)
+    }
     if (step.waitFor && !(await waitFor(step.waitFor, 25))) {
       problems.push(`waited for "${step.waitFor}" and it never came`)
     }
@@ -155,6 +159,10 @@ async function shoot(screen, dir, size) {
     shot.status = problems.length ? 'failed' : 'ok'
   } catch (err) {
     problems.push(err.message)
+  }
+  if (screen.steps.some(step => step.fontScale)) {
+    shell('settings', 'put', 'system', 'font_scale', config.fontScale ?? 1)
+    await sleep(2000)
   }
   shot.seconds = Math.round((Date.now() - began) / 100) / 10
   return shot
@@ -202,7 +210,7 @@ async function walk(config) {
   for (const screen of screensFor('android', config)) {
     const why = reasonToStop()
     report.shots.push(
-      why ? { name: screen.name, status: 'missing', notes: [why], remarks: [], seconds: 0 } : await shoot(screen, dir, seen),
+      why ? { name: screen.name, status: 'missing', notes: [why], remarks: [], seconds: 0 } : await shoot(screen, dir, seen, config),
     )
     writeFileSync(join(dir, 'report.json'), JSON.stringify(report, null, 1))
   }

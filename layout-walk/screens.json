@@ -1688,6 +1688,92 @@
       ],
       "lang": "hi",
       "currency": "USD"
+    },
+    {
+      "name": "type-sizes",
+      "platforms": [
+        "android"
+      ],
+      "boot": "type",
+      "expect": [
+        {
+          "text": "TYPE OK at"
+        }
+      ]
+    },
+    {
+      "name": "type-sizes-changed-open",
+      "platforms": [
+        "android"
+      ],
+      "boot": "type",
+      "steps": [
+        {
+          "await": {
+            "text": "TYPE OK at"
+          }
+        },
+        {
+          "fontScale": 1.15
+        },
+        {
+          "await": {
+            "text": "TYPE OK at 1.15"
+          }
+        },
+        {
+          "fontScale": 1.8
+        },
+        {
+          "await": {
+            "text": "TYPE OK at 1.8"
+          }
+        },
+        {
+          "fontScale": 1
+        },
+        {
+          "await": {
+            "text": "TYPE OK at 1,"
+          }
+        },
+        {
+          "fontScale": 1.5
+        }
+      ],
+      "expect": [
+        {
+          "text": "TYPE OK at 1.5"
+        }
+      ]
+    },
+    {
+      "name": "notification-settings-hi",
+      "boot": "app",
+      "open": {
+        "route": "NotificationSettings"
+      },
+      "expect": [
+        {
+          "key": "notifications.openSystem"
+        }
+      ],
+      "lang": "hi",
+      "currency": "USD"
+    },
+    {
+      "name": "notification-settings-th",
+      "boot": "app",
+      "open": {
+        "route": "NotificationSettings"
+      },
+      "expect": [
+        {
+          "key": "notifications.openSystem"
+        }
+      ],
+      "lang": "th",
+      "currency": "USD"
     }
   ],
   "leftOut": [

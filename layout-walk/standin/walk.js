@@ -8,12 +8,15 @@ const { screens } = require('../screens.json')
 export const walk = { screen: null, nav: null }
 
 const SCHEME = 'walk://'
+let asked = null
 
 async function askedName() {
   if (Platform.OS === 'ios') {
     return String(Settings.get('walkScreen') ?? '')
   }
-  const url = (await Linking.getInitialURL()) ?? ''
+  // A new text size builds the activity again over the same JS, which asks a second time.
+  asked ??= (await Linking.getInitialURL()) ?? ''
+  const url = asked
   // The app reads the same address at launch, and this one is not for it.
   Linking.getInitialURL = async () => null
   return url.startsWith(SCHEME) ? url.slice(SCHEME.length).replace(/\/+$/, '') : ''
