@@ -296,7 +296,7 @@ describe('a symbol that mixes letters and signs, on a charge’s receipt', () =>
     await speak(code)
     configureFiatFormats(COINS, code)
     const charge = newCharge('lnbc21', 7852, { typed: '21.00', currency, rate: 267449 }, 0)
-    const paid = { direction: 'receive', completed: true, invoice: 'lnbc21', amountSat: 7853, paymentHash: HASH, madeAt: null } as const
+    const paid = { direction: 'receive', completed: true, invoice: 'lnbc21', amountSat: 7853, paymentHash: HASH, preimage: null, madeAt: null } as const
     const receipt = chargeReceiptFor(charge, paid, { shopName: null }, t, { locale: code, use24Hour: true })!
     const view = { ...viewIn(), amount: receipt.amount, rows: receipt.rows.map(({ key, value }) => ({ label: receiptRowLabel(key, t), value })) }
     const drawn = linesOf(<PaperReceipt view={view} width={384} mark="brand" label="receipt" />).map(line => line.text)

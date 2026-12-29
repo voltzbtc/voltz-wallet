@@ -183,6 +183,7 @@ const paidRecord = (invoice: string, over: Partial<ChargeRecord> = {}): ChargeRe
   invoice,
   amountSat: 7852,
   paymentHash: HASH,
+  preimage: null,
   madeAt: NOW / 1000,
   ...over,
 })

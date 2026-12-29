@@ -431,6 +431,7 @@ const record = (over: Partial<ChargeRecord> = {}): ChargeRecord => ({
   invoice: 'lnbc78520n1shown',
   amountSat: 7852,
   paymentHash: '21'.repeat(32),
+  preimage: null,
   madeAt: NOW / 1000 + 100,
   ...over,
 })

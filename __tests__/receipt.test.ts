@@ -368,6 +368,7 @@ describe('the receipt of a charge', () => {
     invoice: charge.invoice,
     amountSat: charge.sats,
     paymentHash: HASH,
+    preimage: null,
     madeAt: TS,
     ...over,
   })
