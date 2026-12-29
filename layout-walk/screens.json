@@ -1820,6 +1820,553 @@
       ],
       "lang": "pt-BR",
       "currency": "BRL"
+    },
+    {
+      "name": "charge-pt-long",
+      "boot": "charge",
+      "charge": "keypad",
+      "steps": [
+        {
+          "tap": {
+            "text": "2"
+          }
+        },
+        {
+          "tap": {
+            "text": "1"
+          }
+        },
+        {
+          "tap": {
+            "text": "0"
+          }
+        },
+        {
+          "tap": {
+            "text": "0"
+          }
+        },
+        {
+          "tap": {
+            "text": "2"
+          }
+        },
+        {
+          "tap": {
+            "text": "1"
+          }
+        },
+        {
+          "tap": {
+            "key": "merchant.decimal"
+          }
+        },
+        {
+          "tap": {
+            "text": "9"
+          }
+        },
+        {
+          "tap": {
+            "text": "9"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "key": "merchant.charge"
+        }
+      ],
+      "lang": "pt-BR",
+      "currency": "BRL"
+    },
+    {
+      "name": "charge-pt-long-scrolled",
+      "boot": "charge",
+      "charge": "keypad",
+      "steps": [
+        {
+          "tap": {
+            "text": "2"
+          }
+        },
+        {
+          "tap": {
+            "text": "1"
+          }
+        },
+        {
+          "tap": {
+            "text": "0"
+          }
+        },
+        {
+          "tap": {
+            "text": "0"
+          }
+        },
+        {
+          "tap": {
+            "text": "2"
+          }
+        },
+        {
+          "tap": {
+            "text": "1"
+          }
+        },
+        {
+          "tap": {
+            "key": "merchant.decimal"
+          }
+        },
+        {
+          "tap": {
+            "text": "9"
+          }
+        },
+        {
+          "tap": {
+            "text": "9"
+          }
+        },
+        {
+          "scroll": true,
+          "from": 0.92,
+          "to": 0.3
+        }
+      ],
+      "expect": [
+        {
+          "key": "merchant.charge"
+        }
+      ],
+      "lang": "pt-BR",
+      "currency": "BRL"
+    },
+    {
+      "name": "charge-pt-long-sats",
+      "boot": "charge",
+      "charge": "keypad",
+      "steps": [
+        {
+          "tap": {
+            "text": "sats"
+          }
+        },
+        {
+          "tap": {
+            "text": "2"
+          }
+        },
+        {
+          "tap": {
+            "text": "1"
+          }
+        },
+        {
+          "tap": {
+            "text": "0"
+          }
+        },
+        {
+          "tap": {
+            "text": "0"
+          }
+        },
+        {
+          "tap": {
+            "text": "2"
+          }
+        },
+        {
+          "tap": {
+            "text": "1"
+          }
+        },
+        {
+          "tap": {
+            "text": "0"
+          }
+        },
+        {
+          "tap": {
+            "text": "0"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "key": "merchant.charge"
+        }
+      ],
+      "lang": "pt-BR",
+      "currency": "BRL"
+    },
+    {
+      "name": "charge-pt-code-long",
+      "boot": "charge",
+      "charge": "code",
+      "typed": "210021.99",
+      "moving": true,
+      "expect": [
+        {
+          "key": "merchant.expiresIn"
+        }
+      ],
+      "lang": "pt-BR",
+      "currency": "BRL"
+    },
+    {
+      "name": "charge-pt-paid-long",
+      "boot": "charge",
+      "charge": "paid",
+      "typed": "210021.99",
+      "expect": [
+        {
+          "key": "merchant.received"
+        }
+      ],
+      "lang": "pt-BR",
+      "currency": "BRL"
+    },
+    {
+      "name": "charge-pt-paid-sats-long",
+      "boot": "charge",
+      "charge": "paid",
+      "unit": "sats",
+      "typed": "210021.99",
+      "expect": [
+        {
+          "key": "merchant.received"
+        }
+      ],
+      "lang": "pt-BR",
+      "currency": "BRL"
+    },
+    {
+      "name": "send-pt-long",
+      "boot": "app",
+      "open": {
+        "route": "Send",
+        "params": {
+          "destination": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"
+        }
+      },
+      "steps": [
+        {
+          "await": {
+            "key": "send.useAll"
+          }
+        },
+        {
+          "tap": {
+            "text": "2"
+          }
+        },
+        {
+          "tap": {
+            "text": "1"
+          }
+        },
+        {
+          "tap": {
+            "text": "0"
+          }
+        },
+        {
+          "tap": {
+            "text": "0"
+          }
+        },
+        {
+          "tap": {
+            "text": "0"
+          }
+        },
+        {
+          "tap": {
+            "text": "0"
+          }
+        },
+        {
+          "tap": {
+            "text": "0"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "key": "receive.confirmAmount"
+        }
+      ],
+      "lang": "pt-BR",
+      "currency": "BRL"
+    },
+    {
+      "name": "send-pt-over",
+      "boot": "app",
+      "open": {
+        "route": "Send",
+        "params": {
+          "destination": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"
+        }
+      },
+      "steps": [
+        {
+          "await": {
+            "key": "send.useAll"
+          }
+        },
+        {
+          "tap": {
+            "text": "2"
+          }
+        },
+        {
+          "tap": {
+            "text": "1"
+          }
+        },
+        {
+          "tap": {
+            "text": "0"
+          }
+        },
+        {
+          "tap": {
+            "text": "0"
+          }
+        },
+        {
+          "tap": {
+            "text": "2"
+          }
+        },
+        {
+          "tap": {
+            "text": "1"
+          }
+        },
+        {
+          "tap": {
+            "text": "0"
+          }
+        },
+        {
+          "tap": {
+            "text": "0"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "key": "errors.insufficientFunds"
+        }
+      ],
+      "lang": "pt-BR",
+      "currency": "BRL"
+    },
+    {
+      "name": "send-pt-over-scrolled",
+      "boot": "app",
+      "open": {
+        "route": "Send",
+        "params": {
+          "destination": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"
+        }
+      },
+      "steps": [
+        {
+          "await": {
+            "key": "send.useAll"
+          }
+        },
+        {
+          "tap": {
+            "text": "2"
+          }
+        },
+        {
+          "tap": {
+            "text": "1"
+          }
+        },
+        {
+          "tap": {
+            "text": "0"
+          }
+        },
+        {
+          "tap": {
+            "text": "0"
+          }
+        },
+        {
+          "tap": {
+            "text": "2"
+          }
+        },
+        {
+          "tap": {
+            "text": "1"
+          }
+        },
+        {
+          "tap": {
+            "text": "0"
+          }
+        },
+        {
+          "tap": {
+            "text": "0"
+          }
+        },
+        {
+          "scroll": true,
+          "from": 0.92,
+          "to": 0.3
+        }
+      ],
+      "expect": [
+        {
+          "key": "errors.insufficientFunds"
+        }
+      ],
+      "lang": "pt-BR",
+      "currency": "BRL"
+    },
+    {
+      "name": "receive-pt-long",
+      "boot": "app",
+      "open": {
+        "route": "Receive"
+      },
+      "steps": [
+        {
+          "await": {
+            "text": "twentyone@example.com"
+          }
+        },
+        {
+          "tap": {
+            "key": "receive.addAmount"
+          }
+        },
+        {
+          "tap": {
+            "text": "R$"
+          }
+        },
+        {
+          "tap": {
+            "text": "2"
+          }
+        },
+        {
+          "tap": {
+            "text": "1"
+          }
+        },
+        {
+          "tap": {
+            "text": "0"
+          }
+        },
+        {
+          "tap": {
+            "text": "0"
+          }
+        },
+        {
+          "tap": {
+            "text": "2"
+          }
+        },
+        {
+          "tap": {
+            "text": "1"
+          }
+        },
+        {
+          "tap": {
+            "key": "merchant.decimal"
+          }
+        },
+        {
+          "tap": {
+            "text": "9"
+          }
+        },
+        {
+          "tap": {
+            "text": "9"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "key": "receive.confirmAmount"
+        }
+      ],
+      "lang": "pt-BR",
+      "currency": "BRL"
+    },
+    {
+      "name": "convert-pt-long",
+      "boot": "app",
+      "open": {
+        "route": "Convert"
+      },
+      "steps": [
+        {
+          "tap": {
+            "key": "convert.tapToEnter"
+          }
+        },
+        {
+          "tap": {
+            "text": "2"
+          }
+        },
+        {
+          "tap": {
+            "text": "1"
+          }
+        },
+        {
+          "tap": {
+            "text": "0"
+          }
+        },
+        {
+          "tap": {
+            "text": "0"
+          }
+        },
+        {
+          "tap": {
+            "text": "0"
+          }
+        },
+        {
+          "tap": {
+            "text": "0"
+          }
+        },
+        {
+          "tap": {
+            "text": "0"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "key": "receive.confirmAmount"
+        }
+      ],
+      "lang": "pt-BR",
+      "currency": "BRL"
     }
   ],
   "leftOut": [

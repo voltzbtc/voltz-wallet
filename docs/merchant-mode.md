@@ -73,7 +73,8 @@ start and never writes them. A build with no native side for the receipt draws n
 - While the code is made the screen is already the code's, with the card to come where the code will stand,
   so the figure moves once. A charge typed in bitcoin reads in sats from there on, since that is all a
   charge keeps. Where the window is split in two sides, on a phone lying down and on a tablet, the amount and the
-  keys stay, taking nothing, until there is a code. One that could not be made goes back to the amount with its digits and its unit. At the
+  keys stay, taking nothing, until there is a code, except in the narrow halves of half a phone's screen, where the
+  code takes more than its half. One that could not be made goes back to the amount with its digits and its unit. At the
   largest text sizes the line that says so is scrolled to its top, and the next key brings the amount back.
 - The invoice expires in 600 seconds and carries the description `Voltz`, the same for every shop.
 - The charges are kept in `merchant.json`, at most ten, each watched until an hour past its expiry, so
@@ -102,8 +103,9 @@ Paid when it comes back.
 Paid holds the word, the figure of the code and the sats received. On a window too short for them and the
 buttons under them it rests as low as shows the sats received whole, and never so low that the word leaves.
 At the largest text sizes it opens at its top. With the phone lying down, and in a wide window, Paid is on the
-counter's side and the figure, the sats received and the buttons are on the merchant's
-([design-system.md](design-system.md)).
+counter's side and the figure, the sats received and the buttons are on the merchant's. In a low window, such as
+half a phone's screen, the figure and the word are held over what scrolls, so both are whole in sight as Paid
+opens, whatever the height ([design-system.md](design-system.md)).
 
 A window that turns or is resized in the middle of a sale loses nothing of it: the digits, the unit, the
 invoice and its countdown, a card being charged, a print and a share stay, and none is asked for again
@@ -161,15 +163,16 @@ No Lightning card has paid a charge on a device yet.
 
 ## The receipt
 
-Charge, Cancel, New charge and Send as photo stand in one place, each on its own step, and so does New code where
-an expired code's two buttons do not both fit. A touch that starts in the half second after a step comes up
-reaches none of its buttons (`useSwapGuard`), so one meant for Cancel as the payment lands never takes Paid off
-the screen, and a double tap on Cancel never makes a second code. With the phone lying down the unit switch
-stands there too, and the same half second keeps a second tap on New charge from reading the next amount in
-another unit. In a wide window the keys stand under the buttons over it. Charge, New charge and New code ask the
-same of a press that comes with no touch, from a screen reader or a keyboard. A finger that is down through the
-change can lift after that half second, so each button is keyed by what it does: the one under the finger goes
-off the screen with its step, and never answers for the one that took its place.
+Charge, Cancel, New charge and Send as photo stand in one place, each on its own step, and so does New code
+where an expired code's two buttons do not both fit. A touch that starts in the half second after a step comes
+up reaches none of its buttons (`useSwapGuard`), so one meant for Cancel as the payment lands never takes Paid
+off the screen, and a double tap on Cancel never makes a second code. In a low window what the paper did opens
+what scrolls and moves Print and Send, so those two wait the same half second after it. With the phone lying
+down the unit switch stands there too, and the same half second keeps a second tap on New charge from reading
+the next amount in another unit. In a wide window the keys stand under the buttons over it. Charge, New charge
+and New code ask the same of a press that comes with no touch, from a screen reader or a keyboard. A finger that
+is down through the change can lift after that half second, so each button is keyed by what it does: the one
+under the finger goes off the screen with its step, and never answers for the one that took its place.
 
 Paid can offer Print receipt and Send receipt over New charge. Print hands the receipt to the phone's
 print screen, or to the printer the owner chose. Send draws it in Paid's place, on paper white (`PaperReceipt`,

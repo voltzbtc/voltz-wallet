@@ -189,9 +189,12 @@ test('no figure of money is taller than its box in any form, and no key or Confi
             forms[form] = (forms[form] ?? 0) + 1
             if (amount) {
               expect({ ...where, ...holds(amount.figure) }).toEqual({ ...where, ...kept })
-              expect(amount.keyHeight).toBeGreaterThanOrEqual(44)
+              // A row drawn under 44 is pressed at 44, which takes the rest out of the 8 between rows.
+              const short = Math.max(0, 44 - amount.keyHeight)
+              expect(short).toBeLessThanOrEqual(amount.narrow ? 4 : 0)
               const { height: tall } = amount.halves ?? { height: Infinity }
-              expect(tall - 4 * amount.keyHeight - 24 - amount.gaps.confirm).toBeGreaterThanOrEqual(hand.confirm - 0.1)
+              const keys = 4 * (amount.keyHeight + short) + 3 * (8 - short)
+              expect(tall - keys - amount.gaps.confirm).toBeGreaterThanOrEqual(hand.confirm - 0.1)
             }
           }
           const charge = chargeIn(window, sizes)
@@ -200,11 +203,13 @@ test('no figure of money is taller than its box in any form, and no key or Confi
           if (charge === null) {
             continue
           }
-          const steps =
-            charge.form === 'least'
-              ? [charge, codeLeast(charge, 1), codeLeast(charge, 2)]
-              : [1, 2, 3].map(buttons => stepStart(charge, 4 + hand.lines.sm, buttons))
-          if (charge.form === 'halves') {
+          const steps: { figure: number }[] =
+            charge.form === 'last'
+              ? [charge]
+              : charge.form === 'least'
+                ? [charge, codeLeast(charge, 1), codeLeast(charge, 2)]
+                : [1, 2, 3].map(buttons => stepStart(charge, 4 + hand.lines.sm, buttons))
+          if (charge.form === 'halves' || charge.form === 'narrow') {
             steps.push(amountStart(charge))
           }
           for (const step of steps) {
@@ -214,15 +219,20 @@ test('no figure of money is taller than its box in any form, and no key or Confi
             // The keys at their floor over Charge, whole, with a touch target of the scroll in sight.
             const scroll = charge.height - 4 - AMOUNT_KEYPAD.floor - 8 - hand.confirm - charge.figure
             expect(scroll - (charge.headerHeld ? charge.header : 0)).toBeGreaterThanOrEqual(44 - 0.1)
+          } else if (charge.form === 'last') {
+            // The line under the figure is whole, over a touch target of the scroll.
+            within(charge.line, hand.lines.sm)
+            expect(height - top - bottom - 4 - charge.figure - charge.line).toBeGreaterThanOrEqual(44 - 0.1)
           } else {
-            expect(charge.keyHeight).toBeGreaterThanOrEqual(44)
+            // A row of the narrow halves is drawn down to 40, and pressed at 44 (amountKeypad.test.tsx).
+            expect(charge.keyHeight).toBeGreaterThanOrEqual(charge.form === 'narrow' ? 40 : 44)
           }
         }
       }
     }
   }
   // Each form was met, so none passes for not having been drawn.
-  for (const form of ['amount close', 'amount halves', 'amount least', 'charge wide', 'charge halves', 'charge least']) {
+  for (const form of ['amount close', 'amount halves', 'amount least', 'charge wide', 'charge halves', 'charge least', 'charge narrow', 'charge last']) {
     expect({ form, met: (forms[form] ?? 0) > 20 }).toEqual({ form, met: true })
   }
 })

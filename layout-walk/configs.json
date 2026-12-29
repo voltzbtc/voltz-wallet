@@ -25,33 +25,22 @@
   ],
   "only": {
     "configs": [
-      "iphone-large-text-default",
-      "iphone-large-text-xxxl",
-      "iphone-large-text-ax-l",
-      "iphone-small-text-xxxl",
-      "iphone-small-text-ax-l"
+      "iphone-small-text-default",
+      "iphone-small-text-ax-l",
+      "iphone-large-text-default"
     ],
     "screens": [
-      "home",
       "home-scrolled",
-      "receive-lightning",
-      "receive-pt-typed",
-      "send",
-      "send-amount-note",
-      "send-pt-note-scrolled",
-      "send-review",
-      "convert-pt-typed",
-      "history",
-      "history-detail",
-      "asset-bitcoin",
-      "pin",
-      "charge-pt-empty",
-      "charge-pt-amount",
-      "charge-pt-code",
-      "charge-pt-paid",
-      "charge-pt-receipt",
-      "wallets",
-      "restore-empty"
+      "charge-pt-long",
+      "charge-pt-long-sats",
+      "charge-pt-code-long",
+      "charge-pt-paid-long",
+      "charge-pt-failed",
+      "send-pt-long",
+      "send-pt-over",
+      "receive-pt-long",
+      "convert-pt-long",
+      "charge-pt-receipt"
     ]
   },
   "devices": {
@@ -279,6 +268,15 @@
       "orientation": "portrait",
       "screens": "all",
       "textSize": "accessibility-large"
+    },
+    {
+      "name": "iphone-small-text-default",
+      "job": "text",
+      "device": "iphone-small",
+      "app": "shipped",
+      "orientation": "portrait",
+      "screens": "all",
+      "textSize": "large"
     }
   ],
   "android": [

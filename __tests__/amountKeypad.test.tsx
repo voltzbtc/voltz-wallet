@@ -2,7 +2,14 @@ import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
 import { StyleSheet, Text, View } from 'react-native'
 import i18n from '../src/i18n'
-import { AMOUNT_KEYPAD, AmountKeypad, keypadHeight, keypadRowIn } from '../src/components/AmountKeypad'
+import {
+  AMOUNT_KEYPAD,
+  AmountKeypad,
+  keypadHeight,
+  keypadRowIn,
+  LOW_KEYPAD,
+  lowKeypadRowIn,
+} from '../src/components/AmountKeypad'
 import { alpha, palettes, press, radius, space, touch } from '../src/theme'
 
 type Node = ReactTestRenderer.ReactTestInstance
@@ -113,6 +120,34 @@ test('at a height of its rows it holds one height, and a change of it draws noth
 test('a row takes its share of the room, from 44 to its full height', () => {
   expect([0, 200, 212, 248, 900].map(keypadRowIn)).toEqual([44, 44, 47, 56, 56])
   expect(keypadHeight(keypadRowIn(212))).toBe(212)
+})
+
+test('in the lowest windows a key is drawn down to 40 and its target keeps 44', () => {
+  expect(LOW_KEYPAD).toBe(4 * touch.min + 3 * 4)
+  expect([0, LOW_KEYPAD, 194, 199.9, 200, 212, 900].map(room => lowKeypadRowIn(room))).toEqual([
+    40, 40, 42, expect.closeTo(44, 1), 44, 47, 56,
+  ])
+  for (const room of [LOW_KEYPAD, 191, 194, 197, 200, 206, 240]) {
+    expect(keypadHeight(lowKeypadRowIn(room))).toBeCloseTo(room)
+  }
+  const { pad, keys, redraw } = draw({ rowHeight: 40 })
+  const before = pad().instance
+  // Four targets of 44 with 4 between them, and faces of 40 with 8 between.
+  expect(flat(pad())).toMatchObject({ height: LOW_KEYPAD, minHeight: LOW_KEYPAD, gap: 4, flexShrink: 0 })
+  const faces = () =>
+    keys().map(key => {
+      const style = StyleSheet.flatten(key.props.style({ pressed: false }))
+      const face = key.findAllByType(View).find(n => flat(n).position === 'absolute')
+      return { fill: style.backgroundColor, face: face && flat(face) }
+    })
+  for (const { fill, face } of faces()) {
+    expect(fill).toBe('transparent')
+    expect(face).toMatchObject({ top: 2, bottom: 2, backgroundColor: palettes.dark.surfaceVariant, borderRadius: radius.md })
+  }
+  redraw({ rowHeight: touch.min })
+  expect(flat(pad())).toMatchObject({ height: AMOUNT_KEYPAD.floor, minHeight: AMOUNT_KEYPAD.floor, gap: space.sm })
+  expect(faces().every(({ fill, face }) => fill === palettes.dark.surfaceVariant && face === undefined)).toBe(true)
+  expect(pad().instance).toBe(before)
 })
 
 // Neither screen that draws it can give it a width or a look of its own.

@@ -25,10 +25,22 @@ export const AMOUNT_KEYPAD = {
   floor: ROWS.length * touch.min + GAPS,
 } as const
 
+// The least a key is drawn at, in a window that leaves the rows less than the touch floor. What is pressed keeps
+// the floor and takes the rest out of the space between the rows, which stay a space apart to the eye.
+const LOW_ROW = 40
+const spaceBetween = (row: number): number => space.sm - Math.max(0, touch.min - row)
+
 // The keypad's height at a height of its rows, and the height of a row in the room a keypad gets.
-export const keypadHeight = (row: number): number => ROWS.length * row + GAPS
+export const keypadHeight = (row: number): number =>
+  ROWS.length * Math.max(touch.min, row) + (ROWS.length - 1) * spaceBetween(row)
 export const keypadRowIn = (room: number): number =>
   Math.min(ROW_HEIGHT, Math.max(touch.min, (room - GAPS) / ROWS.length))
+// The same for the lowest windows, whose rows go under the touch floor to the eye alone.
+export const LOW_KEYPAD = keypadHeight(LOW_ROW)
+export const lowKeypadRowIn = (room: number): number =>
+  room >= AMOUNT_KEYPAD.floor
+    ? keypadRowIn(room)
+    : Math.max(LOW_ROW, touch.min - (AMOUNT_KEYPAD.floor - room) / (ROWS.length - 1))
 
 type Props = {
   onKey: (key: KeypadKey) => void
@@ -38,7 +50,8 @@ type Props = {
   disabled?: boolean
   // Stays at its floor, for a screen whose text is too large to share its height with full rows.
   atFloor?: boolean
-  // The height of every row, for a screen that works its own heights out. The rows keep it whatever gives way.
+  // The height every row is drawn at, for a screen that works its own heights out. The rows keep it whatever gives
+  // way.
   rowHeight?: number
   // The one space asked of it, since a view around it would have to give way on a short window as it does.
   marginBottom?: number
@@ -58,6 +71,7 @@ export function AmountKeypad({
   const { t } = useTranslation()
   const colors = useColors()
   const styles = useStyles()
+  const inset = rowHeight === undefined ? 0 : Math.max(0, touch.min - rowHeight) / 2
   return (
     // Keyed by its side, since only one of them names a flex basis (see Regroup).
     <View
@@ -67,6 +81,7 @@ export function AmountKeypad({
         atFloor && styles.padAtFloor,
         rowHeight !== undefined && styles.padHeld,
         rowHeight !== undefined && { height: keypadHeight(rowHeight) },
+        inset > 0 && { minHeight: LOW_KEYPAD, gap: space.sm - 2 * inset },
         disabled && styles.padInert,
         { marginBottom },
       ]}
@@ -91,7 +106,8 @@ export function AmountKeypad({
                 accessibilityLabel={
                   key === 'del' ? t('common.backspace') : key === 'decimal' ? t('merchant.decimal') : undefined
                 }
-                style={({ pressed }) => [styles.key, pressed && styles.keyPressed]}>
+                style={({ pressed }) => [styles.key, inset > 0 && styles.keyLow, pressed && styles.keyPressed]}>
+                {inset > 0 && <View style={[styles.face, { top: inset, bottom: inset }]} />}
                 {key === 'del' ? (
                   <TabIcon name="backspace" color={colors.text} size={24} />
                 ) : (
@@ -144,6 +160,18 @@ const useStyles = makeStyles(colors => ({
     borderCurve: 'continuous',
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: colors.surfaceVariant,
+  },
+  // A key whose target is taller than it is drawn leaves its fill to a face inside it.
+  keyLow: {
+    backgroundColor: 'transparent',
+  },
+  face: {
+    position: 'absolute',
+    start: 0,
+    end: 0,
+    borderRadius: radius.md,
+    borderCurve: 'continuous',
     backgroundColor: colors.surfaceVariant,
   },
   slot: {
