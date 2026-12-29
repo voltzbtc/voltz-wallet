@@ -268,7 +268,8 @@ and 2 times on Android, and every screen is checked at both.
   Android 14 and where the native side does not answer, it is the multiplier.
 - **A leading keeps its ratio to its type at every text size.** Android grows the two by their own places in
   the table, which would take body text from 1.5 to 1.29 at 200%, so the app's `Text` asks for the leading
-  that draws at the ratio written. A text on the leading of a larger size, such as a figure with its unit or
+  that draws at the ratio written. A cap on a text holds its leading too, which React Native does on iOS alone.
+  A text on the leading of a larger size, such as a figure with its unit or
   a caption on the line of what stands across from it, names that size in `leadingOf`.
 - **A glyph inside a shape of fixed size caps its scaling** with `maxFontSizeMultiplier`, from
   `textScale` in `theme.ts`. Keypad digits stop at `keypadMax` (1.4), as the system keypads do, which
