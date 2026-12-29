@@ -199,7 +199,7 @@ export function HistoryExportSheet({ visible, onClose }: Props): React.JSX.Eleme
           onPress={exportCsv}
           disabled={phase === 'reading'}
           loading={phase === 'exporting'}
-          icon={<TabIcon name="share" color={colors.onPrimary} />}
+          icon={<TabIcon name="share" color={colors.onPrimary} size={18} />}
         />
       )}
       {(phase === 'stale' || phase === 'failed') && (

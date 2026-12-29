@@ -429,6 +429,8 @@ adjacent font, with a weight matching the text's. There is no separate icon scal
 contextual.
 
 - An inline icon beside a 14pt label sits around 14 to 16; beside 16pt body text, around 18 to 22.
+- An icon in a `GradientButton` is 18. Send and Receive, the two actions a wallet opens on, draw theirs at 22
+  with a stroke of 3. `buttonIconSource.test.ts` reads every one.
 - Inside a selector, a mark follows the label the same way, 16 in a segment beside its 14pt label
   and 20 on a picker row beside its 16pt value. The same mark at 24 on a row makes the network list
   look louder than the coin chosen above it.
