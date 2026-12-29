@@ -219,7 +219,7 @@ export function AllowanceMoveSheet({ walletId, direction, onClose, onMoved, onHi
           error={amountError}
           invalid={amountError !== undefined}
           editable={run.step !== 'moving'}
-          trailing={<Txt role="bodyStrong">{ALLOWANCE_TOKEN.ticker}</Txt>}
+          trailing={<Txt role="body" tone="muted">{ALLOWANCE_TOKEN.ticker}</Txt>}
         />
       )}
       {outcome !== 'done' && outcome !== 'pending' && (

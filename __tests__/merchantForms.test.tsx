@@ -774,8 +774,8 @@ describe('from Android 14, whose small type grows more than its large type', () 
     mockDrawn = () => tableAt(text)
     const sizes = textSizes(text, tableAt(text))
     await open({ ...window, text })
-    // The style the system is given, with the leading that keeps its ratio.
-    const lineOf = (node: Node, cap?: number) => sizes.drawn(flat(node.findAllByType(NativeText)[0]!).lineHeight!, cap)
+    // The line the system draws, which no cap holds on Android.
+    const lineOf = (node: Node) => sizes.drawn(flat(node.findAllByType(NativeText)[0]!).lineHeight!)
     let lined = 0
     let boxes = 0
     await walkTo(tree, 'notMade', step => {
@@ -784,7 +784,7 @@ describe('from Android 14, whose small type grows more than its large type', () 
       const box = held('charge-figure').map(node => flat(node)?.height).find(height => height !== undefined)
       if (figure && box !== undefined) {
         boxes += 1
-        const drawn = lineOf(figure, figure.props.maxFontSizeMultiplier)
+        const drawn = lineOf(figure)
         const pixels = (points: number) => points * start.scale
         expect({ step, passes: Math.ceil(pixels(drawn)) > pixels(box) }).toEqual({ step, passes: false })
         expect(drawn).toBeGreaterThan(box - 1)

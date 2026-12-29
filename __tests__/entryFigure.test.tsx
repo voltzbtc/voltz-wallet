@@ -100,7 +100,8 @@ describe('the line held in a box', () => {
       for (const box of [whole, (whole + 48) / 2, 48]) {
         const cap = figureCap(box, sizes)
         const { lineHeight } = await heldAt(scale, density, box, cap)
-        const pixels = Math.ceil(Math.fround(sizes.drawn(lineHeight!, cap) * density))
+        // No cap holds a line on Android.
+        const pixels = Math.ceil(Math.fround(sizes.drawn(lineHeight!) * density))
         expect(pixels).toBeLessThanOrEqual(box * density)
         // No more than the pixel and what it grows by is given up.
         expect(pixels).toBeGreaterThan(box * density - 2.2)

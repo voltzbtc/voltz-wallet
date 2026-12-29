@@ -2,7 +2,7 @@ import React from 'react'
 import { StyleSheet, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { SUPPORT_EMAIL } from '../wallet/recover'
-import { rhythm, space } from '../theme'
+import { space } from '../theme'
 import { ScreenTitle } from './ScreenTitle'
 import { SupportMailCard, useSupportMail } from './SupportMail'
 import { Touch } from './Touch'
@@ -56,13 +56,11 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
     alignItems: 'center',
   },
-  // The way to contest stands twice a group away from what the app is for, since the title keeps a group's space
-  // under it and this adds its own. Its parts are a block apart.
+  // The title keeps the space under it, so this adds none. Its parts are a block apart.
   contest: {
     alignSelf: 'stretch',
     alignItems: 'center',
     gap: space.lg,
-    marginTop: rhythm.groupToAction,
   },
   centred: {
     textAlign: 'center',

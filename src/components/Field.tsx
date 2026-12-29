@@ -6,6 +6,7 @@ import { Skeleton } from './Skeleton'
 import { Txt } from './Txt'
 import { alpha, dangerSoftSurface, font, radius, space, touch } from '../theme'
 import { leadingInput, leadingText } from '../i18n/direction'
+import { lettersOf } from '../i18n/letters'
 import { useAnnounced } from '../hooks/useAnnounced'
 import { useScreenReader } from '../hooks/useScreenReader'
 import { useSideBySide } from '../hooks/useSideBySide'
@@ -227,7 +228,7 @@ const INPUT_PADDING = space.xs
 const DANGLING = /(?:[.…\s,:;([{„‚「『（【，、：；。،؛]|(?:^|\s)["'“‘«])+$/
 
 // The whole of a placeholder that fits on one line, or the words that do with an ellipsis after them. `em`
-// is the ellipsis's own room. A cut goes back to a space, and a script with none is cut at a character.
+// is the ellipsis's own room. A cut goes back to a space, and a script with none is cut between letters.
 export function placeholderIn(
   whole: string,
   lines: Pick<TextLayoutLine, 'text' | 'width'>[],
@@ -240,14 +241,13 @@ export function placeholderIn(
   }
   let kept = first.text.trimEnd()
   if (first.width + em > room) {
-    // Code points, so a surrogate pair is never cut in half.
-    const points = Array.from(kept)
-    // The line's average width per character says how many leave room for the ellipsis.
-    const fits = Math.max(0, Math.floor(((room - em) * points.length) / first.width))
-    const gap = points.lastIndexOf(' ', fits)
-    kept = points.slice(0, gap > 0 ? gap : fits).join('')
+    const letters = lettersOf(kept)
+    // The line's average width per letter says how many leave room for the ellipsis.
+    const fits = Math.max(0, Math.floor(((room - em) * letters.length) / first.width))
+    const gap = letters.lastIndexOf(' ', fits)
+    kept = letters.slice(0, gap > 0 ? gap : fits).join('')
   }
-  // Marks alone stay, so a character that fits is never traded for a bare ellipsis.
+  // Punctuation alone stays, so a letter that fits is never traded for a bare ellipsis.
   return `${kept.replace(DANGLING, '') || kept}…`
 }
 

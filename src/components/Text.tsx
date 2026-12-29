@@ -99,9 +99,16 @@ const DEFAULT_SIZE = 14
 // The leading to ask for so that it keeps its ratio to the type once drawn. Android's larger text sizes grow
 // type and leading each by its own place in the table, which draws lines closer the larger the text, from 1.5
 // to 1.29 for body text at 200%. Android's TextView works its line out again for this
-// (TextView.setLineHeight) and React Native does not.
+// (TextView.setLineHeight) and React Native does not. A cap holds both on iOS. On Android it holds the type
+// alone (TextAttributeProps.kt), so there the leading is asked for as one the system grows in full.
 function leadingFor(lineHeight: number, size: number, sizes: TextSizes, cap?: number | null, shrink = 1): number {
-  return sizes.asking(lineHeight * sizes.growth(size, cap) * shrink, cap)
+  return sizes.asking(lineHeight * sizes.growth(size, cap) * shrink, Platform.OS === 'android' ? undefined : cap)
+}
+
+// Whether React Native draws a leading in proportion to its type by itself.
+function keepsLeading(sizes: TextSizes, cap: number | null | undefined): boolean {
+  const capped = sizes.growth(DEFAULT_SIZE, cap) < sizes.growth(DEFAULT_SIZE)
+  return sizes.even && !(capped && Platform.OS === 'android')
 }
 
 function withHeldLeading(
@@ -110,7 +117,7 @@ function withHeldLeading(
   sizes: TextSizes,
   cap: number | null | undefined,
 ): StyleProp<TextStyle> {
-  if (sizes.even) {
+  if (keepsLeading(sizes, cap)) {
     return style
   }
   const { fontSize = DEFAULT_SIZE, lineHeight } = StyleSheet.flatten(style) ?? {}
@@ -298,7 +305,7 @@ function WholeWordsText({
   // Shrunk by its size rather than by maxFontSizeMultiplier. The text measure cache tells layouts
   // apart by size and multiplier but not by that cap (TextMeasureCache.h), so a cap alone draws the
   // smaller glyphs in the box measured for the larger ones.
-  const smaller = (drawn < own || !sizes.even) && {
+  const smaller = (drawn < own || !keepsLeading(sizes, maxFontSizeMultiplier)) && {
     fontSize: drawn < own ? sizes.asking(size * drawn, maxFontSizeMultiplier) : size,
     ...(flat.lineHeight != null && {
       lineHeight: leadingFor(flat.lineHeight, leadingOf ?? size, sizes, maxFontSizeMultiplier, drawn / own),
