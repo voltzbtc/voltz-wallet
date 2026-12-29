@@ -1,4 +1,5 @@
 import React from 'react'
+import { Platform } from 'react-native'
 import { Text } from './Text'
 import { font, tracking } from '../theme'
 import { leadingText } from '../i18n/direction'
@@ -65,7 +66,7 @@ export function ChunkedAddress({
   }
   if (!chunked || long) {
     return (
-      <Text numberOfLines={1} ellipsizeMode="middle" style={[leadingText(), styles.mono]}>
+      <Text numberOfLines={1} ellipsizeMode="middle" style={[leadingText(), styles.mono, Platform.OS === 'android' && styles.cut]}>
         {value}
       </Text>
     )
@@ -92,6 +93,9 @@ const useStyles = makeStyles(colors => ({
     lineHeight: font.leading.sm,
     letterSpacing: tracking.address,
   },
+  // Android 14 and earlier keep the spacing of every character an ellipsis hides. An invoice hides a few hundred,
+  // which spread the two ends past the line, out of sight.
+  cut: { letterSpacing: 0 },
   groupA: { color: colors.text },
   groupB: { color: colors.textSecondary },
 }))
