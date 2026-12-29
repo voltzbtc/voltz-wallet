@@ -87,7 +87,7 @@ export function ChargeLine({ height, children }: { height: number; children: Rea
 }
 
 // The word that ends a sale beside its mark, on one line that shrinks to the row's width and height.
-export function PaidRow({ word, height }: { word: string; height: number }): React.JSX.Element {
+export function PaidRow({ label, height }: { label: string; height: number }): React.JSX.Element {
   return (
     <View testID="paid" style={[styles.paid, { height }]}>
       <SuccessMark size={40} />
@@ -97,8 +97,8 @@ export function PaidRow({ word, height }: { word: string; height: number }): Rea
         lines={1}
         adjustsFontSizeToFit
         maxFontSizeMultiplier={height / (font.size.xxl * font.naturalLine)}
-        style={styles.word}>
-        {word}
+        style={styles.label}>
+        {label}
       </Txt>
     </View>
   )
@@ -122,7 +122,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: space.sm,
   },
-  word: {
+  label: {
     flexShrink: 1,
   },
   spread: {

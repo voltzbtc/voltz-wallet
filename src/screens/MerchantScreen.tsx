@@ -1204,7 +1204,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
                 maxFontSizeMultiplier={figureCap(low.figure, sizes)}
               />
             }
-            held={<PaidRow word={t('merchant.paid')} height={low.word} />}
+            held={<PaidRow label={t('merchant.paid')} height={low.word} />}
             last={low.nextHeld ? nextCharge : undefined}
             early={paidGuard.early}>
             {low.whole ? (
