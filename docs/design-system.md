@@ -969,8 +969,13 @@ but the figure to the scroll, the title too where the scroll would go under 44. 
 beside the keys again where no column holds it over them, as in half of a phone's screen: two even halves from
 344 wide, 16 from each side and 16 apart, the panel up to the top inset and the keys on Confirm. Its rows are
 drawn down to 40 high and pressed at 44. A refusal longer than its place there steps down to `micro` before it
-scrolls, and at the default size every one is read whole. In each of these the figure stands over the scroll, the
-keys keep one height, and a refusal takes Confirm's place, as at large text. The window, its insets, the text size and the lines
+scrolls, and at the default size every one is read whole. **Last**, for what is left down to 220 by 220, holds the
+figure and one line under it, and everything else scrolls: the keys at 44, Confirm, the unit switch, the limits,
+what is available, the note, and the title with the close mark at the end. The line says what the amount is worth
+or why it is refused, on one line that shrinks, and keeps its height when it says nothing. Confirm is never held
+there, so it is in sight only with the figure over it. The sheet keeps its own form only in a window that holds it.
+In each of the others the figure stands over the scroll, the keys keep one height, and outside Last a refusal takes
+Confirm's place, as at large text. The window, its insets, the text size and the lines
 the sheet may ever say decide, never what is typed or has landed. A caller names in `mayCome` the ones it is
 still reading, and their places are held empty. The views are the same in every form, so a window that turns
 keeps the note, its focus and its keyboard.

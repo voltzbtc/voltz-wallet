@@ -10,6 +10,7 @@ import { FontScaleProvider } from '../src/components/Text'
 import { AMOUNT_CALLERS, type AmountCaller } from './support/amountCallers'
 import { framesOf, wordsOf, type Frame } from './support/frames'
 import { restoreWindow, setWindow } from './support/window'
+import { palettes } from '../src/theme'
 
 // The amount sheet in the windows its own form does not fit, drawn and added up. Which form a window gets
 // is amountLayout.test.ts.
@@ -24,6 +25,8 @@ const SHORTEST: Window = { width: 320, height: 480, top: 24, bottom: 48 }
 const HALVES: Window = { width: 891, height: 411, top: 24, bottom: 48 }
 const NARROW: Window = { width: 360, height: 385, top: 24 }
 const NARROWEST: Window = { width: 344, height: 280 }
+const LAST: Window = { width: 320, height: 315, top: 24 }
+const LEAST_WINDOW: Window = { width: 220, height: 220, top: 24 }
 const PHONE: Window = { width: 390, height: 844, top: 47, bottom: 34 }
 const FORMS: [string, Window][] = [
   ['close', CLOSE],
@@ -40,6 +43,10 @@ const FORMS: [string, Window][] = [
   ['narrow halves, their keys at the least', NARROWEST],
   ['narrow halves, text at 200%', { ...NARROW, text: 2 }],
   ['narrow halves, a small phone lying down', { width: 640, height: 360, top: 24, bottom: 48 }],
+  ['last, half a small phone', LAST],
+  ['last, half a small phone, text at 200%', { ...LAST, text: 2 }],
+  ['last, the least window', LEAST_WINDOW],
+  ['last, the least window over a bar, text at 200%', { width: 220, height: 220, bottom: 48, text: 2 }],
 ]
 
 type SheetProps = React.ComponentProps<typeof AmountSheet>
@@ -132,6 +139,8 @@ const still = (tree: Tree, window: Window) => {
 
 describe.each(FORMS)('%s', (name, window) => {
   const room = window.height - (window.top ?? 0)
+  // Its keys and Confirm scroll, and a refusal is said over them.
+  const last = name.startsWith('last')
 
   test('the figure and its unit stand over what scrolls, whole, and so does nothing past the panel', async () => {
     const tree = mount(window)
@@ -190,11 +199,22 @@ describe.each(FORMS)('%s', (name, window) => {
     expect(at(tree, window).map(span)).toEqual(at(mount(window, gone), window).map(span))
   })
 
-  test("the reason Confirm is off is whole in Confirm's place, or scrolls in it", async () => {
+  test("the reason Confirm is off is whole in Confirm's place, or scrolls in it, or is over the keys", async () => {
     const tree = mount(window)
     const before = confirmFrame(at(tree, window))
     await type(tree, '999999')
     const frames = at(tree, window)
+    if (last) {
+      expect(span(confirmFrame(frames))).toEqual(span(before))
+      expect(confirm(tree).props.disabled).toBe(true)
+      const line = byId(frames, 'amount-line')
+      expect(line.scroll === null).toBe(true)
+      expect(line.from).toBeGreaterThanOrEqual(byId(frames, 'amount-pinned').to)
+      expect(line.to).toBeLessThanOrEqual(scrollOf(frames).from + 0.01)
+      expect(wordsOf(line.node)).toBe('Not enough balance to complete.')
+      expect(tree.root.findAll(node => node.props.testID === 'amount-error')).toHaveLength(0)
+      return
+    }
     const place = byId(frames, 'confirm-place')
     const error = byId(frames, 'amount-error')
     expect(span(confirmFrame(frames))).toEqual(span(before))
@@ -242,17 +262,9 @@ describe.each(FORMS)('%s', (name, window) => {
     walk(panel(frames))
     // A view placed at the end is added up after the rest, as it is mounted.
     const order = read.join(' | ')
-    const said = [
-      'Pay Alice Moreau',
-      '1\u00A0234\u00A0sats',
-      'BTC',
-      'Between',
-      'Available',
-      'Use all',
-      'Note for the recipient',
-      '1 | 2 | 3',
-      'Confirm',
-    ]
+    const acts = ['1 | 2 | 3', 'Confirm']
+    const rest = ['BTC', 'Between', 'Available', 'Use all', 'Note for the recipient']
+    const said = ['Pay Alice Moreau', '1\u00A0234\u00A0sats', ...(last ? [...acts, ...rest] : [...rest, ...acts])]
     const places = said.map(text => order.indexOf(text))
     expect(places).not.toContain(-1)
     expect(places).toEqual([...places].sort((a, b) => a - b))
@@ -363,7 +375,7 @@ test('at 360 by 720 the sheet shows all it says at once, and at 360 by 640 too',
 
 // At one text size, since the app mounts every field again when that changes (TextInput in Text.tsx).
 test.each([1, 1.3, 2])("the note's field is one element in every form, with its text and its keyboard, text at %s", text => {
-  const windows = [PHONE, NARROW, PHONE, CLOSE, HALVES, LEAST, SHORTEST, NARROW, HALVES, PHONE, ...FORMS.map(([, window]) => window), PHONE]
+  const windows = [PHONE, NARROW, PHONE, LAST, CLOSE, HALVES, LAST, NARROW, LEAST, SHORTEST, HALVES, PHONE, ...FORMS.map(([, window]) => window), PHONE]
   const walk = windows.map(window => ({ ...window, text }))
   const tree = mount(walk[0]!)
   const field = tree.root.findByType(TextInput).instance
@@ -394,6 +406,144 @@ test('each part of the two halves is a native view, so a screen reader ends one 
   const beside = (frame: Frame) => Object.assign({}, ...[frame.node.props.style].flat(9)).marginEnd
   expect(beside(byId(frames, 'amount-pinned'))).toBe(width + 24)
   expect(beside(scrollOf(frames))).toBe(width + 24)
+})
+
+test('a window that changes keeps the amount, the unit and a refusal, and asks for nothing again', async () => {
+  const onConfirm = jest.fn()
+  const tree = mount(PHONE, { onConfirm })
+  await press(tree, 'BTC')
+  await type(tree, '9')
+  expect(refusal(tree)).not.toBeNull()
+  for (const window of [LAST, NARROW, LEAST_WINDOW, HALVES, LEAST, NARROWEST, LAST, CLOSE, PHONE]) {
+    turn(window)
+    const frames = at(tree, window)
+    expect(texts(frames).map(frame => wordsOf(frame.node))).toContain('9\u00A0BTC')
+    expect(refusal(tree)).toBe('Not enough balance to complete.')
+    expect(confirm(tree).props.disabled).toBe(true)
+  }
+  expect(onConfirm).not.toHaveBeenCalled()
+})
+
+describe('the last form', () => {
+  // The app's Text keeps the ratio of a leading, so the line is its size at any text.
+  test.each([
+    ['at the default text', LAST, 20],
+    ['at 200%', { ...LAST, text: 2 } as Window, 40],
+    ['with insets at both ends', { width: 220, height: 220, top: 40, bottom: 34, text: 2 } as Window, 26],
+  ])('says one thing on one line that shrinks, on a height it holds, %s', async (_name, window, height) => {
+    const tree = mount(window, { available: undefined, onUseAll: undefined, mayCome: { available: true } })
+    const said = () => {
+      const frames = at(tree, window)
+      const line = byId(frames, 'amount-line')
+      expect(line.to - line.from).toBeCloseTo(height, 6)
+      expect(line.from - byId(frames, 'amount-pinned').to).toBeCloseTo(4, 6)
+      const words = under(frames, line).filter(frame => frame.node.type === 'Text')
+      if (words.length === 0) {
+        return null
+      }
+      const { props } = only(words).node
+      expect(props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true })
+      expect(props.maxFontSizeMultiplier).toBeCloseTo(height / 20, 6)
+      // Free of the box's height, which a line rounded up would pass, and as wide as the sheet.
+      expect(StyleSheet.flatten(props.style)).toMatchObject({ position: 'absolute', start: 0, end: 0 })
+      expect(StyleSheet.flatten(props.style)).not.toHaveProperty('bottom')
+      return [wordsOf(only(words).node), StyleSheet.flatten(props.style).color, props.accessibilityRole ?? null]
+    }
+    expect(said()).toBeNull()
+    await type(tree, '1000')
+    expect(said()).toEqual(['≈ R$5.00', palettes.dark.textSecondary, null])
+    await type(tree, '000')
+    expect(said()).toEqual(['≈ R$5,000.00', palettes.dark.textSecondary, null])
+    await type(tree, '1')
+    await pressConfirm(tree)
+    // One sentence at a time, the refusal in the place of what the amount is worth.
+    expect(said()).toEqual([
+      expect.stringMatching(/^Amount out of range/),
+      palettes.dark.danger,
+      'alert',
+    ])
+    await press(tree, 'Delete')
+    expect(said()![0]).toBe('≈ R$5,000.00')
+    // Said once, and not again down among what scrolls.
+    expect(texts(at(tree, window)).filter(frame => wordsOf(frame.node) === '≈ R$5,000.00')).toHaveLength(1)
+  })
+
+  test('Confirm scrolls under the figure, and the close mark ends what scrolls with its touch whole', () => {
+    for (const window of [LAST, LEAST_WINDOW]) {
+      const tree = mount(window)
+      const frames = at(tree, window)
+      const scroll = scrollOf(frames)
+      const content = contentOf(frames)
+      expect(confirmFrame(frames).scroll === scroll).toBe(true)
+      keys(frames).forEach(key => expect(key.scroll === scroll).toBe(true))
+      expect(scroll.to).toBeCloseTo(panel(frames).to, 6)
+      const close = only(buttons(frames).filter(frame => frame.node.props.accessibilityLabel === 'Close' && frame.scroll !== null))
+      expect(close.to - close.from + 2 * (close.node.props.hitSlop as number)).toBeGreaterThanOrEqual(44)
+      expect(close.to + (close.node.props.hitSlop as number)).toBeLessThanOrEqual(content.to + 0.01)
+      ReactTestRenderer.act(() => tree.unmount())
+    }
+  })
+
+  test('what scrolls starts at its top in it and out of it, and rests on the note while that is typed', () => {
+    const tree = mount(LEAST)
+    const list = tree.root.findAll(node => node.type === ScrollView && node.props.testID !== 'amount-error')[0]!
+    const scrolls: jest.Mock = list.instance.scrollTo.mockClear()
+    const ends: jest.Mock = list.instance.scrollToEnd.mockClear()
+    const top = { y: 0, animated: false }
+    turn(LAST)
+    expect(scrolls.mock.calls).toEqual([[top]])
+    turn(LEAST_WINDOW)
+    expect(scrolls).toHaveBeenCalledTimes(1)
+    ReactTestRenderer.act(() => keyboard.keyboardWillShow!())
+    expect(scrolls).toHaveBeenCalledTimes(1)
+    ReactTestRenderer.act(() => list.props.onContentSizeChange(172, 400))
+    expect(ends).toHaveBeenCalled()
+    ReactTestRenderer.act(() => keyboard.keyboardWillHide!())
+    expect(scrolls).toHaveBeenCalledTimes(2)
+    turn(NARROW)
+    expect(scrolls).toHaveBeenCalledTimes(3)
+    // Between the forms that keep their order it stays where it was.
+    turn(HALVES)
+    turn(LEAST)
+    turn(PHONE)
+    expect(scrolls).toHaveBeenCalledTimes(3)
+  })
+
+  test('with the keyboard up for the note it stands as every other form does', () => {
+    const tree = mount(LAST)
+    ReactTestRenderer.act(() => keyboard.keyboardWillShow!())
+    const drawn = (window: Window) =>
+      at(tree, window)
+        .filter(frame => ['Text', 'TextInput'].includes(frame.node.type))
+        .map(frame => [wordsOf(frame.node), frame.scroll === null])
+    const last = drawn(LAST)
+    turn(LEAST)
+    expect(last).toEqual(drawn(LEAST))
+    expect(tree.root.findAll(node => node.props.testID === 'amount-keys')).toHaveLength(0)
+  })
+
+  test("what scrolls is as wide as what is held, its bar in the sheet's margin", () => {
+    for (const [window, reach] of [
+      [LAST, 0],
+      // Three keys of 44 across, beside a bar at the side of the least window.
+      [{ width: 220, height: 220, right: 48 }, 12],
+    ] as [Window, number][]) {
+      const tree = mount(window)
+      const frames = at(tree, window)
+      const passes = (frame: Frame) => {
+        const style = StyleSheet.flatten(frame.node.props.style)
+        return [-(style.marginStart ?? style.marginHorizontal), -(style.marginEnd ?? style.marginHorizontal)]
+      }
+      expect(passes(byId(frames, 'amount-pinned'))).toEqual([reach, reach])
+      expect(passes(byId(frames, 'amount-line'))).toEqual([reach, reach])
+      const [start, end] = passes(scrollOf(frames))
+      const { paddingEnd } = StyleSheet.flatten(scrollOf(frames).node.props.contentContainerStyle)
+      expect([start, end! - paddingEnd]).toEqual([reach, reach])
+      // To the panel's edge and no further, since a bar of the phone's own can be past it.
+      expect(end).toBe(24)
+      ReactTestRenderer.act(() => tree.unmount())
+    }
+  })
 })
 
 test('the narrow halves stand 16 from each side with 16 between, and the keys stand on Confirm', () => {
