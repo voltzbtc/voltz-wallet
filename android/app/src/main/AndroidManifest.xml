@@ -61,6 +61,12 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent-filter>
+        <!-- The walk names its screen in this link. Android 13 refuses an intent whose component declares no filter for it. -->
+        <intent-filter>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <data android:scheme="walk" />
+        </intent-filter>
         <!-- A nostr client (Damus/Amethyst) opens a lightning: zap invoice, and a site's sign-in
              button a keyauth: request (LUD-17); singleTask delivers either to the running app via
              onNewIntent, which React Native's Linking already reads. -->
