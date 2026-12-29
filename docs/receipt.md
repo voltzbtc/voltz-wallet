@@ -98,8 +98,8 @@ completed receive of the charge's own invoice. It is titled Payment receipt and 
 
 The proof, the QR and the customer's line stand together or not at all. They need a preimage that hashes to the
 record's payment hash and a BOLT11 invoice, and without either the receipt keeps the hash alone. The record hands
-on a preimage only when the payment is complete, since on a receive the SDK can hold it before that. No
-receipt waits for one.
+on a preimage only when the payment is complete, since on a receive the SDK can hold it before that, and the
+history's detail shows one of a receive under the same rule. No receipt waits for one.
 
 The customer's line names both because a preimage ties a hash and never an amount. Whoever has a preimage can
 sign a second invoice for the same hash and any amount, and the page would find that pair good. Only the wallet

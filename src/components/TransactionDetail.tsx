@@ -114,6 +114,7 @@ export function TransactionDetail({
   const fee = feeText(item, t)
   const txUrl = explorerTxUrl(item.method, item.txId, explorerBase ?? TX_EXPLORER_PRESETS[0].url)
   const comment = item.zap?.comment ?? item.comment
+  const preimage = statedPreimage(item)
 
   // Named with the payment, so no render reads the copy made from another one as its own.
   const copyRow = (field: string, label: string, value: string) => (
@@ -233,7 +234,7 @@ export function TransactionDetail({
             {item.txId ? copyRow('txid', t('history.detail.txid'), item.txId) : null}
             {item.transferRef ? copyRow('transferRef', t('history.detail.paymentId'), item.transferRef) : null}
             {item.paymentHash ? copyRow('paymentHash', t('history.detail.paymentHash'), item.paymentHash) : null}
-            {item.preimage ? copyRow('preimage', t('history.detail.preimage'), item.preimage) : null}
+            {preimage ? copyRow('preimage', t('history.detail.preimage'), preimage) : null}
             {item.invoice ? copyRow('invoice', t('history.detail.invoice'), item.invoice) : null}
           </DetailsFold>
         ) : null}
@@ -383,8 +384,20 @@ function DepositDetail({
 
 function hasTechnicalDetails(item: HistoryItem): boolean {
   return Boolean(
-    item.method || item.provider || item.txId || item.transferRef || item.paymentHash || item.preimage || item.invoice,
+    item.method ||
+      item.provider ||
+      item.txId ||
+      item.transferRef ||
+      item.paymentHash ||
+      statedPreimage(item) ||
+      item.invoice,
   )
+}
+
+// The preimage as a proof of payment. A receive's record holds one before anyone pays, so it proves nothing
+// until the money is in.
+function statedPreimage({ direction, status, preimage }: HistoryItem): string | undefined {
+  return direction === 'received' && status !== 'complete' ? undefined : preimage
 }
 
 // Text from the service that was paid, so it stays plain text. The address is drawn in full, since the
