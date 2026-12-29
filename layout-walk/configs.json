@@ -26,15 +26,15 @@
   "only": {
     "configs": [
       "android-phone",
-      "android-phone-font-2.0",
-      "iphone-large-portrait"
+      "android-narrow",
+      "android-phone-font-1.3-tall",
+      "android-narrow-font-1.3"
     ],
     "screens": [
-      "history-export",
-      "age-gate",
-      "allowance-move",
-      "send-th-note-scrolled",
-      "send-hi-note-scrolled"
+      "send-fr-note",
+      "send-fr-note-narrowed",
+      "contact-edit-it",
+      "contact-edit-it-narrowed"
     ]
   },
   "devices": {
@@ -383,6 +383,38 @@
       "density": 320,
       "fontScale": 2.0,
       "screens": "all"
+    },
+    {
+      "name": "android-narrow",
+      "job": "phones",
+      "dp": [
+        320,
+        914
+      ],
+      "density": 320,
+      "screens": "all"
+    },
+    {
+      "name": "android-phone-font-1.3-tall",
+      "job": "phones",
+      "dp": [
+        411,
+        914
+      ],
+      "density": 320,
+      "screens": "all",
+      "fontScale": 1.3
+    },
+    {
+      "name": "android-narrow-font-1.3",
+      "job": "phones",
+      "dp": [
+        320,
+        914
+      ],
+      "density": 320,
+      "screens": "all",
+      "fontScale": 1.3
     }
   ]
 }

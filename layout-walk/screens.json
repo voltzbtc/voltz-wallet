@@ -1688,6 +1688,129 @@
       ],
       "lang": "hi",
       "currency": "USD"
+    },
+    {
+      "name": "send-fr-note",
+      "platforms": [
+        "android"
+      ],
+      "boot": "app",
+      "open": {
+        "route": "Send",
+        "params": {
+          "destination": "alice@example.com"
+        }
+      },
+      "steps": [
+        {
+          "await": {
+            "key": "receive.confirmAmount"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "text": "प्राप्तकर्ता"
+        }
+      ],
+      "lang": "fr",
+      "currency": "EUR"
+    },
+    {
+      "name": "send-fr-note-narrowed",
+      "platforms": [
+        "android"
+      ],
+      "boot": "app",
+      "open": {
+        "route": "Send",
+        "params": {
+          "destination": "alice@example.com"
+        }
+      },
+      "steps": [
+        {
+          "await": {
+            "key": "receive.confirmAmount"
+          }
+        },
+        {
+          "await": {
+            "text": "प्राप्तकर्ता"
+          }
+        },
+        {
+          "dp": [
+            320,
+            914
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "text": "प्राप्तकर्ता"
+        }
+      ],
+      "lang": "fr",
+      "currency": "EUR"
+    },
+    {
+      "name": "contact-edit-it",
+      "boot": "app",
+      "open": {
+        "route": "ContactEdit",
+        "params": {
+          "contact": {
+            "id": "walk-contact-1",
+            "name": "Alice Moreau",
+            "address": "alice@example.com"
+          }
+        }
+      },
+      "expect": [
+        {
+          "key": "contacts.remove"
+        }
+      ],
+      "lang": "it",
+      "currency": "EUR"
+    },
+    {
+      "name": "contact-edit-it-narrowed",
+      "boot": "app",
+      "open": {
+        "route": "ContactEdit",
+        "params": {
+          "contact": {
+            "id": "walk-contact-1",
+            "name": "Alice Moreau",
+            "address": "alice@example.com"
+          }
+        }
+      },
+      "expect": [
+        {
+          "key": "contacts.remove"
+        }
+      ],
+      "platforms": [
+        "android"
+      ],
+      "lang": "it",
+      "currency": "EUR",
+      "steps": [
+        {
+          "await": {
+            "key": "contacts.remove"
+          }
+        },
+        {
+          "dp": [
+            320,
+            914
+          ]
+        }
+      ]
     }
   ],
   "leftOut": [
