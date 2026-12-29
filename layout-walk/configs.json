@@ -25,22 +25,29 @@
   ],
   "only": {
     "configs": [
-      "android-33-terminal-font-1.0",
-      "android-33-terminal-font-1.15",
-      "android-33-terminal-font-1.3",
-      "android-33-terminal-font-2.0",
-      "android-33-terminal-374-font-1.0",
-      "android-33-terminal-420-font-1.15",
       "android-33-phone-font-1.0",
-      "android-34-phone-font-1.0"
+      "android-33-phone-font-1.3",
+      "android-33-phone-font-2.0",
+      "android-34-phone-font-1.0",
+      "android-34-phone-font-1.3",
+      "android-34-phone-font-2.0",
+      "android-phone",
+      "android-phone-font-1.3",
+      "android-phone-font-2.0",
+      "iphone-large-portrait"
     ],
     "screens": [
       "type-sizes",
+      "type-sizes-changed-open",
+      "send-review",
+      "home",
       "receive-amount-sheet",
       "send-amount-note",
+      "history",
+      "asset-usdb",
       "charge-pt-amount",
       "charge-code",
-      "send-review"
+      "receive-invoice"
     ]
   },
   "devices": {
