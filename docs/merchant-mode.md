@@ -17,12 +17,13 @@ read (`exitHold.ts`). The screen says an exit is under way only when one is; a p
 says the wallet could not be checked, and the next focus reads it again.
 
 The same screen holds the owner's settings for the receipt, kept per wallet in `settings.ts`: the
-shop's name printed over it, whether the counter may open the phone's own print and share screens, off
-until the owner turns it on, and on an iPhone the printer the counter prints on without them. The Printer
+shop's name printed over it, the line under the name (an address, a phone or a tax number, up to 60
+characters), whether the counter may open the phone's own print and share screens, off until the owner turns
+it on, and on an iPhone the printer the counter prints on without them. The Printer
 row opens the system's list, names the printer chosen and lets it be removed. The list shows what is on the
-owner's network, so the mode never opens it. The switch and the printer are written at once and the name
-when its field or the screen is left. A name longer than its line shows its start at rest, which on Android
-takes holding the caret there until the field is in use. A switch or a printer the file refused goes back to what the file
+owner's network, so the mode never opens it. The switch and the printer are written at once, and the name and
+the line when their field or the screen is left. One longer than its field shows its start at rest, which on
+Android takes holding the caret there until the field is in use. A switch or a printer the file refused goes back to what the file
 holds, and Start waits for every write and does not start on one that failed, which it says over the
 button. A file the platform refuses to read leaves the settings undrawn, since the switch may be on in it. The mode reads them at its
 start and never writes them. A build with no native side for the receipt draws none of them

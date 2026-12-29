@@ -1717,6 +1717,7 @@
     "introPinAndroid": "To keep the phone on this screen, turn on app pinning in the phone's security settings.",
     "receipts": "Receipts",
     "shopName": "Shop name on the receipt",
+    "shopLine": "Address, phone or tax number",
     "shopNameOptional": "Optional",
     "phoneScreens": "Let the counter open the phone's print and share screens",
     "phoneScreensIos": "These screens show your phone's apps, files and contacts to whoever holds it. They stay closed while Guided Access is on. A printer chosen here prints without them.",

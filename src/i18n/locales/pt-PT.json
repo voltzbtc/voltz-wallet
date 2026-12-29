@@ -1737,6 +1737,7 @@
     "introPinAndroid": "Para manter o telemóvel neste ecrã, ative a fixação de ecrã nas definições de segurança do telemóvel.",
     "receipts": "Comprovativos",
     "shopName": "Nome da loja no comprovativo",
+    "shopLine": "Morada, telefone ou NIF",
     "shopNameOptional": "Opcional",
     "phoneScreens": "Deixar o balcão abrir os ecrãs de impressão e de partilha do telemóvel",
     "phoneScreensIos": "Estes ecrãs mostram as apps, os ficheiros e os contactos do seu telemóvel a quem o tiver na mão. Ficam fechados enquanto o Acesso Guiado estiver ativo. Uma impressora escolhida aqui imprime sem eles.",

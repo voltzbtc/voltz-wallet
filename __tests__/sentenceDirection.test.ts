@@ -229,7 +229,7 @@ test.each(LANGUAGES.map(language => language.code).filter(code => !isRTL(code)))
   },
 )
 
-// Measured with CoreText: loose, the last group comes first in a right-to-left line.
+// Loose, the last group comes first in a right-to-left line, on CoreText.
 describe('a number in groups, in a line the person typed', () => {
   test.each([
     ['רחוב הרצל 21, ', '03 123 4567'],

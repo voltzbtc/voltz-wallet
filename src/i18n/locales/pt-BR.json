@@ -1737,6 +1737,7 @@
     "introPinAndroid": "Para prender o celular nesta tela, ligue a fixação de app nas configurações de segurança do celular.",
     "receipts": "Comprovantes",
     "shopName": "Nome da loja no comprovante",
+    "shopLine": "Endereço, telefone ou CNPJ",
     "shopNameOptional": "Opcional",
     "phoneScreens": "Deixar o balcão abrir as telas de imprimir e de compartilhar do celular",
     "phoneScreensIos": "Essas telas mostram os apps, arquivos e contatos do seu celular para quem estiver com ele. Elas ficam fechadas com o Acesso Guiado ligado. Uma impressora escolhida aqui imprime sem elas.",

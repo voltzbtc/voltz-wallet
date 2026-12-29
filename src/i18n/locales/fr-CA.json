@@ -1737,6 +1737,7 @@
     "introPinAndroid": "Pour garder le téléphone sur cet écran, activez l'épinglage d'écran dans les paramètres de sécurité du téléphone.",
     "receipts": "Reçus",
     "shopName": "Nom de la boutique sur le reçu",
+    "shopLine": "Adresse, téléphone ou numéro de taxes",
     "shopNameOptional": "Facultatif",
     "phoneScreens": "Laisser le comptoir ouvrir les écrans d'impression et de partage du téléphone",
     "phoneScreensIos": "Ces écrans montrent les applications, les fichiers et les contacts de votre téléphone à la personne qui le tient. Ils restent fermés tant que l'Accès guidé est activé. Une imprimante choisie ici imprime sans les ouvrir.",

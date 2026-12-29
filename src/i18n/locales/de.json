@@ -1717,6 +1717,7 @@
     "introPinAndroid": "Damit das Handy auf diesem Bildschirm bleibt, aktiviere die App-Fixierung in den Sicherheitseinstellungen des Handys.",
     "receipts": "Belege",
     "shopName": "Name des Ladens auf dem Beleg",
+    "shopLine": "Adresse, Telefon oder Steuernummer",
     "shopNameOptional": "Optional",
     "phoneScreens": "Am Tresen die Druck- und Teilen-Ansicht des Handys öffnen lassen",
     "phoneScreensIos": "Diese Ansichten zeigen die Apps, Dateien und Kontakte deines Handys jedem, der es in der Hand hat. Sie bleiben geschlossen, solange Geführter Zugriff aktiv ist. Ein hier ausgewählter Drucker druckt ohne sie.",

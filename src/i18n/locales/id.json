@@ -1697,6 +1697,7 @@
     "introPinAndroid": "Agar ponsel tetap di layar ini, aktifkan penyematan layar di pengaturan keamanan ponsel.",
     "receipts": "Bukti pembayaran",
     "shopName": "Nama toko di bukti pembayaran",
+    "shopLine": "Alamat, telepon, atau NPWP",
     "shopNameOptional": "Opsional",
     "phoneScreens": "Izinkan konter membuka layar cetak dan layar berbagi di ponsel",
     "phoneScreensIos": "Layar ini menampilkan aplikasi, file, dan kontak di ponsel Anda kepada siapa pun yang memegangnya. Layar ini tetap tertutup selama Akses Terpandu aktif. Printer yang dipilih di sini mencetak tanpa layar ini.",

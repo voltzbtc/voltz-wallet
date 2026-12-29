@@ -667,13 +667,14 @@ describe('the receipt', () => {
     tree!.root.findAllByType(PaperReceipt)[0]!.props.view
 
   test('states the charge that was paid, at Paid’s own figure', async () => {
-    await settings.saveReceiptPrefs(WALLET, { phoneScreens: true, shopName: 'Padaria 21' })
+    const shop = { shopName: 'Padaria 21', shopLine: 'Rua das Laranjeiras, 21' }
+    await settings.saveReceiptPrefs(WALLET, { phoneScreens: true, ...shop })
     await mount()
     await toPaid({ amountSat: 7860 })
     expect(entryFigures(tree!.root)).toEqual([FIGURE()])
     await toReceipt()
     expect(view().amount).toBe(FIGURE())
-    expect(view().shop).toBe('Padaria 21')
+    expect([view().shop, view().shopLine]).toEqual(['Padaria 21', 'Rua das Laranjeiras, 21'])
     expect(view().rows.slice(0, 2)).toEqual([
       { label: t('receipt.amountInSats'), value: t('merchant.sats', { amount: formatSats(7852) }) },
       { label: t('merchant.received'), value: t('merchant.sats', { amount: formatSats(7860) }) },

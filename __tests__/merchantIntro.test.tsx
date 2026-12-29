@@ -184,10 +184,13 @@ test('a start refused on an unread plan says it could not check, not that an exi
 describe('the Receipts card', () => {
   const NOT_SAVED = (): string => i18n.t('street.writeFailed')
   const NAME = 'Padaria e Confeitaria Vinte e Um'
-  const field = () => tree!.root.findByType(Field)
-  const input = () => field().findByType(TextInput)
+  const LINE = 'Rua das Laranjeiras, 2100, loja 21, (21) 2121-2121'
+  const LINE_KEY = 'merchant.shopLine'
+  const field = (key = 'merchant.shopName') =>
+    tree!.root.findAllByType(Field).find(node => node.props.label === i18n.t(key))!
+  const input = (key?: string) => field(key).findByType(TextInput)
   const toggle = () => tree!.root.findByType(Toggle)
-  const type = (name: string) => ReactTestRenderer.act(async () => field().props.onChangeText(name))
+  const type = (typed: string, key?: string) => ReactTestRenderer.act(async () => field(key).props.onChangeText(typed))
   const flip = async (on: boolean) => {
     await ReactTestRenderer.act(async () => {
       toggle().props.onValueChange(on)
@@ -212,9 +215,13 @@ describe('the Receipts card', () => {
     })
   })
 
-  test('starts with no name and the phone’s screens shut, and says what they show on this phone', async () => {
+  test('starts with no name or line and the phone’s screens shut, and says what they show on this phone', async () => {
     await mount()
-    expect(field().props).toMatchObject({ value: '', label: i18n.t('merchant.shopName'), maxLength: settings.SHOP_NAME_MAX })
+    const optional = i18n.t('merchant.shopNameOptional')
+    expect(tree!.root.findAllByType(Field).map(({ props }) => [props.label, props.value, props.placeholder, props.maxLength])).toEqual([
+      [i18n.t('merchant.shopName'), '', optional, settings.SHOP_NAME_MAX],
+      [i18n.t('merchant.shopLine'), '', optional, settings.SHOP_LINE_MAX],
+    ])
     expect(toggle().props.value).toBe(false)
     const [here, there] =
       Platform.OS === 'ios'
@@ -232,21 +239,33 @@ describe('the Receipts card', () => {
     }
   })
 
-  // It is printed for the customer as typed, and it is longer than its line on most phones.
-  test('the shop’s name is never corrected, and is drawn by its field alone', async () => {
-    await settings.saveReceiptPrefs('w2', { shopName: NAME })
+  // Both are printed for the customer as typed, and are longer than their line on most phones.
+  test('the shop’s name and line are never corrected, and each is drawn by its field alone', async () => {
+    await settings.saveReceiptPrefs('w2', { shopName: NAME, shopLine: LINE })
     await mount()
     expect(input().props).toMatchObject({ value: NAME, autoCorrect: false })
+    expect(input(LINE_KEY).props).toMatchObject({ value: LINE, autoCorrect: false })
     expect(text()).not.toContain(NAME)
+    expect(text()).not.toContain(LINE)
   })
 
   // Android scrolls the line to the caret, and leaves both where the name was typed to.
   describe('a name longer than its line', () => {
     const START = { start: 0, end: 0 }
-    const fires = (event: 'onFocus' | 'onSelectionChange' | 'onBlur') =>
-      ReactTestRenderer.act(async () => input().props[event]({ nativeEvent: { selection: { start: 7, end: 7 } } }))
+    const fires = (event: 'onFocus' | 'onSelectionChange' | 'onBlur', key?: string) =>
+      ReactTestRenderer.act(async () => input(key).props[event]({ nativeEvent: { selection: { start: 7, end: 7 } } }))
 
-    beforeEach(() => settings.saveReceiptPrefs('w2', { shopName: NAME }))
+    beforeEach(() => settings.saveReceiptPrefs('w2', { shopName: NAME, shopLine: LINE }))
+
+    test('is held by itself, and so is the line under it', async () => {
+      jest.replaceProperty(Platform, 'OS', 'android')
+      await mount()
+      await fires('onFocus', LINE_KEY)
+      expect([input().props.selection, input(LINE_KEY).props.selection]).toEqual([START, undefined])
+      await fires('onBlur', LINE_KEY)
+      await fires('onFocus')
+      expect([input().props.selection, input(LINE_KEY).props.selection]).toEqual([undefined, START])
+    })
 
     test('shows its start on Android at rest, and leaves the caret to the touch while in use', async () => {
       jest.replaceProperty(Platform, 'OS', 'android')
@@ -301,8 +320,8 @@ describe('the Receipts card', () => {
   })
 
   test('opens on what this wallet keeps, and draws no switch before it is read', async () => {
-    await settings.saveReceiptPrefs('w1', { shopName: 'Other wallet', phoneScreens: false })
-    await settings.saveReceiptPrefs('w2', { shopName: 'Padaria 21', phoneScreens: true })
+    await settings.saveReceiptPrefs('w1', { shopName: 'Other wallet', shopLine: 'Other line', phoneScreens: false })
+    await settings.saveReceiptPrefs('w2', { shopName: 'Padaria 21', shopLine: LINE, phoneScreens: true })
     let answer!: (prefs: settings.ReceiptPrefs) => void
     const read = jest
       .spyOn(settings, 'loadReceiptPrefs')
@@ -314,6 +333,7 @@ describe('the Receipts card', () => {
     await ReactTestRenderer.act(async () => answer(await settings.loadReceiptPrefs('w2')))
     await settle()
     expect(field().props.value).toBe('Padaria 21')
+    expect(field(LINE_KEY).props.value).toBe(LINE)
     expect(toggle().props.value).toBe(true)
   })
 
@@ -347,13 +367,32 @@ describe('the Receipts card', () => {
     expect(await settings.loadReceiptPrefs('w1')).toEqual(settings.NO_RECEIPT_PREFS)
   })
 
-  test('keeps a name typed and left by going back', async () => {
+  test('keeps the line when its field is left, and the name as it was', async () => {
+    await settings.saveReceiptPrefs('w2', { shopName: 'Padaria 21' })
+    await mount()
+    await type(LINE, LINE_KEY)
+    expect((await settings.loadReceiptPrefs('w2')).shopLine).toBeNull()
+    const saved = jest.spyOn(settings, 'saveReceiptPrefs')
+    await ReactTestRenderer.act(async () => field(LINE_KEY).props.onBlur())
+    await settle()
+    expect(saved.mock.calls).toEqual([['w2', { shopLine: LINE }]])
+    expect(await settings.loadReceiptPrefs('w2')).toMatchObject({ shopName: 'Padaria 21', shopLine: LINE })
+    await ReactTestRenderer.act(async () => field(LINE_KEY).props.onBlur())
+    expect(saved).toHaveBeenCalledTimes(1)
+    await type('', LINE_KEY)
+    await ReactTestRenderer.act(async () => field(LINE_KEY).props.onBlur())
+    await settle()
+    expect(await settings.loadReceiptPrefs('w2')).toMatchObject({ shopName: 'Padaria 21', shopLine: null })
+  })
+
+  test('keeps a name and a line typed and left by going back', async () => {
     await mount()
     await type('Padaria 21')
+    await type(LINE, LINE_KEY)
     await ReactTestRenderer.act(async () => tree?.unmount())
     tree = null
     await settle()
-    expect((await settings.loadReceiptPrefs('w2')).shopName).toBe('Padaria 21')
+    expect(await settings.loadReceiptPrefs('w2')).toMatchObject({ shopName: 'Padaria 21', shopLine: LINE })
   })
 
   // A switch drawn off over a file that kept it on would open those screens at the counter unseen.
@@ -400,24 +439,28 @@ describe('the Receipts card', () => {
     expect(toggle().props).toMatchObject({ value: true, disabled: false })
   })
 
-  test('Start writes a name still being typed, and waits for it', async () => {
+  test('Start writes a name and a line still being typed, and waits for them', async () => {
     await mount()
     await type('Padaria 21')
-    let nameAtStart: string | null | undefined
+    await type(LINE, LINE_KEY)
+    let atStart: settings.ReceiptPrefs | undefined
     const stop = onChargeModeChanged(() => {
-      settings.loadReceiptPrefs('w2').then(prefs => (nameAtStart = prefs.shopName))
+      settings.loadReceiptPrefs('w2').then(prefs => (atStart = prefs))
     })
     await pressStart()
     stop()
-    expect(nameAtStart).toBe('Padaria 21')
+    expect(atStart).toMatchObject({ shopName: 'Padaria 21', shopLine: LINE })
     expect(await readChargeMode()).toMatchObject({ kind: 'on' })
   })
 
   // The card is out of view at the largest text sizes when Start is pressed.
-  test('a name that cannot be written holds Start and says so over it, with an exit under way too', async () => {
+  test.each([
+    ['name', 'merchant.shopName'],
+    ['line', LINE_KEY],
+  ])('a %s that cannot be written holds Start and says so over it, with an exit under way too', async (_, key) => {
     jest.spyOn(console, 'warn').mockImplementation(() => undefined)
     await mount()
-    await type('Padaria 21')
+    await type('Padaria 21', key)
     jest.spyOn(settings, 'saveReceiptPrefs').mockRejectedValueOnce(new Error('ENOSPC'))
     await pressStart()
     expect(await readChargeMode()).toEqual({ kind: 'off' })

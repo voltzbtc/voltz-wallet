@@ -1717,6 +1717,7 @@
     "introPinAndroid": "Telefonu bu ekranda tutmak için telefonun güvenlik ayarlarından uygulama sabitlemeyi açın.",
     "receipts": "Makbuzlar",
     "shopName": "Makbuzdaki mağaza adı",
+    "shopLine": "Adres, telefon veya vergi numarası",
     "shopNameOptional": "İsteğe bağlı",
     "phoneScreens": "Tezgâhta telefonun yazdırma ve paylaşma ekranlarının açılmasına izin ver",
     "phoneScreensIos": "Bu ekranlar telefonunuzdaki uygulamaları, dosyaları ve kişileri onu elinde tutan kişiye gösterir. Rehberli Erişim açıkken kapalı kalırlar. Burada seçilen yazıcı bu ekranları açmadan yazdırır.",
