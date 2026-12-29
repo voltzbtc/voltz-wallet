@@ -965,9 +965,18 @@ and the keyboard for the note takes both into the scroll until it goes or an err
 A window that cannot hold all the amount sheet says gives it another form, the first of these that fits
 (`useAmountLayout`). **Close** keeps the column and closes its gaps. **Two halves** stands the keys and
 Confirm at the end and the rest at the start, from 432 wide between the insets. **Least** leaves everything
-but the figure to the scroll, the title too where the scroll would go under 44. Where none fits the sheet
-keeps its own form. In each of them the figure stands over the scroll, the keys keep one height of 44 or more,
-and a refusal takes Confirm's place, as at large text. The window, its insets, the text size and the lines
+but the figure to the scroll, the title too where the scroll would go under 44. **Narrow** stands the figure
+beside the keys again where no column holds it over them, as in half of a phone's screen: two even halves from
+344 wide, 16 from each side and 16 apart, the panel up to the top inset and the keys on Confirm. Its rows are
+drawn down to 40 high and pressed at 44. A refusal longer than its place there is drawn smaller
+until it is whole, down to 11 points, and only then scrolls. It shrinks by size, as a `wholeWords` label does, and has
+its size back in any other window. **Last**, for what is left down to 220 by 220, holds the
+figure and one line under it, and everything else scrolls: the keys at 44, Confirm, the unit switch, the limits,
+what is available, the note, and the title with the close mark at the end. The line says what the amount is worth
+or why it is refused, on one line that shrinks, and keeps its height when it says nothing. Confirm is never held
+there, so it is in sight only with the figure over it. The sheet keeps its own form only in a window that holds it.
+In each of the others the figure stands over the scroll, the keys keep one height, and outside Last a refusal takes
+Confirm's place, as at large text. The window, its insets, the text size and the lines
 the sheet may ever say decide, never what is typed or has landed. A caller names in `mayCome` the ones it is
 still reading, and their places are held empty. The views are the same in every form, so a window that turns
 keeps the note, its focus and its keyboard.
@@ -996,11 +1005,31 @@ A wide window, and one that column does not fit, give charge mode another form, 
 the end. **Two halves**, from 432 wide between the insets, splits the same two roles in a window lying down that
 is too low for the column: the keys and Charge at the end, then the code, the word Paid, the
 receipt. **Least**, narrower than that, holds the figure over a scroll with the keys at 44, and the code whole
-at the top of that scroll. Paid and the receipt keep the column there. Where neither fits, every step does.
+at the top of that scroll. The receipt keeps the column there. **Two narrow halves** stand where Least is
+too tall, as in half a phone's screen, from 344 wide between the insets and 264 high between the bars. **The
+last** stands where nothing else does, down to the 220 by 220 that Android gives at the least.
 As in the amount sheet, the window, its insets and the text size decide and nothing typed or read does. The
 sale itself is drawn and never kept by a form, so a window that turns finds it where it was.
 
-- The figure is out of the scroll in all three. In two columns it stands at one point in every step, the
+- The narrow halves are the two halves with 16 at the sides and between them, and 8 over the keys, over Charge and
+  under it. The keys and the figure share the width evenly, never under 148 each, and a row of keys is drawn down
+  to 40 with its target at 44 (`AmountKeypad`). The title and Exit take two rows, which scroll before a refusal of
+  three lines does. A sentence there shrinks to the lines in sight, so it is read with no scroll. The code keeps
+  its 212 with the white, so the figure and the step's buttons have what is left, 100 in 360. A button there has 8
+  at its sides, and its label stays on one line. Charge brings the code's place up as it is pressed, since the code
+  takes more than its half. The receipt keeps the column.
+- The last holds the figure and one line under it, which says the conversion or what is wrong on one line that
+  shrinks, its height held when it is empty. All the rest scrolls, in one order: the keys at 44, Charge, the unit
+  switch, the title and Exit. On the code step it is the code first, then its words, its buttons and the header.
+  Charge is never held there, so it is never in sight without the figure over it. No digit and no refusal scrolls
+  it, or the keys would move under the finger (`ChargeColumn`).
+- Paid is one column in the last three (`paidLayout`). The figure is held over one row, the mark at 40 beside the
+  word, which stays on one line and shrinks. With 356 between the bars all of it is in sight, the header over it
+  and Print, Send and New charge at the bottom, 8 apart. Lower than that New charge is held and the rest scrolls,
+  what is told of the paper first and the header last, and New charge joins the scroll where it would leave it
+  under 44. The screen's own column has this Paid too where the largest text sizes put its word on three lines, in
+  a window under 250 wide, since its scroll opens at the mark and the figure would be under the fold.
+- The figure is out of the scroll in all of them. In two columns it stands at one point in every step, the
   amount's included, and in two halves in every step after the amount.
 - Two columns are as tall as the window leaves, 24 under the header and over the bottom inset, up to 600 and
   centred past that. What a later step says starts where the unit switch was and its last button ends where Charge

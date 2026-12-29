@@ -1,5 +1,5 @@
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { AMOUNT_KEYPAD, keypadHeight, keypadRowIn } from '../components/AmountKeypad'
+import { AMOUNT_KEYPAD, LOW_KEYPAD, keypadHeight, keypadRowIn, lowKeypadRowIn } from '../components/AmountKeypad'
 import { sheetFrame, sheetRoom } from '../components/Sheet'
 import { useTextSizes } from '../components/Text'
 import { atLeastDefault, type TextSizes } from '../textSize'
@@ -23,6 +23,16 @@ const UNHELD_LINE = 54
 // The least the asked half takes, the PIN's own, and the three keys of a row at the width of a selector.
 export const ASKED_LEAST = 200
 export const PAIR_LEAST = ASKED_LEAST + space.xl + 3 * touch.selector + 2 * space.sm
+
+// Two even halves for half a phone's screen, where no column holds the figure over its keys and a side is too
+// narrow for the halves above. The margins and the space between are closer, and a key keeps the touch floor
+// across. The charge screen splits the same windows by it. `null` where a half has no room for three keys.
+export const NARROW_GAP = space.lg
+const NARROW_HALF = 3 * touch.min + 2 * space.sm
+export function narrowHalf(usable: number): number | null {
+  const half = (Math.min(usable - 2 * NARROW_GAP, layout.step) - NARROW_GAP) / 2
+  return half >= NARROW_HALF ? half : null
+}
 
 // The lines the sheet may say while it is open, counted from the start so that a late one moves nothing.
 export type AmountLines = {
@@ -65,10 +75,29 @@ const GAPS = {
     confirm: space.sm,
     under: space.sm,
   },
+  narrow: {
+    figure: space.sm,
+    conversion: space.xs,
+    units: space.sm,
+    keys: 0,
+    confirm: space.sm,
+    under: space.sm,
+  },
+  // `under` is under what scrolls, and holds the touch the close mark takes past its line.
+  last: {
+    figure: space.sm,
+    conversion: space.xs,
+    units: space.sm,
+    keys: space.sm,
+    confirm: space.sm,
+    under: space.md,
+  },
 } as const satisfies Record<string, Gaps>
 
 // The figure stands over what scrolls in each of these. `close` closes the gaps of the column, `halves`
-// stands the keys and Confirm beside the rest, and `least` leaves all but the figure to the scroll.
+// stands the keys and Confirm beside the rest, `least` leaves all but the figure to the scroll, and `narrow`
+// is the two halves with closer margins and lower keys, for a window where no column fits. `last` holds the
+// figure and one line under it, and the keys and Confirm scroll with the rest.
 export type HeldAmount = {
   form: keyof typeof GAPS
   gaps: Gaps
@@ -81,10 +110,15 @@ export type HeldAmount = {
   riseTo: number
   // Of the two halves: the height they share and the width of the one with the keys.
   halves: { height: number; keys: number } | null
+  // Of `narrow`: how far the halves pass the sheet's own margins on each side, and the space over the keys, which
+  // stand on Confirm.
+  narrow?: { reach: number; overKeys: number }
+  // Of `last`: how far its content passes the same margins, and the height of the one line under the figure.
+  last?: { reach: number; line: number }
 }
 
-// `null` is the sheet's own form: a column at 90% of the window whose keys give up height first, and
-// where the text is large its figure held over the scroll by largeShares.
+// `null` is the sheet's own form, in every window that holds it and in no other: a column at 90% of the window
+// whose keys give up height first, and where the text is large its figure held over the scroll by largeShares.
 export type AmountLayout = HeldAmount | null
 
 export type AmountRoom = {
@@ -121,6 +155,15 @@ export function figureCap(box: number, sizes: TextSizes): number {
   return box < figureBox(atLeast)
     ? box / font.leading.display
     : atLeast.growth(font.size.lg, textScale.aboveKeypadMax)
+}
+
+// The points a refusal beside the keys comes down to when it passes its place, `share` being the place over the text's
+// height. Wrapped to one width, a text takes a height that goes with the square of its size, and a last line seldom
+// full a little more.
+const LAST_LINE = 0.95
+export const LEAST_REFUSAL = font.size.xs
+export function smallerRefusal(points: number, share: number): number {
+  return Math.min(points, Math.max(LEAST_REFUSAL, points * Math.sqrt(share) * LAST_LINE))
 }
 
 // The line of what is available in a held form. Its link is a target of 44 drawn as one line of text, and
@@ -201,6 +244,58 @@ export function largeShares({ height }: { height: number }, sizes: TextSizes, bo
   }
 }
 
+// The figure beside the keys where it has no room over them. The panel takes all the window leaves, and the half
+// that asks has room for the title, the figure and a target of what scrolls at any text size.
+function narrowLayout(
+  { height, top, bottom, usable }: AmountRoom,
+  figure: number,
+  button: number,
+): HeldAmount | null {
+  const gaps = GAPS.narrow
+  const riseTo = height - top
+  const half = narrowHalf(usable)
+  const whole = riseTo - sheetFrame(bottom, gaps.under)
+  const keys = whole - gaps.confirm - button
+  if (half === null || keys < LOW_KEYPAD) {
+    return null
+  }
+  const keyHeight = lowKeypadRowIn(keys)
+  return {
+    form: 'narrow',
+    gaps,
+    keyHeight,
+    figure,
+    titleHeld: true,
+    riseTo,
+    halves: { height: whole, keys: half },
+    narrow: {
+      reach: (2 * half + NARROW_GAP - Math.min(usable - 2 * space.xl, layout.step)) / 2,
+      overKeys: keys - keypadHeight(keyHeight),
+    },
+  }
+}
+
+// For a window that holds neither a column nor two halves. The figure is held and Confirm is not, so nothing is
+// confirmed blind. Down to 220 by 220, the least window Android gives, the figure keeps its 48 and what scrolls a
+// target. Insets at both ends of a window that low leave less, which takes the line's text size first.
+function lastLayout({ height, top, bottom, usable }: AmountRoom, sizes: TextSizes): HeldAmount {
+  const gaps = GAPS.last
+  const riseTo = height - top
+  const room = riseTo - sheetFrame(bottom, 0) - gaps.conversion - touch.min
+  const lineHeight = Math.max(font.leading.sm, Math.min(line(sizes), room - font.leading.display))
+  return {
+    form: 'last',
+    gaps,
+    keyHeight: touch.min,
+    figure: Math.max(font.leading.display, Math.min(figureBox(sizes), room - lineHeight)),
+    titleHeld: false,
+    riseTo,
+    halves: null,
+    // Three keys of 44 across, in a window that a side inset leaves less than that between the margins.
+    last: { reach: Math.max(0, (Math.min(NARROW_HALF, usable) - (usable - 2 * space.xl)) / 2), line: lineHeight },
+  }
+}
+
 export function amountLayout(room: AmountRoom): AmountLayout {
   const { height, top, bottom, usable, large, lines } = room
   // A text size under the default draws less than this holds for it.
@@ -263,7 +358,7 @@ export function amountLayout(room: AmountRoom): AmountLayout {
     riseTo - sheetFrame(bottom, gaps.under) - gaps.keys - AMOUNT_KEYPAD.floor - gaps.confirm - button
   const titleHeld = left - heading - gaps.figure - figure >= touch.min
   if (!titleHeld && left < font.leading.display + touch.min) {
-    return null
+    return narrowLayout(room, figure, button) ?? lastLayout(room, sizes)
   }
   return {
     form: 'least',

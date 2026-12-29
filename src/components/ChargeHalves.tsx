@@ -11,6 +11,8 @@ type Props = {
   height: number
   // From the usable start of the window to the first half.
   before: number
+  // Between the two, where they stand closer than two columns do.
+  apart?: number
   start: { width: number; children: React.ReactNode }
   end: { width: number; height: number; children: React.ReactNode }
   // Whether a touch comes too soon after a change (useSwapGuard). The code and the keys stand in one another's
@@ -22,10 +24,12 @@ type Props = {
 // measures nothing and knows no step, so any layout that splits the screen the same way hands it two sides.
 //
 // Neither half is flattened, so a screen reader is through with the first before it meets the second.
-export function ChargeHalves({ height, before, start, end, early }: Props): React.JSX.Element {
+export function ChargeHalves({ height, before, apart, start, end, early }: Props): React.JSX.Element {
   const { inset } = useWindowLayout()
   return (
-    <View testID="charge-halves" style={[styles.halves, { height, paddingStart: inset.start + before }]}>
+    <View
+      testID="charge-halves"
+      style={[styles.halves, { height, paddingStart: inset.start + before }, apart !== undefined && { gap: apart }]}>
       <View testID="charge-start" collapsable={false} style={{ width: start.width, height }}>
         {start.children}
       </View>
