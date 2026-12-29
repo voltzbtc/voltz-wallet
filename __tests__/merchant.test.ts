@@ -15,6 +15,7 @@ import {
   counterOffers,
   digitsOnScreen,
   hasExpired,
+  leastCharged,
   mostCharged,
   msLeft,
   newCharge,
@@ -38,7 +39,7 @@ import {
   type LockState,
   type TypedCharge,
 } from '../src/wallet/merchant'
-import { fiatToSats, setNumberLanguage } from '../src/wallet/fiat'
+import { fiatToSats, formatFiat, setNumberLanguage } from '../src/wallet/fiat'
 import { PRICE_MAX_AGE_MS } from '../src/wallet/priceLine'
 import type { KeypadKey } from '../src/wallet/amountEntry'
 
@@ -261,9 +262,18 @@ describe('what is typed, and the unit it is in (I5)', () => {
     expect(onScreen(type('78<<', MISSING), KNOWN)).toEqual(['fiat', ''])
   })
 
-  test('a price that turns out missing leaves no digit of the currency on the sats screen', () => {
-    expect(onScreen(type('21', READING), MISSING)).toEqual(['sats', ''])
+  test('a price that turns out missing leaves the digits typed in the currency, and in the currency', () => {
+    const typed = type('21', READING)
+    expect(onScreen(typed, MISSING)).toEqual(['fiat', '21'])
+    expect(onScreen(type('<5', MISSING, typed), MISSING)).toEqual(['fiat', '25'])
+    expect(onScreen(typed, KNOWN)).toEqual(['fiat', '21'])
+    // With the last digit goes the reason to stay in a currency nothing converts.
+    expect(onScreen(type('<<', MISSING, typed), MISSING)).toEqual(['sats', ''])
+    expect(onScreen(pickUnit(typed, 'sats', MISSING), MISSING)).toEqual(['sats', ''])
+    expect(onScreen(nextSale(typed), MISSING)).toEqual(['sats', ''])
     expect(onScreen(pickUnit(NOTHING_TYPED, 'fiat', READING), MISSING)).toEqual(['sats', ''])
+    // Digits of another currency are another amount, and hold nothing here.
+    expect(onScreen({ ...typed, unit: JPY }, MISSING)).toEqual(['sats', ''])
   })
 
   test('sats typed where a picked currency has no price stay sats when it comes', () => {
@@ -295,6 +305,57 @@ describe('what is typed, and the unit it is in (I5)', () => {
     const sats = pickUnit(typed, 'sats', KNOWN)
     expect(onScreen(pickUnit(sats, 'btc', KNOWN), KNOWN)).toEqual(['btc', '0.00007852'])
     expect(onScreen(pickUnit(sats, 'fiat', KNOWN), KNOWN)).toEqual(['fiat', '21'])
+  })
+
+  test.each([
+    ['USD', 110_000, 4],
+    ['JPY', 16_000_000, 3],
+    ['BRL', 600_000, 0],
+  ] as const)('sats under the smallest step of %s keep their count through the switch, and say the least', (currency, rate, most) => {
+    const price: ChargePrice = { currency, rate, missing: false }
+    const unit: ChargeUnit = { kind: 'fiat', currency }
+    for (const count of [1, 3, 4, 21, 7852]) {
+      const sats = type(String(count), price, pickUnit(NOTHING_TYPED, 'sats', price))
+      const fiat = pickUnit(sats, 'fiat', price)
+      const lost = count <= most
+      expect([count, fiat.digits === '0', fiat.tooSmall]).toEqual([count, lost, lost ? count : undefined])
+      expect(chargeRefusal(fiat.digits, unit, rate, fiat.tooSmall)).toBe(lost ? 'under' : null)
+      if (lost) {
+        // Nothing is charged for a zero, and the sats come back from it in either unit and through both.
+        expect(chargeSats(fiat.digits, unit, rate)).toBeNull()
+        const again = pickUnit(fiat, 'fiat', price)
+        expect(pickUnit(again, 'sats', price).digits).toBe(String(count))
+        const btc = pickUnit(fiat, 'btc', price)
+        expect([btc.digits, btc.tooSmall]).toEqual([`0.0000000${count}`, undefined])
+        expect(pickUnit(btc, 'sats', price).digits).toBe(String(count))
+      }
+    }
+  })
+
+  test('a key takes the sats behind a zero away with it, and a zero that was typed says nothing', () => {
+    const cents: ChargePrice = { currency: 'USD', rate: 110_000, missing: false }
+    const USD: ChargeUnit = { kind: 'fiat', currency: 'USD' }
+    const zero = pickUnit(type('3', cents, pickUnit(NOTHING_TYPED, 'sats', cents)), 'fiat', cents)
+    for (const [key, digits] of [['5', '5'], ['<', ''], ['.', '0.']]) {
+      const next = type(key, cents, zero)
+      expect([next.digits, next.tooSmall]).toEqual([digits, undefined])
+      expect(chargeRefusal(next.digits, USD, cents.rate, next.tooSmall)).toBeNull()
+    }
+    expect(chargeRefusal('0', USD, cents.rate)).toBeNull()
+    // The next sale and an amount put back start with none.
+    expect(nextSale(zero).tooSmall).toBeUndefined()
+    expect(putBack(zero, '21', USD).tooSmall).toBeUndefined()
+  })
+
+  test('the least is the smallest step of the currency, or a sat where the step is worth none', () => {
+    const say = (key: string, opts?: Record<string, unknown>) => `${key} ${opts?.amount}`
+    expect(leastCharged({ kind: 'fiat', currency: 'USD' }, 110_000, say)).toBe(formatFiat(0.01, 'USD'))
+    expect(leastCharged({ kind: 'fiat', currency: 'JPY' }, 16_000_000, say)).toBe(formatFiat(1, 'JPY'))
+    expect(leastCharged({ kind: 'fiat', currency: 'KWD' }, 28_000, say)).toBe(formatFiat(0.001, 'KWD'))
+    // The step a zero came from is worth sats, whatever became of the price since.
+    expect(leastCharged({ kind: 'fiat', currency: 'USD' }, null, say)).toBe(formatFiat(0.01, 'USD'))
+    expect(leastCharged({ kind: 'fiat', currency: 'IDR' }, 3_000_000_000, say)).toBe('receive.limitSats 1')
+    expect(leastCharged({ kind: 'sats' }, null, say)).toBe('receive.limitSats 1')
   })
 
   test('a pick of the unit on screen keeps the digits as they are, and is a pick', () => {

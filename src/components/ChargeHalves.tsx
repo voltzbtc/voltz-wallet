@@ -220,7 +220,10 @@ export function HalfBox({
         onContentSizeChange={(_width, content) => rest({ content })}>
         <View style={styles.middle}>{children}</View>
         {answer ? (
-          <View testID="charge-box-answer" style={styles.answer} onLayout={event => rest({ answer: event.nativeEvent.layout.y })}>
+          <View
+            testID="charge-box-answer"
+            style={styles.answer}
+            onLayout={event => rest({ answer: event.nativeEvent.layout.y })}>
             {answer}
           </View>
         ) : null}

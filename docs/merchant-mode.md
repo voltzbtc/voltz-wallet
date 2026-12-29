@@ -36,16 +36,18 @@ start and never writes them. A build with no native side for the receipt draws n
 - A pick converts what is typed through sats, as the amount sheet does, and stays for the next charge until
   the mode ends. Nothing is kept of it on disk, so a start and a restart both pick nothing.
 - A start with no price for the currency has sats and bitcoin only in the switch, and the line under the figure
-  says the price is missing. Sats and bitcoin still convert between them, and a pick from or to a currency
-  with no price has nothing to convert by, so it clears the digits.
+  says the price is missing. Digits typed in the currency before that was known stay in it, and Charge reads
+  the price again as for any amount in the currency. Taken back to nothing, the screen turns to sats. Sats and
+  bitcoin still convert between them, and a pick from or to a currency with no price has nothing to convert
+  by, so it clears the digits.
 - The mode stays open for a day, so a known price is read again every minute and counts for three minutes from
   the moment its read left, the age `src/wallet/priceLine.ts` gives a price anywhere in the app. It is judged
   every 30 seconds and on the return to the foreground, since no timer runs while the phone sleeps. An answer
   that comes after the phone slept through its read is no price, and a clock set back makes a price old.
 - Past that age nothing is converted by the price or stated from it, or a pick of sats would charge by the
   price of the morning. The unit on screen stays, so the digits typed in the currency stay and the next ones
-  count in it, and once a read brings nothing the line says the price is missing. Only a start with no price,
-  or a press on Charge that finds none, turns the screen to sats (`HeldRate` in `src/wallet/merchant.ts`).
+  count in it, and once a read brings nothing the line says the price is missing. Only a start with no price
+  and nothing typed, or a press on Charge that finds none, turns the screen to sats (`HeldRate` in `src/wallet/merchant.ts`).
 - A rate that did not answer is asked again every 30 seconds. A connection that did not open is tried again
   on the same tick, on a return to the foreground and before a charge, one attempt at a time. The rate that
   lands late turns the screen to the currency only when nothing is typed and no unit was picked. Otherwise
@@ -62,7 +64,8 @@ start and never writes them. A build with no native side for the receipt draws n
   server refuses an invoice above any amount the keypad can reach. The keypad refuses the digit that would
   pass it. An amount that a pick, or a rate that came after the digits, puts over it stays on screen with
   Charge off, and the line under it gives the limit in the unit on screen. An amount under one sat is told
-  the same way.
+  the same way, and so are sats that a pick of the currency turned into a zero. Their count is kept behind it
+  until a key is typed, so another pick brings it back.
 - The line under the figure is the one place that speaks of the amount: its conversion, the price that is
   missing, the limit and a charge that could not be made, the last two in the colour of danger and said to a
   screen reader. Its height is held when it is empty, and the keys never move for it
@@ -112,8 +115,9 @@ is a window over the whole screen, and a Paid under it would leave the counter w
 that is paid. So it closes at once with Paid, with the expiry, with a code that leaves the screen in any
 other way, with the exit's PIN, and with each thing the line about a card says. It is mounted with the
 code and goes with it, so what draws in the code's place has nothing to close. It is no larger than the window
-either way, a phone lying down included. A wide window draws the code larger than that from the start and has none
-to enlarge, so one that is open closes when the window becomes wide.
+either way, a phone lying down included. It closes when a window that turns or is resized puts the charge in
+another form, and a tap opens it again there. A wide window draws the code larger than that from the start and
+has none to enlarge.
 
 ## A card at the counter
 

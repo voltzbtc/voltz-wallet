@@ -107,10 +107,19 @@ export function chargeSats(typed: string, unit: ChargeUnit, rate: number | null)
 
 /**
  * Why an amount on screen cannot be charged, for the line under it. A key that passes the limit is refused,
- * so an amount is over it by a switch of unit or by a rate that came after the digits. Nothing typed, a
- * zero and an amount nothing converts have no reason to give.
+ * so an amount is over it by a switch of unit or by a rate that came after the digits. A zero is under the
+ * least only where it stands for sats (`tooSmall`). Nothing typed, a zero that was typed and an amount
+ * nothing converts have no reason to give.
  */
-export function chargeRefusal(typed: string, unit: ChargeUnit, rate: number | null): 'over' | 'under' | null {
+export function chargeRefusal(
+  typed: string,
+  unit: ChargeUnit,
+  rate: number | null,
+  tooSmall?: number,
+): 'over' | 'under' | null {
+  if (typed !== '' && tooSmall !== undefined) {
+    return 'under'
+  }
   const sats = typedSats(typed, unit, rate)
   if (sats === null || typedValue(typed) === 0) {
     return null
@@ -128,14 +137,28 @@ export function mostCharged(unit: ChargeUnit, rate: number | null, t: Translate)
     : t('receive.limitSats', { count: MAX_CHARGE_SATS, amount: formatSats(MAX_CHARGE_SATS) })
 }
 
+/** The least a charge takes in the unit on screen: the currency's smallest step, or one sat where that is worth none. */
+export function leastCharged(unit: ChargeUnit, rate: number | null, t: Translate): string {
+  if (unit.kind === 'fiat') {
+    const step = 10 ** -unitFraction(unit)
+    if (rate === null || fiatToSats(step, rate) > 0) {
+      return formatFiat(step, unit.currency)
+    }
+  }
+  return t('receive.limitSats', { count: 1, amount: formatSats(1) })
+}
+
 /**
  * The amount being typed, one object since its digits mean nothing without their unit. `unit` is the one
- * they are in and `picked` the one the person chose on the switch, null for none.
+ * they are in and `picked` the one the person chose on the switch, null for none. `tooSmall` is the sats a
+ * switch turned into a zero, since the currency writes nothing as small. Another switch converts them and
+ * not the zero, and a key drops them.
  */
 export type TypedCharge = {
   digits: string
   unit: ChargeUnit | null
   picked: ChargeUnit['kind'] | null
+  tooSmall?: number
 }
 
 export const NOTHING_TYPED: TypedCharge = { digits: '', unit: null, picked: null }
@@ -174,15 +197,18 @@ function sameUnit(a: ChargeUnit, b: ChargeUnit): boolean {
 
 /**
  * The unit on screen: the one picked, else the one of the digits typed, else the currency. A currency whose
- * price is missing gives way to sats. So a price that lands late turns the screen to the currency only
- * from nothing typed and nothing picked, and it does so in the frame that draws it.
+ * price is missing gives way to sats, but never while digits typed in it stand, since they are the sale being
+ * rung up. So a price that lands late turns the screen to the currency only from nothing typed and nothing
+ * picked, and it does so in the frame that draws it.
  */
-export function unitOnScreen({ unit, picked }: TypedCharge, { currency, missing }: ChargePrice): ChargeUnit {
+export function unitOnScreen({ digits, unit, picked }: TypedCharge, { currency, missing }: ChargePrice): ChargeUnit {
   const kind = picked ?? unit?.kind ?? 'fiat'
   if (kind !== 'fiat') {
     return { kind }
   }
-  return missing ? { kind: 'sats' } : { kind: 'fiat', currency }
+  const fiat: ChargeUnit = { kind, currency }
+  const typedIn = digits !== '' && unit !== null && sameUnit(unit, fiat)
+  return missing && !typedIn ? { kind: 'sats' } : fiat
 }
 
 /** The digits that count in the unit on screen, none for those of another unit, which are another amount there. */
@@ -213,21 +239,30 @@ export function typeKey(entry: TypedCharge, key: KeypadKey, price: ChargePrice):
 export function pickUnit(entry: TypedCharge, kind: ChargeUnit['kind'], price: ChargePrice): TypedCharge {
   const from = unitOnScreen(entry, price)
   const unit: ChargeUnit = kind === 'fiat' ? { kind, currency: price.currency } : { kind }
-  return { digits: convertDigits(digitsOnScreen(entry, price), from, unit, price.rate), unit, picked: kind }
+  const digits = digitsOnScreen(entry, price)
+  const { tooSmall } = entry
+  if (digits === '' || sameUnit(from, unit)) {
+    return { digits, unit, picked: kind, ...(digits !== '' && tooSmall !== undefined && { tooSmall }) }
+  }
+  return { ...converted(tooSmall ?? typedSats(digits, from, price.rate), unit, price.rate), unit, picked: kind }
 }
 
-function convertDigits(digits: string, from: ChargeUnit, to: ChargeUnit, rate: number | null): string {
-  if (digits === '' || sameUnit(from, to)) {
-    return digits
-  }
-  const sats = typedSats(digits, from, rate)
+function converted(
+  sats: number | null,
+  to: ChargeUnit,
+  rate: number | null,
+): Pick<TypedCharge, 'digits' | 'tooSmall'> {
   if (sats === null) {
-    return ''
+    return { digits: '' }
   }
-  if (to.kind === 'fiat') {
-    return rate !== null && rate > 0 ? stripZeros(satsToFiat(sats, rate).toFixed(unitFraction(to))) : ''
+  if (to.kind !== 'fiat') {
+    return { digits: to.kind === 'btc' ? formatBtcTrim(sats) : String(sats) }
   }
-  return to.kind === 'btc' ? formatBtcTrim(sats) : String(sats)
+  if (rate === null || rate <= 0) {
+    return { digits: '' }
+  }
+  const digits = stripZeros(satsToFiat(sats, rate).toFixed(unitFraction(to)))
+  return sats > 0 && Number(digits) === 0 ? { digits, tooSmall: sats } : { digits }
 }
 
 /** The entry with an amount put back as it was charged, in its own unit whatever was picked. */

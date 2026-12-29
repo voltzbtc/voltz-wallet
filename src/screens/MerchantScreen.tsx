@@ -27,7 +27,7 @@ import { ExportCopy } from '../components/ExportCopy'
 import { FigureRow } from '../components/FigureRow'
 import { PaperCopy, type PaperCopyHandle } from '../components/PaperCopy'
 import { PAPER_WIDTH, paperExportSize, PaperReceipt } from '../components/PaperReceipt'
-import { printsAgain, ReceiptAnswer } from '../components/ReceiptAnswer'
+import { printsAgain, ReceiptAnswer, useAnswerSaid } from '../components/ReceiptAnswer'
 import { receiptCardView } from '../components/ReceiptCard'
 import { Regroup } from '../components/Regroup'
 import { Row } from '../components/Row'
@@ -73,6 +73,7 @@ import {
   counterOffers,
   digitsOnScreen,
   hasExpired,
+  leastCharged,
   mostCharged,
   msLeft,
   newCharge,
@@ -863,12 +864,22 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
       {exit}
     </Regroup>
   )
+  // The least brings the code's place up as Charge is pressed, and in its shortest windows Exit with it, where
+  // the last row of keys was. A charge being made is no step, so only the header takes a touch meant for a key.
+  const headerGuard = useSwapGuard()
+  const madeInLeast = phase.kind === 'creating' && form?.form === 'least'
+  useLayoutEffect(() => {
+    if (madeInLeast) {
+      headerGuard.arm()
+    }
+  }, [madeInLeast, headerGuard])
   // The same inside a block that has its own gutters, in the rows its own width asks for. Keyed by them, as
   // Regroup is by the side it is on.
   const headerInside = (stacked: boolean) => (
     <View
       key={stacked ? 'stacked' : 'beside'}
-      style={[styles.header, stacked && styles.headerStacked, styles.headerInside]}>
+      style={[styles.header, stacked && styles.headerStacked, styles.headerInside]}
+      onStartShouldSetResponderCapture={headerGuard.early}>
       {titled}
       {exit}
     </View>
@@ -886,11 +897,11 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
     if (failed) {
       return t('merchant.createFailed')
     }
-    switch (chargeRefusal(typed, unit, knownRate)) {
+    switch (chargeRefusal(typed, unit, knownRate, entry.tooSmall)) {
       case 'over':
         return t('receive.aboveMax', { max: mostCharged(unit, knownRate, t) })
       case 'under':
-        return t('receive.belowMin', { min: t('receive.limitSats', { count: 1, amount: formatSats(1) }) })
+        return t('receive.belowMin', { min: leastCharged(unit, knownRate, t) })
       default:
         return null
     }
@@ -923,6 +934,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   useAnnounced(said?.words, tap?.id)
   const reveal = useRevealAnswer(said !== null)
   const { line, sharing, printing } = jobs
+  useAnswerSaid(line)
   // Beside the paper a receipt that was not made is told over the buttons, some of which can scroll with it.
   const beside = half !== null && phase.kind === 'receipt'
   useEffect(() => {
@@ -1598,7 +1610,8 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
         maxFontSizeMultiplier={cap}
       />
     )
-  const coin = drawn?.unit.kind === 'fiat' ? drawn.unit.currency : price === null || price.missing ? null : price.currency
+  const priced = price === null || price.missing ? null : price.currency
+  const coin = drawn?.unit.kind === 'fiat' ? drawn.unit.currency : priced
   const unitSwitch =
     drawn === null ? (
       <Skeleton key="unit" height={switchHeight} borderRadius={radius.lg} />

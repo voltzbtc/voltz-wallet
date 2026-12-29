@@ -593,6 +593,24 @@ describe('typing and charging (I4)', () => {
     expect(has(t('receive.belowMin', { min: '1\u00a0sat' }))).toBe(true)
   })
 
+  test('sats under the smallest step of the currency say its least, and come back whole', async () => {
+    await mount()
+    await press('sats')
+    await keys('1')
+    expect(has(t('receive.approxFiat', { amount: 'R$\u00a00,00' }))).toBe(true)
+    await press('R$')
+    expect(figure()).toBe('R$\u00a00')
+    expect(has(t('receive.belowMin', { min: 'R$\u00a00,01' }))).toBe(true)
+    expect(mockFrames.filter(frame => frame.label === t('merchant.charge')).at(-1)!.disabled).toBe(true)
+    await press('sats')
+    expect(figure()).toBe('1\u00a0sats')
+    expect(has(t('receive.belowMin', { min: 'R$\u00a00,01' }))).toBe(false)
+    await press('R$')
+    await keys('2', '1')
+    expect(figure()).toBe('R$\u00a021')
+    expect(has(t('receive.belowMin', { min: 'R$\u00a00,01' }))).toBe(false)
+  })
+
   test('the sats typed are grouped as every sats figure on the screen is', async () => {
     mockSdk.rates = [null]
     await mount()
@@ -852,7 +870,8 @@ describe('what the amount shows for each read', () => {
     expect(mockFrames.at(-1)!.disabled).toBe(false)
   })
 
-  test('a price that never answers is missing after the limit, and no digit of the currency reads as sats', async () => {
+  test('a price that never answers is missing after the limit, and the digits typed in the currency stay', async () => {
+    mockSdk.rates = [300_000, null]
     spark.sparkGetFiatRates.mockImplementationOnce(() => new Promise(() => undefined))
     jest.useFakeTimers({ doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate', 'Date'] })
     try {
@@ -870,7 +889,24 @@ describe('what the amount shows for each read', () => {
     }
     await settle()
     expect(has(MISSING())).toBe(true)
-    expect([segments(), picked(), figure()]).toEqual([['sats', 'BTC'], 'sats', '0\u00a0sats'])
+    expect([segments(), picked(), figure()]).toEqual([['sats', 'BTC', 'R$'], 'fiat', 'R$\u00a021'])
+    // The press reads the price as any press does, and charges the currency by it.
+    await press(t('merchant.charge'))
+    expect(spark.sparkCreateCharge.mock.calls).toEqual([[fiatToSats(21, 300_000)]])
+  })
+
+  test('digits typed before a price that failed are not charged while there is still none', async () => {
+    let answer: (rates: unknown) => void = () => undefined
+    spark.sparkGetFiatRates.mockImplementationOnce(() => new Promise(resolve => (answer = resolve)))
+    mockSdk.rates = [null]
+    await mount()
+    await keys('2', '1')
+    await ReactTestRenderer.act(async () => answer([]))
+    await settle()
+    expect([has(MISSING()), figure()]).toEqual([true, 'R$\u00a021'])
+    await press(t('merchant.charge'))
+    expect(spark.sparkCreateCharge).not.toHaveBeenCalled()
+    expect([has(MISSING()), segments(), figure()]).toEqual([true, ['sats', 'BTC'], '0\u00a0sats'])
   })
 
   test('nothing typed has no conversion, and its place is held', async () => {

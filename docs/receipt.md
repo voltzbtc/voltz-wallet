@@ -56,7 +56,8 @@ The receipt a shop gives a customer from [charge mode](merchant-mode.md) is the 
 `chargeReceiptFor` from the charge and the record that paid it, or null when that record is not the
 completed receive of the charge's own invoice. It is titled Payment receipt and states:
 
-- the figure Paid shows, from the same function (`chargedFigure`), and the amount in sats asked for;
+- the figure Paid shows, from the same function (`chargedFigure`), and the amount in sats asked for, unless
+  the figure is that amount already;
 - what was received, only when it differs from what was asked;
 - the bitcoin price used, only for a charge typed in a currency, which kept the rate it was made at.
   This is why it can state a currency and the history's receipt cannot;
@@ -93,10 +94,11 @@ the mark as the header (`headerToContent`), the direction and amount as a title 
 (`titleToSubtitle`, then `titleToContent`), a label and its value as one group (`space.sm`), the QR a
 section after the list (`rhythm.section`), its frame padded like the app's `qrFrame` (`space.md`).
 `__tests__/receiptShare.test.tsx` holds every one. The QR is at least 160 points and gives each module
-two points, so a long invoice still scans; the proof QR uses level L to leave it room, and an invoice
-too long for any QR goes in the text alone. A row value too long for its line shrinks to the caption
-size, and one that still does not fit beside its label, such as an on-chain address, goes under the
-label in full in the monospace face, like an identifier, so the receipt never cuts what it states.
+two points, so a long invoice still scans; the proof QR uses level L and draws the invoice in capitals
+(`src/wallet/qrText.ts`) to leave it room, and an invoice too long for any QR goes in the text alone. A
+row value too long for its line shrinks to the caption size, and one that still does not fit beside its
+label, such as an on-chain address, goes under the label in full in the monospace face, like an
+identifier, so the receipt never cuts what it states.
 Labels and values swap sides for a right to left language, and each line is drawn as
 [How a line is drawn](#how-a-line-is-drawn) says.
 
