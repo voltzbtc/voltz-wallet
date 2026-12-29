@@ -2,6 +2,7 @@ import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
 import { AccessibilityInfo, Animated, StyleSheet } from 'react-native'
 import { SuccessMark } from '../src/components/SuccessMark'
+import { TabIcon } from '../src/components/TabIcon'
 import { atRest } from './support/atRest'
 
 let tree: ReactTestRenderer.ReactTestRenderer | null = null
@@ -26,6 +27,19 @@ async function render(reduced: boolean): Promise<void> {
     tree = ReactTestRenderer.create(<SuccessMark />)
   })
 }
+
+test('is the received badge’s 96, and 40 beside its word', async () => {
+  await render(false)
+  const sizes = () => {
+    const { padding } = StyleSheet.flatten(
+      tree!.root.find(node => typeof node.type === 'string' && node.props.testID === 'success-mark').props.style,
+    )
+    return [padding, tree!.root.findByType(TabIcon).props.size]
+  }
+  expect(sizes()).toEqual([24, 48])
+  await ReactTestRenderer.act(async () => tree!.update(<SuccessMark size={40} />))
+  expect(sizes()).toEqual([8, 24])
+})
 
 test('grows in with full motion', async () => {
   const timing = jest.spyOn(Animated, 'timing')

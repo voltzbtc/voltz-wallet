@@ -30,6 +30,8 @@ type Props = {
   // Keeps the label on one line, shrinking it to fit, for a button too narrow to wrap it between
   // words, where the platform would otherwise break the word itself ("Envi / ar").
   singleLine?: boolean
+  // Closer at its sides, for a button about as narrow as its label.
+  tight?: boolean
   // Takes the height it is given, for one of a pair in a row, whose labels can shrink or wrap apart.
   fills?: boolean
   // Takes a button that has nothing to do out of sight, touch and screen readers and keeps its box, so
@@ -88,6 +90,7 @@ export function GradientButton({
   gradient,
   accessibilityLabel,
   singleLine = false,
+  tight = false,
   fills = false,
   concealed: concealedByCaller = false,
 }: Props): React.JSX.Element {
@@ -117,6 +120,7 @@ export function GradientButton({
       {...(concealed ? concealedProps : null)}
       style={({ pressed }) => [
         fills ? [styles.body, styles.fills] : styles.body,
+        tight && styles.tight,
         isSecondary && styles.secondary,
         isDanger && styles.danger,
         // The shrink is movement and goes with reduced motion; the dim stays as the press feedback.
@@ -167,6 +171,9 @@ const useStyles = makeStyles(colors => ({
   },
   fills: {
     flexGrow: 1,
+  },
+  tight: {
+    paddingHorizontal: space.sm,
   },
   // Never wider than the button, so a label beside its icon shrinks or wraps inside it. Sized to its
   // content under the body's centring, the row would otherwise run past the button's edge and be cut.
