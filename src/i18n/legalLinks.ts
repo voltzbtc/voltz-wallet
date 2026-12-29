@@ -1,17 +1,21 @@
 import { LANGUAGES } from './languages'
 
-// The site's legal pages, opened in the app's language. The site serves English at its root and
-// every other language the app ships under the app's code in lower case (/pt-br/privacy/), and
-// /en-us/ answers 404, so en-US and any language the app does not ship open the root.
+// The site in the app's language. It serves English at its root and every other language the app ships
+// under the app's code in lower case (/pt-br/privacy/), and /en-us/ answers 404, so en-US and any
+// language the app does not ship open the root.
 const SITE = 'https://www.usevoltz.app'
 const ROOT_LANGUAGE = 'en-US'
+
+// Where the site's pages in `language` start, with no slash at the end.
+export function siteRoot(language: string | undefined): string {
+  const code = shippedLanguage(language ?? '')
+  return code === undefined || code === ROOT_LANGUAGE ? SITE : `${SITE}/${code.toLowerCase()}`
+}
 
 export type SitePage = 'terms' | 'privacy'
 
 export function sitePageUrl(page: SitePage, language: string | undefined): string {
-  const code = shippedLanguage(language ?? '')
-  const prefix = code === undefined || code === ROOT_LANGUAGE ? '' : `/${code.toLowerCase()}`
-  return `${SITE}${prefix}/${page}/`
+  return `${siteRoot(language)}/${page}/`
 }
 
 // The resolved language may be a full tag or a base, so an exact match is tried before the base,
