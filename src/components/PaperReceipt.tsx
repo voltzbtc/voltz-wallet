@@ -2,6 +2,7 @@ import React, { forwardRef } from 'react'
 import { I18nManager } from 'react-native'
 import Svg, { G, Path, Rect } from 'react-native-svg'
 import { opensRTL } from '../i18n/direction'
+import { lettersOf } from '../i18n/letters'
 import { font, palettes, rhythm, space } from '../theme'
 import { cardQrPath, exportSizeFor, qrModuleCount } from '../wallet/addressCard'
 import { fitRowValue, textWidth } from '../wallet/receipt'
@@ -62,11 +63,6 @@ const PARTS: Record<
 // Characters of the monospace face on one line, whose glyphs are 0.6 of the size on both platforms.
 const MONO_CHARS = Math.floor(INNER / (font.size.xl * 0.6))
 
-// A letter with the marks that sit on it, an emoji with what it is joined to, and a Thai or Lao consonant
-// with the vowels written before and after it. A line broken inside one leaves a loose piece on the
-// other.
-const CLUSTER = /[\u0E40-\u0E44\u0EC0-\u0EC4]?[\s\S][\p{M}\u0E30-\u0E33\u0E45\u0EB0-\u0EB3]*(?:\u200D[\s\S]\p{M}*)*/gu
-
 const fits = (text: string, size: number): boolean => textWidth(text, size) <= INNER
 
 // The text in lines that fit, broken at spaces, and inside a word only where one word is wider than the
@@ -80,7 +76,7 @@ function wrap(text: string, size: number, piecesOf = (word: string): string[] =>
     }
     const lines: string[] = []
     let current = ''
-    for (const piece of piecesOf(line).flatMap(whole => (fits(whole, size) ? [whole] : (whole.match(CLUSTER) ?? [whole])))) {
+    for (const piece of piecesOf(line).flatMap(whole => (fits(whole, size) ? [whole] : lettersOf(whole)))) {
       if (current && !fits(current + piece, size)) {
         lines.push(current)
         current = ''
