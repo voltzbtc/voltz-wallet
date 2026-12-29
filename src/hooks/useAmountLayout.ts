@@ -157,20 +157,13 @@ export function figureCap(box: number, sizes: TextSizes): number {
     : atLeast.growth(font.size.lg, textScale.aboveKeypadMax)
 }
 
-// What a refusal is drawn in, and the multiplier it stops at.
-export type RefusalType = { role: 'caption' | 'micro'; cap?: number }
-export const REFUSAL_TYPE: RefusalType = { role: 'caption' }
-
-// The next one down for a refusal that passes its place, `share` being the place over the text's height. Wrapped to
-// one width, a text takes a height that goes with the square of its size, and a last line seldom full a little more.
-// It ends at `micro` at the default text size.
+// The points a refusal beside the keys comes down to when it passes its place, `share` being the place over the text's
+// height. Wrapped to one width, a text takes a height that goes with the square of its size, and a last line seldom
+// full a little more.
 const LAST_LINE = 0.95
-export function smallerRefusal({ role, cap }: RefusalType, sizes: TextSizes, share: number): RefusalType {
-  const drawn = sizes.drawn(role === 'caption' ? font.size.sm : font.size.xs, cap)
-  const points = drawn * Math.sqrt(share) * LAST_LINE
-  return points >= font.size.sm
-    ? { role: 'caption', cap: points / font.size.sm }
-    : { role: 'micro', cap: Math.max(1, points / font.size.xs) }
+export const LEAST_REFUSAL = font.size.xs
+export function smallerRefusal(points: number, share: number): number {
+  return Math.min(points, Math.max(LEAST_REFUSAL, points * Math.sqrt(share) * LAST_LINE))
 }
 
 // The line of what is available in a held form. Its link is a target of 44 drawn as one line of text, and
