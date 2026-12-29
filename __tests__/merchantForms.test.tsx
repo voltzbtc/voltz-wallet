@@ -1,10 +1,11 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { AccessibilityInfo, Dimensions, I18nManager, Modal, Platform, ScrollView, StyleSheet, View } from 'react-native'
+import { AccessibilityInfo, Dimensions, I18nManager, Modal, Platform, ScrollView, StyleSheet, Text as NativeText, View } from 'react-native'
 import LinearGradient from 'react-native-linear-gradient'
 import NfcManager from 'react-native-nfc-manager'
 import i18n from '../src/i18n'
 import { AmountKeypad } from '../src/components/AmountKeypad'
+import { EntryFigure } from '../src/components/EntryFigure'
 import { EnlargeableCode } from '../src/components/EnlargeableCode'
 import { FontScaleProvider, Text } from '../src/components/Text'
 import { GradientButton } from '../src/components/GradientButton'
@@ -17,6 +18,7 @@ import { Skeleton } from '../src/components/Skeleton'
 import VoltzWordmark from '../src/assets/voltz-text.svg'
 import { SWAP_GUARD_MS } from '../src/hooks/useSwapGuard'
 import { MerchantScreen } from '../src/screens/MerchantScreen'
+import { textSizes } from '../src/textSize'
 import { font, gradients, palettes, space, touch } from '../src/theme'
 import { DollarModeProvider } from '../src/wallet/dollarMode'
 import { qrModuleCount } from '../src/wallet/addressCard'
@@ -47,6 +49,7 @@ import {
   type Step,
 } from './support/counter'
 import { entryFigures } from './support/entryFigure'
+import { tableAt } from './support/textSizeTables'
 import { touchReaches } from './support/swapGuard'
 import Svg from 'react-native-svg'
 import type * as Share from '../specs/__mocks__/NativeVoltzShare'
@@ -58,6 +61,13 @@ import type * as Receipt from '../specs/__mocks__/NativeVoltzReceipt'
 
 const mockInsets = { top: 0, bottom: 0, left: 0, right: 0 }
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => mockInsets }))
+let mockDrawn: (() => number[]) | null = null
+jest.mock('../specs/NativeVoltzTextSize', () => ({
+  __esModule: true,
+  get default() {
+    return mockDrawn && { drawnSizes: mockDrawn }
+  },
+}))
 jest.mock('../specs/NativeVoltzReceipt')
 jest.mock('../specs/NativeVoltzShare')
 jest.mock('../src/components/drawnPng', () => {
@@ -739,6 +749,64 @@ describe('two columns', () => {
     } finally {
       Object.defineProperty(I18nManager, 'isRTL', isRTL)
     }
+  })
+})
+
+describe('from Android 14, whose small type grows more than its large type', () => {
+  const os = Platform.OS
+  beforeEach(() => {
+    Platform.OS = 'android'
+  })
+  afterEach(() => {
+    Platform.OS = os
+    mockDrawn = null
+  })
+
+  // The line a caption takes, 20 for every 14 of the points it is drawn at.
+  const lines = { 1.15: (20 * 16.4) / 14, 1.3: (20 * 18.8) / 14, 1.5: (20 * 22) / 14, 2: (20 * 26) / 14 }
+  const cases = ([1.15, 1.3, 1.5, 2] as const).flatMap(text =>
+    [STANDING, LYING, LOW, WIDE, LOW_WIDE, SMALL].map(window => [text, window] as const),
+  )
+
+  test.each(cases)('at %s in %j the line under the figure has the height held for it, and no figure passes its box', async (text, window) => {
+    mockDrawn = () => tableAt(text)
+    const sizes = textSizes(text, tableAt(text))
+    await open({ ...window, text })
+    // The style the system is given, with the leading that keeps its ratio.
+    const lineOf = (node: Node, cap?: number) => sizes.drawn(flat(node.findAllByType(NativeText)[0]!).lineHeight!, cap)
+    let lined = 0
+    let boxes = 0
+    await walkTo(tree, 'notMade', step => {
+      const [figure] = tree.root.findAllByType(EntryFigure)
+      // The screen's own column gives the figure no box to fit in.
+      const box = held('charge-figure').map(node => flat(node)?.height).find(height => height !== undefined)
+      if (figure && box !== undefined) {
+        boxes += 1
+        const drawn = lineOf(figure, figure.props.maxFontSizeMultiplier)
+        const pixels = (points: number) => points * start.scale
+        expect({ step, passes: Math.ceil(pixels(drawn)) > pixels(box) }).toEqual({ step, passes: false })
+        expect(drawn).toBeGreaterThan(box - 1)
+      }
+      if (step !== 'typed') {
+        return
+      }
+      const about = tree.root.findAllByType(Text).filter(node => String(node.props.children).includes('≈'))
+      expect(about).toHaveLength(1)
+      expect(lineOf(about[0]!)).toBeCloseTo(lines[text], 6)
+      let place = about[0]!.parent
+      while (place !== null && (place.type !== View || flat(place)?.minHeight === undefined)) {
+        place = place.parent
+      }
+      // In two halves nothing stands under the line, so no place is held for it.
+      expect(place === null).toBe(inHalves())
+      if (place !== null) {
+        expect(flat(place).minHeight).toBeCloseTo(lines[text], 6)
+      }
+      lined += 1
+    })
+    expect(lined).toBe(1)
+    // From 150% the wide window has no room for two columns, and its height keeps the one.
+    expect(boxes > 5).toBe(window !== STANDING && !(window === WIDE && text >= 1.5))
   })
 })
 

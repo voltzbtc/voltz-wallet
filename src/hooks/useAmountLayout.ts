@@ -1,7 +1,8 @@
-import { useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { AMOUNT_KEYPAD, keypadHeight, keypadRowIn } from '../components/AmountKeypad'
 import { sheetFrame, sheetRoom } from '../components/Sheet'
+import { useTextSizes } from '../components/Text'
+import { atLeastDefault, type TextSizes } from '../textSize'
 import { font, layout, space, textScale, touch } from '../theme'
 import { useWindowLayout } from './useWindowLayout'
 
@@ -93,20 +94,34 @@ export type AmountRoom = {
   bottom: number
   // The window less its side insets.
   usable: number
-  fontScale: number
+  sizes: TextSizes
   // Too large for a label and its figure side by side (useSideBySide).
   large: boolean
   lines: AmountLines
 }
 
-const title = (text: number) => Math.max(font.leading.lg, font.size.lg * font.naturalLine * text)
+const title = (sizes: TextSizes, cap?: number) =>
+  Math.max(font.leading.lg, sizes.drawn(font.size.lg, cap) * font.naturalLine)
+const field = (sizes: TextSizes) => Math.max(touch.selector, sizes.drawn(font.size.base) * font.naturalLine)
 // Shared with the charge screen (useChargeLayout.ts), which stands the same pieces in the same windows.
-export const line = (text: number) => font.leading.sm * text
-export const selector = (text: number) =>
-  Math.max(touch.selector, 2 * (space.xs + space.sm) + font.size.sm * font.naturalLine * text)
-const field = (text: number) => Math.max(touch.selector, font.size.base * font.naturalLine * text)
-export const confirm = (text: number) =>
-  Math.max(touch.action, 2 * touch.actionPad + font.size.base * font.naturalLine * text)
+export const line = (sizes: TextSizes) => sizes.line(font.size.sm, font.leading.sm)
+export const selector = (sizes: TextSizes) =>
+  Math.max(touch.selector, 2 * (space.xs + space.sm) + sizes.drawn(font.size.sm) * font.naturalLine)
+export const confirm = (sizes: TextSizes) =>
+  Math.max(touch.action, 2 * touch.actionPad + sizes.drawn(font.size.base) * font.naturalLine)
+// The typed figure over its keys, its unit on the same line.
+export const figureBox = (sizes: TextSizes) =>
+  sizes.line(font.size.display, font.leading.display, textScale.aboveKeypadMax)
+
+// The multiplier the figure and its unit stop at in the box held for them. A box that holds the figure's whole
+// line stops them where the unit does, which from Android 14 grows more than the figure beside it, and a lower
+// one takes from both alike.
+export function figureCap(box: number, sizes: TextSizes): number {
+  const atLeast = atLeastDefault(sizes)
+  return box < figureBox(atLeast)
+    ? box / font.leading.display
+    : atLeast.growth(font.size.lg, textScale.aboveKeypadMax)
+}
 
 // The line of what is available in a held form. Its link is a target of 44 drawn as one line of text, and
 // the padding that makes it so takes the place of the gaps on both sides, so nothing pressed is under it.
@@ -124,54 +139,53 @@ export function availablePads({ limits, useAll }: Pick<AmountLines, 'limits' | '
 }
 
 // What stands under the figure in a held form.
-function wordsHeight(lines: AmountLines, text: number, gaps: Gaps): number {
+function wordsHeight(lines: AmountLines, sizes: TextSizes, gaps: Gaps): number {
   const pads = availablePads(lines)
   const linked = lines.available && lines.useAll
   return (
     gaps.conversion +
-    line(text) +
-    (lines.kinds ? gaps.units + selector(text) : 0) +
-    (lines.units ? gaps.units + selector(text) : 0) +
-    (lines.limits ? space.sm + line(text) : 0) +
-    (lines.available ? pads.margin + pads.over + line(text) + pads.under : 0) +
-    (lines.note ? (linked ? 0 : space.sm) + field(text) : 0)
+    line(sizes) +
+    (lines.kinds ? gaps.units + selector(sizes) : 0) +
+    (lines.units ? gaps.units + selector(sizes) : 0) +
+    (lines.limits ? space.sm + line(sizes) : 0) +
+    (lines.available ? pads.margin + pads.over + line(sizes) + pads.under : 0) +
+    (lines.note ? (linked ? 0 : space.sm) + field(sizes) : 0)
   )
 }
 
 // All of the sheet's own form but its keys, with the lines it leaves empty for a conversion, the limits
 // and an error.
-function columnHeight(lines: AmountLines, text: number): number {
-  const link = Math.max(touch.min, line(text))
+function columnHeight(lines: AmountLines, sizes: TextSizes): number {
+  const link = Math.max(touch.min, line(sizes))
   return (
-    title(text) +
-    (lines.kinds ? space.lg + selector(text) : 0) +
+    title(sizes) +
+    (lines.kinds ? space.lg + selector(sizes) : 0) +
     space.lg +
-    UNHELD_LINE * text +
+    sizes.line(font.size.display, UNHELD_LINE) +
     space.sm +
-    line(text) +
-    (lines.units ? space.lg + selector(text) : 0) +
+    line(sizes) +
+    (lines.units ? space.lg + selector(sizes) : 0) +
     space.md +
-    line(text) +
-    (lines.available ? space.sm + (lines.useAll ? link : line(text)) : 0) +
-    (lines.note ? space.sm + field(text) : 0) +
+    line(sizes) +
+    (lines.available ? space.sm + (lines.useAll ? link : line(sizes)) : 0) +
+    (lines.note ? space.sm + field(sizes) : 0) +
     space.lg +
     UNDER_KEYPAD +
     space.lg +
-    line(text) +
+    line(sizes) +
     space.lg +
-    confirm(text)
+    confirm(sizes)
   )
 }
 
 // How the sheet shares its height where the text is too large for a label and its figure side by side.
 // The figure and the keypad keep one height, so the share depends on the window and the text size and
 // on nothing typed, refused or loaded, and no key moves. What the estimates miss falls on the scroll.
-export function largeShares(window: { height: number; fontScale: number }, bottomInset: number) {
-  const { height, fontScale } = window
-  const figure = font.leading.display * Math.min(fontScale, textScale.aboveKeypadMax)
-  const titled = font.size.lg * font.naturalLine * Math.min(fontScale, textScale.sheetTitleMax) + space.lg
+export function largeShares({ height }: { height: number }, sizes: TextSizes, bottomInset: number) {
+  const figure = figureBox(sizes)
+  const titled = sizes.drawn(font.size.lg, textScale.sheetTitleMax) * font.naturalLine + space.lg
   const keypad = space.lg + AMOUNT_KEYPAD.floor + UNDER_KEYPAD + space.lg
-  const left = sheetRoom(height, bottomInset) - figure - keypad - confirm(fontScale)
+  const left = sheetRoom(height, bottomInset) - figure - keypad - confirm(sizes)
   // On a window too short for both, the title scrolls, since a scroll of no height hides the unit
   // toggle for good.
   const pinsTitle = left - titled >= space.xl
@@ -183,27 +197,27 @@ export function largeShares(window: { height: number; fontScale: number }, botto
     left,
     // The room over Confirm that an error stands in, the empty line and the gap the sheet keeps at
     // other sizes, given up before the scroll goes under a touch target.
-    overConfirm: Math.min(Math.max(spare, 0), font.leading.sm * fontScale + space.lg),
+    overConfirm: Math.min(Math.max(spare, 0), line(sizes) + space.lg),
   }
 }
 
 export function amountLayout(room: AmountRoom): AmountLayout {
   const { height, top, bottom, usable, large, lines } = room
   // A text size under the default draws less than this holds for it.
-  const text = Math.max(1, room.fontScale)
-  const button = confirm(text)
+  const sizes = atLeastDefault(room.sizes)
+  const button = confirm(sizes)
   const riseTo = height - top
 
   const own = large
-    ? largeShares(room, bottom).left >= touch.min
-    : columnHeight(lines, text) + AMOUNT_KEYPAD.floor <= sheetRoom(height, bottom)
+    ? largeShares(room, room.sizes, bottom).left >= touch.min
+    : columnHeight(lines, sizes) + AMOUNT_KEYPAD.floor <= sheetRoom(height, bottom)
   if (own) {
     return null
   }
 
-  const heading = large ? title(Math.min(text, textScale.sheetTitleMax)) : title(text)
-  const figure = font.leading.display * Math.min(text, textScale.aboveKeypadMax)
-  const asked = (gaps: Gaps) => heading + gaps.figure + figure + wordsHeight(lines, text, gaps)
+  const heading = title(sizes, large ? textScale.sheetTitleMax : undefined)
+  const figure = figureBox(sizes)
+  const asked = (gaps: Gaps) => heading + gaps.figure + figure + wordsHeight(lines, sizes, gaps)
 
   if (!large) {
     const gaps = GAPS.close
@@ -264,7 +278,7 @@ export function amountLayout(room: AmountRoom): AmountLayout {
 
 export function useAmountLayout(large: boolean, lines: AmountLines): AmountLayout {
   const { height, usable } = useWindowLayout()
-  const { fontScale } = useWindowDimensions()
+  const sizes = useTextSizes()
   const { top, bottom } = useSafeAreaInsets()
-  return amountLayout({ height, top, bottom, usable, fontScale, large, lines })
+  return amountLayout({ height, top, bottom, usable, sizes, large, lines })
 }

@@ -19,6 +19,7 @@ import {
   type WindowLayout,
 } from '../src/hooks/useWindowLayout'
 import { useSideBySide } from '../src/hooks/useSideBySide'
+import { textSizes } from '../src/textSize'
 import { layout, space } from '../src/theme'
 import { restoreWindow, setWindow } from './support/window'
 
@@ -235,7 +236,7 @@ it.each([
 
 describe('a list and its detail side by side', () => {
   const at = (width: number, height: number, insets = none, fontScale = 1, rtl = false) =>
-    panes(page(width, insets, rtl, height), fontScale)
+    panes(page(width, insets, rtl, height), textSizes(fontScale, null))
   const drawn = (pane: { width: number; content: { paddingStart: number; paddingEnd: number } }): number =>
     pane.width - pane.content.paddingStart - pane.content.paddingEnd
   const DUO = { left: 0, right: 84 }
