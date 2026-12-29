@@ -969,17 +969,18 @@ but the figure to the scroll, the title too where the scroll would go under 44. 
 beside the keys again where no column holds it over them, as in half of a phone's screen: two even halves from
 344 wide, 16 from each side and 16 apart, the panel up to the top inset and the keys on Confirm. Its rows are
 drawn down to 40 high and pressed at 44. A refusal longer than its place there is drawn smaller
-until it is whole, down to 11 points, and only then scrolls. It shrinks by size, as a `wholeWords` label does, and has
-its size back in any other window. **Last**, for what is left down to 220 by 220, holds the
-figure and one line under it, and everything else scrolls: the keys at 44, Confirm, the unit switch, the limits,
-what is available, the note, and the title with the close mark at the end. The line says what the amount is worth
-or why it is refused, on one line that shrinks, and keeps its height when it says nothing. Confirm is never held
-there, so it is in sight only with the figure over it. The sheet keeps its own form only in a window that holds it.
-In each of the others the figure stands over the scroll, the keys keep one height, and outside Last a refusal takes
-Confirm's place, as at large text. The window, its insets, the text size and the lines
-the sheet may ever say decide, never what is typed or has landed. A caller names in `mayCome` the ones it is
-still reading, and their places are held empty. The views are the same in every form, so a window that turns
-keeps the note, its focus and its keyboard.
+until it is whole, down to 11 points, and only then scrolls (`useRefusalSize`). It shrinks by size, as a
+`wholeWords` label does, and has its size back in any other window and once its place has grown. **Last**,
+for what is left down to 220 by 220, holds the figure and one line under it, and everything else scrolls:
+the keys at 44, Confirm, the unit switch, the limits, what is available, the note, and the title with the
+close mark at the end. The line says what the amount is worth or why it is refused, on one line that
+shrinks, and keeps its height when it says nothing. Confirm is never held there, so it is in sight only with
+the figure over it. The sheet keeps its own form only in a window that holds it. In each of the others the
+figure stands over the scroll, the keys keep one height, and outside Last a refusal takes Confirm's place,
+as at large text. The window, its insets, the text size and the lines the sheet may ever say decide, never
+what is typed or has landed. A caller names in `mayCome` the ones it is still reading, and their places are
+held empty. The views are the same in every form, so a window that turns keeps the note, its focus and its
+keyboard.
 
 The app has two keypads on purpose, one for the PIN and one for an amount. The PIN's keys are round
 (`PadKey`, drawn by `PinScreen` alone) and keep one size and place for as long as the window does, since it
@@ -1005,9 +1006,11 @@ A wide window, and one that column does not fit, give charge mode another form, 
 the end. **Two halves**, from 432 wide between the insets, splits the same two roles in a window lying down that
 is too low for the column: the keys and Charge at the end, then the code, the word Paid, the
 receipt. **Least**, narrower than that, holds the figure over a scroll with the keys at 44, and the code whole
-at the top of that scroll. The receipt keeps the column there. **Two narrow halves** stand where Least is
-too tall, as in half a phone's screen, from 344 wide between the insets and 264 high between the bars. **The
-last** stands where nothing else does, down to the 220 by 220 that Android gives at the least.
+at the top of that scroll. A sentence told under the figure at the largest text sizes comes down in size
+there as the sheet's refusal does, since that scroll can be 44 high. The receipt keeps the column there.
+**Two narrow halves** stand where Least is too tall, as in half a phone's screen, from 344 wide between the
+insets and 264 high between the bars. **The last** stands where nothing else does, down to the 220 by 220
+that Android gives at the least.
 As in the amount sheet, the window, its insets and the text size decide and nothing typed or read does. The
 sale itself is drawn and never kept by a form, so a window that turns finds it where it was.
 

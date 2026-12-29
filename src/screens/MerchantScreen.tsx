@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { AppState, BackHandler, Platform, ScrollView, StyleSheet, View } from 'react-native'
+import { AppState, BackHandler, Platform, ScrollView, StyleSheet, View, type TextProps } from 'react-native'
 import QRCode from 'react-native-qrcode-svg'
 import type Svg from 'react-native-svg'
 import { useTranslation } from 'react-i18next'
@@ -14,7 +14,7 @@ import { EntryFigure, type EntryParts } from '../components/EntryFigure'
 import { Touch } from '../components/Touch'
 import { Card } from '../components/Card'
 import { ChargeColumn, ChargeLine, PaidRow } from '../components/ChargeColumn'
-import { ChargeHalves, ChargeStart, ChargeWords, HalfBox, StillBox } from '../components/ChargeHalves'
+import { ChargeHalves, ChargeStart, ChargeToldWords, HalfBox, StillBox } from '../components/ChargeHalves'
 import { SegmentedControl } from '../components/SegmentedControl'
 import { Skeleton } from '../components/Skeleton'
 import { SuccessMark } from '../components/SuccessMark'
@@ -1673,14 +1673,16 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   // The one line under the figure. Where the keys share their height with it, it stays on one line and shrinks
   // to it, or a longer sentence would move them. At the largest text sizes the keys are at their floor and a
   // sentence wraps in the scrolling area, and in two halves nothing stands under it but air. `lines` holds it to
-  // what is in sight under the figure, and it shrinks to them.
-  const underFigure = (lines?: number): React.ReactNode => {
-    if (wrong === null && (drawn === null || rate.kind === 'reading' || rate.kind === 'again')) {
+  // what is in sight under the figure, and it shrinks to them. `refused` is what the least form gives a sentence
+  // that wraps, whose size comes down with its place.
+  const reading = wrong === null && (drawn === null || rate.kind === 'reading' || rate.kind === 'again')
+  const missing =
+    price !== null && (noRate || rate.kind === 'lapsed') ? t('merchant.noRate', { currency: price.currency }) : null
+  const sentence = wrong ?? missing
+  const underFigure = (lines?: number, refused?: Pick<TextProps, 'style' | 'onLayout'>): React.ReactNode => {
+    if (reading) {
       return <Skeleton width={LINE_SKELETON} height={lineHeight} style={styles.centredBox} />
     }
-    const missing =
-      price !== null && (noRate || rate.kind === 'lapsed') ? t('merchant.noRate', { currency: price.currency }) : null
-    const sentence = wrong ?? missing
     if (sentence !== null) {
       const told = {
         role: 'caption',
@@ -1696,7 +1698,9 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
         )
       }
       return (large && last === null) || half !== null ? (
-        <Txt {...told}>{sentence}</Txt>
+        <Txt {...told} style={[styles.centred, refused?.style]} onLayout={refused?.onLayout}>
+          {sentence}
+        </Txt>
       ) : (
         <Figure {...told} maxFontSizeMultiplier={lineCap}>
           {sentence}
@@ -1883,11 +1887,18 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
           <View testID="charge-figure" style={{ height: form.figure, marginTop: form.air }}>
             {figureTyped(figureCap(form.figure, sizes), form.figure)}
           </View>
-          <ChargeWords list={figures} spread>
-            <View style={[styles.underFigure, { minHeight: lineHeight }]}>{underFigure()}</View>
+          <ChargeToldWords
+            list={figures}
+            refusal={
+              large && !reading && sentence !== null
+                ? [page.width, sizes.drawn(font.size.sm), sentence].join(' ')
+                : null
+            }
+            line={lineHeight}
+            told={refused => underFigure(undefined, refused)}>
             <View style={styles.close}>{unitSwitch}</View>
             {!form.headerHeld && headerInside(large)}
-          </ChargeWords>
+          </ChargeToldWords>
           <View style={styles.leastKeys}>
             <AmountKeypad {...pad} rowHeight={touch.min} />
             {chargeButton}

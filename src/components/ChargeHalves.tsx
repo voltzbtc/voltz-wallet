@@ -1,6 +1,7 @@
 import React, { useCallback, useLayoutEffect, useRef, type RefObject } from 'react'
-import { Platform, ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native'
+import { Platform, ScrollView, StyleSheet, View, type LayoutChangeEvent, type TextProps } from 'react-native'
 import type { StartHalf } from '../hooks/useChargeLayout'
+import { useRefusalSize } from '../hooks/useRefusalSize'
 import type { Scroller } from '../hooks/useRevealAnswer'
 import type { SwapGuard } from '../hooks/useSwapGuard'
 import { useWindowLayout } from '../hooks/useWindowLayout'
@@ -67,6 +68,7 @@ export function ChargeWords({
   scroller,
   spread = false,
   answer,
+  onArea,
   children,
 }: {
   list?: RefObject<ScrollView | null>
@@ -75,6 +77,8 @@ export function ChargeWords({
   spread?: boolean
   // What became of the last press, on the bottom edge over the buttons, where the scroll rests (useRest).
   answer?: React.ReactNode
+  // Told of the height it has on screen.
+  onArea?: (height: number) => void
   children: React.ReactNode
 }): React.JSX.Element {
   const own = useRef<ScrollView>(null)
@@ -106,6 +110,7 @@ export function ChargeWords({
         area.current = event.nativeEvent.layout.height
         onLayout?.(event)
         rest({ body: area.current })
+        onArea?.(area.current)
       }}
       onContentSizeChange={(_width, content) => {
         const passes = content > area.current && area.current > 0
@@ -125,6 +130,46 @@ export function ChargeWords({
         </>
       ) : null}
     </ScrollView>
+  )
+}
+
+// ChargeWords under the figure of the least form, which can be one line tall. A refusal that wraps past it is
+// drawn smaller until it is whole there, and is left to the scroll only past the least size (useRefusalSize).
+// `refusal` names the one told and what its size depends on, and is null for a line that is none.
+export function ChargeToldWords({
+  list,
+  refusal,
+  line,
+  told,
+  children,
+}: {
+  list: RefObject<ScrollView | null>
+  refusal: string | null
+  // The least height of the line, so what is under it stays where it is.
+  line: number
+  told: (refused?: Pick<TextProps, 'style' | 'onLayout'>) => React.ReactNode
+  children: React.ReactNode
+}): React.JSX.Element {
+  const { style, shrinks } = useRefusalSize(refusal)
+  const place = useRef({ area: 0, end: 0, of: refusal })
+  // The end of a refusal that is gone, or of a size that is, says nothing of the one that comes.
+  const placed = (next: { area: number } | { end: number }): void => {
+    const { area, end, of } = place.current
+    const now = { area, end: of === refusal ? end : 0, of: refusal, ...next }
+    place.current = shrinks(now.area, now.end) ? { ...now, end: 0 } : now
+  }
+  return (
+    <ChargeWords list={list} spread onArea={area => placed({ area })}>
+      <View key={refusal ?? 'line'} style={[styles.told, { minHeight: line }]}>
+        {refusal === null
+          ? told()
+          : told({
+              style,
+              onLayout: ({ nativeEvent: { layout } }) => placed({ end: space.xs + layout.y + layout.height }),
+            })}
+      </View>
+      {children}
+    </ChargeWords>
   )
 }
 
@@ -255,6 +300,9 @@ const styles = StyleSheet.create({
   end: {
     justifyContent: 'flex-end',
     alignItems: 'stretch',
+  },
+  told: {
+    marginTop: space.xs,
   },
   // Exit is at the bottom of it, so a way back over the title never moves Exit.
   header: {
