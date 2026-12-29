@@ -218,6 +218,70 @@ function figureAlone({ page, bottom }: ChargeRoom, between: number, sizes: TextS
   }
 }
 
+// Paid where a window is low: the figure and the row of its word are held, New charge is held under what scrolls,
+// and the rest gives way to them.
+export type ChargePaid = {
+  // The boxes of the figure and of the row of the mark and the word.
+  figure: number
+  word: number
+  // Whether all of it is in sight, with the header over it. The header ends what scrolls otherwise.
+  whole: boolean
+  // Whether New charge is held. It opens what scrolls where nothing would be left of that.
+  nextHeld: boolean
+  margin: number
+  under: number
+}
+
+const PAID_MARK = 40
+
+// `null` is Paid as it is in two sides and in the screen's own column. The window, its insets and the text size
+// alone decide, as in every form, so the height of Print and Send is counted whether the phone offers them or not.
+export function paidLayout(room: ChargeRoom, form: ChargeLayout): ChargePaid | null {
+  const { page, top, bottom, large } = room
+  const sizes = atLeastDefault(room.sizes)
+  const between = page.height - top - bottom
+  if (form === null ? ownPaidHolds(room, between, sizes) : form.form === 'wide' || form.form === 'halves') {
+    return null
+  }
+  const button = confirm(sizes)
+  const next = space.sm + button + space.sm
+  const box = figureBox(sizes)
+  const word = Math.max(PAID_MARK, paidWord(sizes))
+  const drawn = { margin: columnMargin(page.usable), under: bottom }
+  const received = space.sm + (large ? 2 * line(sizes) + space.xs : line(sizes))
+  const actions = space.md + button + space.sm + button
+  if (between >= ownHeader(sizes, large) + space.xs + box + word + received + actions + next) {
+    return { figure: box, word, whole: true, nextHeld: true, ...drawn }
+  }
+  const all = between - space.xs
+  const nextHeld = all - font.leading.display - PAID_MARK - next >= touch.min
+  const left = nextHeld ? all - next : all
+  const row = Math.max(PAID_MARK, Math.min(word, left - font.leading.display - touch.min))
+  // The figure is past its least only where what is told of the paper is whole under it too.
+  const told = space.sm + 2 * space.lg + TOLD_LINES * line(sizes)
+  const figure = Math.max(font.leading.display, Math.min(box, left - row - told))
+  return { figure, word: row, whole: false, nextHeld, ...drawn }
+}
+
+const paidWord = (sizes: TextSizes): number => sizes.drawn(font.size.xxl) * font.naturalLine
+// The lines of the longest answer about the paper, from 320 wide.
+const TOLD_LINES = 4
+// The narrowest the word stands in two lines, at the default text size.
+const WORD_TWO_LINES = 101
+
+// Whether the screen's own Paid opens with its figure whole. At the largest text sizes its scroll stays at the top,
+// with the mark and the word over the figure, and in the narrowest windows the word takes three lines. Text past
+// twice its size, which only an iPhone reaches, keeps the column.
+function ownPaidHolds({ page, large }: ChargeRoom, between: number, sizes: TextSizes): boolean {
+  const width = Math.min(page.usable - 2 * space.xl, layout.step)
+  const growth = sizes.growth(font.size.xxl)
+  if (!large || growth > textScale.aboveKeypadMax || width >= WORD_TWO_LINES * growth) {
+    return true
+  }
+  const room = between - ownHeader(sizes, large) - 2 * space.xl - confirm(sizes)
+  return room >= rhythm.headerToContent + 96 + space.sm + 3 * paidWord(sizes) + rhythm.titleToSubtitle + figureBox(sizes)
+}
+
 const KEYS_ACROSS = 3 * touch.min + 2 * space.sm
 const columnMargin = (usable: number): number => Math.min(space.xl, Math.max(0, (usable - KEYS_ACROSS) / 2))
 
@@ -421,9 +485,11 @@ export function saidHeight(
   )
 }
 
-export function useChargeLayout(): ChargeLayout {
+export function useChargeLayout(): { form: ChargeLayout; paid: ChargePaid | null } {
   const page = useWindowLayout()
   const sizes = useTextSizes()
   const { top, bottom } = useSafeAreaInsets()
-  return chargeLayout({ page, top, bottom, sizes, large: !useSideBySide() })
+  const room = { page, top, bottom, sizes, large: !useSideBySide() }
+  const form = chargeLayout(room)
+  return { form, paid: paidLayout(room, form) }
 }

@@ -13,7 +13,7 @@ import { Figure } from '../components/Amount'
 import { EntryFigure, type EntryParts } from '../components/EntryFigure'
 import { Touch } from '../components/Touch'
 import { Card } from '../components/Card'
-import { ChargeColumn } from '../components/ChargeColumn'
+import { ChargeColumn, ChargeLine, PaidRow } from '../components/ChargeColumn'
 import { ChargeHalves, ChargeStart, ChargeWords, HalfBox, StillBox } from '../components/ChargeHalves'
 import { SegmentedControl } from '../components/SegmentedControl'
 import { Skeleton } from '../components/Skeleton'
@@ -217,7 +217,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   const page = useWindowLayout()
   const headerSides = sidePadding(page, 'usable', styles.header)
   // Drawn, and never kept, so a window that turns finds the same sale in another form.
-  const form = useChargeLayout()
+  const { form, paid: lowPaid } = useChargeLayout()
   const sizes = useProvidedSizes()
   const typedCap = large ? textScale.aboveKeypadMax : undefined
   const figures = useRef<ScrollView>(null)
@@ -242,6 +242,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   const half = !inColumn && (form?.form === 'halves' || form?.form === 'narrow') ? form : null
   const wide = form?.form === 'wide' ? form : null
   const last = form?.form === 'last' ? form : null
+  const low = phase.kind === 'paid' ? lowPaid : null
   // The merchant's side and the counter's, in either of the two forms that split the window.
   const sides = half ?? wide
   const [now, setNow] = useState(() => Date.now())
@@ -937,7 +938,9 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   const guard = useSwapGuard()
   const typing = phase.kind === 'keypad' || phase.kind === 'creating' || phase.kind === 'restoring'
   const step = typing ? 'keypad' : codeDrawn?.expired ? 'expired' : phase.kind
-  useLayoutEffect(() => guard.arm(), [step, form?.form, guard])
+  // How a low Paid stands moves its buttons within one form.
+  const stands = low && (low.whole ? 'whole' : low.nextHeld ? 'held' : 'scrolled')
+  useLayoutEffect(() => guard.arm(), [step, form?.form, stands, guard])
   // What scrolls starts at its top as the code's place comes up too, which is no step.
   const scrolled = placeHeld ? 'creating' : step
   const said = cardWords(card.line, t)
@@ -948,12 +951,26 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   useAnswerSaid(line)
   // Beside the paper a receipt that was not made is told over the buttons, some of which can scroll with it.
   const beside = half !== null && phase.kind === 'receipt'
+  // On a low Paid it opens what scrolls.
+  const toldFirst = beside || low !== null
   useEffect(() => {
-    if (beside && line !== null) {
+    if (toldFirst && line !== null) {
       figures.current?.scrollTo({ y: 0, animated: false })
     }
-  }, [beside, line])
+  }, [toldFirst, line])
   const offers = counterOffers(prefs, lock, printerFor(prefs))
+  // A print or a send under way keeps its button, whatever the lock says meanwhile.
+  const showPrint = printing || (phonePrints && offers.print !== null)
+  const showSend = sharing === 'open' || offers.send
+  // On a low Paid the lock's answer and the paper's move Print and Send in what scrolls, so that takes for itself
+  // a touch meant for where they stood. New charge is held under it and stays ready.
+  const paidGuard = useSwapGuard()
+  const inScroll = low && [line, showPrint, showSend].join()
+  useLayoutEffect(() => {
+    if (inScroll !== null) {
+      paidGuard.arm()
+    }
+  }, [inScroll, paidGuard])
   // At the largest text sizes a receipt's buttons and their answer scroll with the body, since a footer
   // that holds them all grows past a short window and takes its last button along.
   const answerInBody = line !== null && <ReceiptAnswer line={line} />
@@ -1125,15 +1142,12 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
 
   if (phase.kind === 'paid') {
     const paid = phase
-    // A print or a send under way keeps its button, whatever the lock says meanwhile.
-    const showPrint = printing || (phonePrints && offers.print !== null)
-    const showSend = sharing === 'open' || offers.send
     const print = showPrint && (
       <GradientButton
         key="print"
         label={t(printsAgain(line) ? 'receipt.printAgain' : 'merchant.printReceipt')}
         variant="secondary"
-        singleLine={sides !== null}
+        singleLine={sides !== null || low !== null}
         loading={printing}
         disabled={printing}
         onPress={() => printPaid(paid)}
@@ -1144,7 +1158,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
         key="send"
         label={t('merchant.sendReceipt')}
         variant="secondary"
-        singleLine={sides !== null}
+        singleLine={sides !== null || low !== null}
         loading={sharing === 'open'}
         disabled={sharing === 'open'}
         onPress={() => openReceipt(paid)}
@@ -1154,7 +1168,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
       <GradientButton
         key="next"
         label={t('merchant.newCharge')}
-        singleLine={sides !== null}
+        singleLine={sides !== null || low !== null}
         onPress={newChargePressed}
       />
     )
@@ -1171,6 +1185,51 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
     )
     // A print under way draws in the copy, so it keeps its place under the root in either form.
     const copy = <PaperCopy key="paper" ref={paper} />
+    if (low !== null) {
+      return (
+        <View style={styles.root}>
+          {copy}
+          {low.whole && header}
+          <ChargeColumn
+            key="low"
+            form={low}
+            step={step}
+            guard={guard}
+            list={figures}
+            spread={low.whole}
+            figure={
+              <EntryFigure
+                {...chargedParts(paid.charge, t)}
+                heldLine
+                maxFontSizeMultiplier={figureCap(low.figure, sizes)}
+              />
+            }
+            held={<PaidRow word={t('merchant.paid')} height={low.word} />}
+            last={low.nextHeld ? nextCharge : undefined}
+            early={paidGuard.early}>
+            {low.whole ? (
+              <>
+                <View style={styles.lastButtons}>
+                  {answerInBody}
+                  {received}
+                </View>
+                <View style={styles.apart}>{actions}</View>
+              </>
+            ) : (
+              <>
+                <View style={styles.lastButtons}>
+                  {answerInBody}
+                  {!low.nextHeld && nextCharge}
+                  {actions}
+                  {received}
+                </View>
+                <View style={styles.lastHeader}>{headerInside(large)}</View>
+              </>
+            )}
+          </ChargeColumn>
+        </View>
+      )
+    }
     if (sides !== null) {
       const buttons = 1 + Number(showPrint) + Number(showSend)
       const shares = stepStart(sides, saidHeight(sides, { money: true }), buttons)
@@ -1501,7 +1560,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
             figure={
               <EntryFigure {...chargedFor} heldLine maxFontSizeMultiplier={figureCap(last.figure, sizes)} />
             }
-            told={inSats}>
+            held={<ChargeLine height={last.line}>{inSats}</ChargeLine>}>
             <View style={!expired && { marginHorizontal: past }}>{codeFirst}</View>
             {saidUnder(large)}
             <View style={styles.lastButtons}>
@@ -1801,7 +1860,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
           step={scrolled}
           guard={guard}
           figure={figureTyped(figureCap(last.figure, sizes), last.figure)}
-          told={underFigure()}>
+          held={<ChargeLine height={last.line}>{underFigure()}</ChargeLine>}>
           <View style={styles.lastButtons}>
             <AmountKeypad {...pad} rowHeight={touch.min} />
             {chargeButton}

@@ -7,14 +7,18 @@ import i18n from '../src/i18n'
 import { AmountKeypad } from '../src/components/AmountKeypad'
 import { EntryFigure } from '../src/components/EntryFigure'
 import { EnlargeableCode } from '../src/components/EnlargeableCode'
+import { FigureRow } from '../src/components/FigureRow'
 import { FontScaleProvider, Text } from '../src/components/Text'
 import { GradientButton } from '../src/components/GradientButton'
 import { drawnPng } from '../src/components/drawnPng'
 import { PaperCopy } from '../src/components/PaperCopy'
 import { PaperReceipt } from '../src/components/PaperReceipt'
+import { ReceiptAnswer } from '../src/components/ReceiptAnswer'
 import { RECEIVE_QR_SIZE } from '../src/components/receiveStyles'
 import { SegmentedControl } from '../src/components/SegmentedControl'
 import { Skeleton } from '../src/components/Skeleton'
+import { SuccessMark } from '../src/components/SuccessMark'
+import { Txt } from '../src/components/Txt'
 import VoltzWordmark from '../src/assets/voltz-text.svg'
 import { SWAP_GUARD_MS } from '../src/hooks/useSwapGuard'
 import { MerchantScreen } from '../src/screens/MerchantScreen'
@@ -104,7 +108,7 @@ const LAST: Window = { width: 320, height: 315, top: 24, bottom: 0 }
 const LEAST_LAST: Window = { width: 220, height: 220, top: 24, bottom: 0 }
 
 const { shareSheet } = jest.requireMock('../specs/NativeVoltzShare') as typeof Share
-const { printer } = jest.requireMock('../specs/NativeVoltzReceipt') as typeof Receipt
+const { phone, printer } = jest.requireMock('../specs/NativeVoltzReceipt') as typeof Receipt
 const start = Dimensions.get('window')
 const onExit = jest.fn()
 let tree: ReactTestRenderer.ReactTestRenderer
@@ -862,6 +866,141 @@ describe('the last', () => {
       })
     })
     expect(scrollTo('charge-words')).toHaveBeenLastCalledWith({ y: 103, animated: true })
+  })
+})
+
+describe('Paid in a low window', () => {
+  const HALF: Window = { width: 412, height: 452, top: 24, bottom: 0 }
+  // The word takes three lines in the column here, over a figure it leaves no room.
+  const THIN: Window = { width: 240, height: 584, top: 24, bottom: 0, text: 2 }
+  const WHOLE: Window[] = [HALF, SMALL, NARROW]
+  const SHORT: Window[] = [LOW_NARROW, LEAST_NARROW, LAST, { ...LAST, text: 2 }, LEAST_LAST, { ...LEAST_LAST, text: 2 }, THIN]
+  const print = () => say('merchant.printReceipt')
+  const send = () => say('merchant.sendReceipt')
+  const next = () => say('merchant.newCharge')
+  const paidButton = (label: string): Node => tree.root.findAllByType(GradientButton).find(button => button.props.label === label)!
+  const heldNext = (): boolean => !scrolls(paidButton(next()))
+  const inOrder = (): string[] =>
+    list('charge-words')
+      .findAll(node => [GradientButton, ReceiptAnswer, FigureRow, Txt].includes(node.type as never))
+      .flatMap(node =>
+        node.type === ReceiptAnswer
+          ? ['told']
+          : node.type === FigureRow
+            ? ['received']
+            : node.type === GradientButton
+              ? [node.props.label]
+              : [say('merchant.title'), say('merchant.exit')].filter(text => text === node.props.children),
+      )
+
+  test.each([...WHOLE, ...SHORT])('in %j the figure and the word are held, whole, over what scrolls', async window => {
+    await open(window)
+    await walkTo(tree, 'paid')
+    const [figure, row] = [the('charge-figure'), the('paid')]
+    expect([scrolls(figure), scrolls(row)]).toEqual([false, false])
+    expect(textsIn(figure).flat().join('')).toContain('21,00')
+    expect(row.findByType(SuccessMark).props.size).toBe(40)
+    const word = row.findByType(Text).props
+    expect([word.children, word.numberOfLines, word.adjustsFontSizeToFit]).toEqual([say('merchant.paid'), 1, true])
+    expect(24 * 1.2 * word.maxFontSizeMultiplier).toBeLessThanOrEqual(flat(row).height! + 1e-6)
+    expect(flat(figure).height).toBeGreaterThanOrEqual(font.leading.display)
+    expect(flat(row).height).toBeGreaterThanOrEqual(40)
+    const text = window.text ?? 1
+    const under = heldNext() ? 16 + 28 + Math.max(24, 16 * text * 1.2) : 0
+    expect(4 + flat(figure).height! + flat(row).height! + under).toBeLessThanOrEqual(window.height - window.top - window.bottom)
+    expect(heldNext()).toBe(window.height !== LEAST_LAST.height)
+    expect(tree.root.findAllByType(GradientButton).every(button => button.props.singleLine)).toBe(true)
+    expect(list('charge-words').props.persistentScrollbar).toBe(true)
+  })
+
+  test.each(WHOLE)('in %j the header is over it, then the sats received, and the buttons stand at the bottom', async window => {
+    await open(window)
+    await walkTo(tree, 'paid')
+    expect(inOrder()).toEqual(['received', print(), send()])
+    expect(scrolls(tree.root.findAllByType(Text).find(node => node.props.children === say('merchant.exit'))!)).toBe(false)
+    expect(StyleSheet.flatten(list('charge-words').props.contentContainerStyle)).toMatchObject({ flexGrow: 1 })
+  })
+
+  test.each(SHORT)('in %j the header ends what scrolls, after the buttons and the sats received', async window => {
+    await open(window)
+    await walkTo(tree, 'paid')
+    expect(inOrder()).toEqual([...(heldNext() ? [] : [next()]), print(), send(), 'received', say('merchant.title'), say('merchant.exit')])
+  })
+
+  test.each([...WHOLE, ...SHORT])('in %j what is told of the paper opens what scrolls, which goes to its top for it', async window => {
+    await open(window)
+    await walkTo(tree, 'paid')
+    printer.answers('failed')
+    await press(tree, print())
+    const [at, scroll] = [[flat(the('charge-figure')), flat(the('paid'))], scrollTo('charge-words').mockClear()]
+    drawEachSvg(tree)
+    await act(() => the('paper-copy').props.onLayout())
+    expect(words(tree)).toContain(say('receipt.notPrinted'))
+    expect(inOrder()[0]).toBe('told')
+    expect(scroll).toHaveBeenCalledWith({ y: 0, animated: false })
+    expect([flat(the('charge-figure')), flat(the('paid'))]).toEqual(at)
+  })
+
+  test('what the paper did moves Print and Send, so they wait half a second, and New charge does not', async () => {
+    await open(NARROW)
+    await walkTo(tree, 'paid')
+    printer.answers('failed')
+    await press(tree, print())
+    await pass(SWAP_GUARD_MS)
+    expect(touchReaches(paidButton(send()))).toBe(true)
+    drawEachSvg(tree)
+    await act(() => the('paper-copy').props.onLayout())
+    expect([touchReaches(paidButton(send())), touchReaches(paidButton(next()))]).toEqual([false, true])
+    await pass(SWAP_GUARD_MS)
+    expect(touchReaches(paidButton(send()))).toBe(true)
+  })
+
+  test('a window that takes the header out of what scrolls answers nothing for half a second', async () => {
+    await open(LOW_NARROW)
+    await walkTo(tree, 'paid')
+    await pass(SWAP_GUARD_MS)
+    // The same form, with room for all of it.
+    await turn(NARROW)
+    expect(inOrder()).toEqual(['received', print(), send()])
+    expect(touchReaches(paidButton(next()))).toBe(false)
+    await pass(SWAP_GUARD_MS)
+    expect(touchReaches(paidButton(next()))).toBe(true)
+  })
+
+  test.each([
+    ['from one column', STANDING, SMALL],
+    ['from two halves', LYING, LAST],
+    ['from the column of a narrow window', { ...THIN, height: 700 }, THIN],
+  ])('%s a print under way is still drawn, handed over once and told there', async (_, from, to) => {
+    await open(from)
+    await walkTo(tree, 'paid')
+    const asked = jest.mocked(sparkCreateCharge).mockClear()
+    printer.answers('failed')
+    await press(tree, print())
+    const copy = tree.root.findByType(PaperCopy)
+    await turn(to)
+    expect(held('charge-column')).toHaveLength(1)
+    expect(tree.root.findByType(PaperCopy)).toBe(copy)
+    drawEachSvg(tree)
+    await act(() => the('paper-copy').props.onLayout())
+    expect(printer.jobs()).toHaveLength(1)
+    expect(inOrder()[0]).toBe('told')
+    await turn(from)
+    expect(words(tree)).toContain(say('receipt.notPrinted'))
+    expect(asked).not.toHaveBeenCalled()
+  })
+
+  test('the phone’s lock takes Print and Send away and leaves the rest where it was', async () => {
+    await open(LAST)
+    await walkTo(tree, 'paid')
+    const at = [flat(the('charge-figure')), flat(the('paid')), heldNext()]
+    await press(tree, next())
+    await close()
+    await open(LAST)
+    phone.lock('pinned')
+    await walkTo(tree, 'paid')
+    expect(inOrder()).toEqual(['received', say('merchant.title'), say('merchant.exit')])
+    expect([flat(the('charge-figure')), flat(the('paid')), heldNext()]).toEqual(at)
   })
 })
 
