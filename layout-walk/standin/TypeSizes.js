@@ -14,7 +14,8 @@ const WORDS = 'Hxg 21\nHxg 21\nHxg 21'
 const WITHIN = 1.5
 
 function Page() {
-  const { fontScale } = useWindowDimensions()
+  // A scale reaches JS as the nearest 32-bit number, 1.149999976 for 1.15, and is said as it was asked for.
+  const fontScale = Number(useWindowDimensions().fontScale.toFixed(3))
   const sizes = useTextSizes()
   const [read, setRead] = useState({})
   const measure = key => ({ nativeEvent: { layout } }) =>
