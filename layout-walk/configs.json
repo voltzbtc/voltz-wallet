@@ -25,56 +25,33 @@
   ],
   "only": {
     "configs": [
-      "android-34-phone-font-1.3",
-      "android-34-phone-font-2.0",
-      "android-phone-font-1.3",
-      "android-phone-font-2.0",
-      "android-33-320x440-320-font-2",
-      "android-33-320x456-320-font-2",
-      "android-33-320x440-320-font-1.5",
-      "android-33-320x480-450-font-1.2",
-      "android-34-360x720-320-font-1.3",
-      "android-34-360x720-320-font-2",
-      "android-320x440-320-font-2",
-      "android-360x720-320-font-2"
+      "iphone-large-text-default",
+      "iphone-large-text-xxxl",
+      "iphone-large-text-ax-l",
+      "iphone-small-text-xxxl",
+      "iphone-small-text-ax-l"
     ],
     "screens": [
       "home",
       "home-scrolled",
       "receive-lightning",
-      "receive-options",
-      "receive-amount-sheet",
       "receive-pt-typed",
-      "receive-invoice",
       "send",
       "send-amount-note",
       "send-pt-note-scrolled",
       "send-review",
-      "send-review-onchain",
-      "convert",
       "convert-pt-typed",
       "history",
       "history-detail",
-      "receipt-share",
       "asset-bitcoin",
-      "asset-usdb",
-      "wallets",
-      "adjust-photo",
       "pin",
-      "appearance",
-      "currency",
       "charge-pt-empty",
       "charge-pt-amount",
       "charge-pt-code",
       "charge-pt-paid",
       "charge-pt-receipt",
-      "charge-pt-failed",
-      "charge-code",
-      "buy",
-      "restore-empty",
-      "allowance-move",
-      "type-sizes",
-      "type-sizes-changed-open"
+      "wallets",
+      "restore-empty"
     ]
   },
   "devices": {
@@ -257,6 +234,51 @@
       "app": "shipped",
       "orientation": "portrait",
       "screens": "all"
+    },
+    {
+      "name": "iphone-large-text-default",
+      "job": "text",
+      "device": "iphone-large",
+      "app": "shipped",
+      "orientation": "portrait",
+      "screens": "all",
+      "textSize": "large"
+    },
+    {
+      "name": "iphone-large-text-xxxl",
+      "job": "text",
+      "device": "iphone-large",
+      "app": "shipped",
+      "orientation": "portrait",
+      "screens": "all",
+      "textSize": "extra-extra-extra-large"
+    },
+    {
+      "name": "iphone-large-text-ax-l",
+      "job": "text",
+      "device": "iphone-large",
+      "app": "shipped",
+      "orientation": "portrait",
+      "screens": "all",
+      "textSize": "accessibility-large"
+    },
+    {
+      "name": "iphone-small-text-xxxl",
+      "job": "text",
+      "device": "iphone-small",
+      "app": "shipped",
+      "orientation": "portrait",
+      "screens": "all",
+      "textSize": "extra-extra-extra-large"
+    },
+    {
+      "name": "iphone-small-text-ax-l",
+      "job": "text",
+      "device": "iphone-small",
+      "app": "shipped",
+      "orientation": "portrait",
+      "screens": "all",
+      "textSize": "accessibility-large"
     }
   ],
   "android": [

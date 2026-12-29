@@ -7,7 +7,7 @@ name: layout-walk
 # It lives on the probe/layout-walk branch only. To photograph other code, merge that code into the branch.
 on:
   push:
-    branches: [probe/walk-text]
+    branches: [probe/text-iphone]
   workflow_dispatch:
 
 # The token reads the checkout and the artifact of the build below, and writes nothing.
@@ -16,7 +16,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: walk-text
+  group: text-iphone
   cancel-in-progress: true
 
 env:

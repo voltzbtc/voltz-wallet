@@ -107,6 +107,8 @@ function walk(config, device, testrun) {
   }
   const folder = join(out, config.name)
   mkdirSync(folder, { recursive: true })
+  // The system's own name for a text size, as `simctl ui content_size` takes it.
+  run('xcrun', ['simctl', 'ui', device.udid, 'content_size', config.textSize ?? 'large'])
   const screens = screensFor('ios', config)
   // The same build stays installed between two postures, and with it the answer to the camera's question.
   const freshInstall = device.holds !== config.app
