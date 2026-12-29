@@ -50,6 +50,27 @@ function swipe([width, height], from = 0.72, to = 0.3) {
   shell('input', 'swipe', x, Math.round(height * from), x, Math.round(height * to), 300)
 }
 
+// For a scroll that holds more than its window: small steps down, then up past where it began, then to its end,
+// until the words stand where a finger reaches them.
+const SEEK = [...Array(2).fill([0.85, 0.62]), ...Array(6).fill([0.66, 0.92]), ...Array(9).fill([0.85, 0.62])]
+async function seek(text, size) {
+  for (const drag of [null, ...SEEK]) {
+    if (drag) {
+      swipe(size, ...drag)
+      await sleep(700)
+    }
+    const found = (tree() ?? []).filter(isExactly(text)).find(({ enabled, box: [x1, y1, x2, y2] }) =>
+      enabled && x2 - x1 > 4 && y2 - y1 > 20 && (y1 + y2) / 2 < size[1] - 8)
+    if (found) {
+      const [x1, y1, x2, y2] = found.box
+      shell('input', 'tap', Math.round((x1 + x2) / 2), Math.round((y1 + y2) / 2))
+      await sleep(900)
+      return true
+    }
+  }
+  return false
+}
+
 async function tap(text, size) {
   if (!(await waitFor(text, 20))) {
     return false
@@ -117,7 +138,7 @@ async function shoot(screen, dir, size, config) {
     if (step.waitFor && !(await waitFor(step.waitFor, 25))) {
       problems.push(`waited for "${step.waitFor}" and it never came`)
     }
-    if (step.tap && !(await tap(step.tap, size))) {
+    if (step.tap && !(await (step.seek ? seek : tap)(step.tap, size))) {
       problems.push(`nothing to tap named "${step.tap}"`)
     }
     for (let i = 0; step.scroll && i < (step.times ?? 1); i++) {

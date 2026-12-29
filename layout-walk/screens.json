@@ -886,17 +886,19 @@
         {
           "tap": {
             "text": "2"
-          }
+          },
+          "seek": true
         },
         {
           "tap": {
             "text": "1"
-          }
+          },
+          "seek": true
         }
       ],
       "expect": [
         {
-          "key": "merchant.charge"
+          "text": "≈"
         }
       ]
     },
@@ -1031,17 +1033,20 @@
         {
           "tap": {
             "text": "2"
-          }
+          },
+          "seek": true
         },
         {
           "tap": {
             "text": "1"
-          }
+          },
+          "seek": true
         },
         {
           "tap": {
             "key": "merchant.charge"
-          }
+          },
+          "seek": true
         }
       ],
       "expect": [
@@ -1829,52 +1834,61 @@
         {
           "tap": {
             "text": "2"
-          }
+          },
+          "seek": true
         },
         {
           "tap": {
             "text": "1"
-          }
+          },
+          "seek": true
         },
         {
           "tap": {
             "text": "0"
-          }
+          },
+          "seek": true
         },
         {
           "tap": {
             "text": "0"
-          }
+          },
+          "seek": true
         },
         {
           "tap": {
             "text": "2"
-          }
+          },
+          "seek": true
         },
         {
           "tap": {
             "text": "1"
-          }
+          },
+          "seek": true
         },
         {
           "tap": {
             "key": "merchant.decimal"
-          }
+          },
+          "seek": true
         },
         {
           "tap": {
             "text": "9"
-          }
+          },
+          "seek": true
         },
         {
           "tap": {
             "text": "9"
-          }
+          },
+          "seek": true
         }
       ],
       "expect": [
         {
-          "key": "merchant.charge"
+          "text": "≈"
         }
       ],
       "lang": "pt-BR",
@@ -1952,52 +1966,61 @@
         {
           "tap": {
             "text": "sats"
-          }
+          },
+          "seek": true
         },
         {
           "tap": {
             "text": "2"
-          }
+          },
+          "seek": true
         },
         {
           "tap": {
             "text": "1"
-          }
+          },
+          "seek": true
         },
         {
           "tap": {
             "text": "0"
-          }
+          },
+          "seek": true
         },
         {
           "tap": {
             "text": "0"
-          }
+          },
+          "seek": true
         },
         {
           "tap": {
             "text": "2"
-          }
+          },
+          "seek": true
         },
         {
           "tap": {
             "text": "1"
-          }
+          },
+          "seek": true
         },
         {
           "tap": {
             "text": "0"
-          }
+          },
+          "seek": true
         },
         {
           "tap": {
             "text": "0"
-          }
+          },
+          "seek": true
         }
       ],
       "expect": [
         {
-          "key": "merchant.charge"
+          "text": "≈"
         }
       ],
       "lang": "pt-BR",
@@ -2056,48 +2079,55 @@
       "steps": [
         {
           "await": {
-            "key": "send.useAll"
-          }
-        },
-        {
-          "tap": {
-            "text": "2"
-          }
-        },
-        {
-          "tap": {
             "text": "1"
           }
         },
         {
           "tap": {
-            "text": "0"
-          }
+            "text": "2"
+          },
+          "seek": true
+        },
+        {
+          "tap": {
+            "text": "1"
+          },
+          "seek": true
         },
         {
           "tap": {
             "text": "0"
-          }
+          },
+          "seek": true
         },
         {
           "tap": {
             "text": "0"
-          }
+          },
+          "seek": true
         },
         {
           "tap": {
             "text": "0"
-          }
+          },
+          "seek": true
         },
         {
           "tap": {
             "text": "0"
-          }
+          },
+          "seek": true
+        },
+        {
+          "tap": {
+            "text": "0"
+          },
+          "seek": true
         }
       ],
       "expect": [
         {
-          "key": "receive.confirmAmount"
+          "text": "≈"
         }
       ],
       "lang": "pt-BR",
@@ -2115,48 +2145,56 @@
       "steps": [
         {
           "await": {
-            "key": "send.useAll"
-          }
-        },
-        {
-          "tap": {
-            "text": "2"
-          }
-        },
-        {
-          "tap": {
             "text": "1"
           }
         },
         {
           "tap": {
-            "text": "0"
-          }
-        },
-        {
-          "tap": {
-            "text": "0"
-          }
-        },
-        {
-          "tap": {
             "text": "2"
-          }
+          },
+          "seek": true
         },
         {
           "tap": {
             "text": "1"
-          }
+          },
+          "seek": true
         },
         {
           "tap": {
             "text": "0"
-          }
+          },
+          "seek": true
         },
         {
           "tap": {
             "text": "0"
-          }
+          },
+          "seek": true
+        },
+        {
+          "tap": {
+            "text": "2"
+          },
+          "seek": true
+        },
+        {
+          "tap": {
+            "text": "1"
+          },
+          "seek": true
+        },
+        {
+          "tap": {
+            "text": "0"
+          },
+          "seek": true
+        },
+        {
+          "tap": {
+            "text": "0"
+          },
+          "seek": true
         }
       ],
       "expect": [
@@ -2245,7 +2283,7 @@
       "steps": [
         {
           "await": {
-            "text": "twentyone@example.com"
+            "key": "receive.addAmount"
           }
         },
         {
@@ -2254,59 +2292,74 @@
           }
         },
         {
+          "await": {
+            "text": "1"
+          }
+        },
+        {
           "tap": {
             "text": "R$"
-          }
+          },
+          "seek": true
         },
         {
           "tap": {
             "text": "2"
-          }
+          },
+          "seek": true
         },
         {
           "tap": {
             "text": "1"
-          }
+          },
+          "seek": true
         },
         {
           "tap": {
             "text": "0"
-          }
+          },
+          "seek": true
         },
         {
           "tap": {
             "text": "0"
-          }
+          },
+          "seek": true
         },
         {
           "tap": {
             "text": "2"
-          }
+          },
+          "seek": true
         },
         {
           "tap": {
             "text": "1"
-          }
+          },
+          "seek": true
         },
         {
           "tap": {
             "key": "merchant.decimal"
-          }
+          },
+          "seek": true
         },
         {
           "tap": {
             "text": "9"
-          }
+          },
+          "seek": true
         },
         {
           "tap": {
             "text": "9"
-          }
+          },
+          "seek": true
         }
       ],
       "expect": [
         {
-          "key": "receive.confirmAmount"
+          "text": "≈"
         }
       ],
       "lang": "pt-BR",
@@ -2327,42 +2380,49 @@
         {
           "tap": {
             "text": "2"
-          }
+          },
+          "seek": true
         },
         {
           "tap": {
             "text": "1"
-          }
+          },
+          "seek": true
         },
         {
           "tap": {
             "text": "0"
-          }
+          },
+          "seek": true
         },
         {
           "tap": {
             "text": "0"
-          }
+          },
+          "seek": true
         },
         {
           "tap": {
             "text": "0"
-          }
+          },
+          "seek": true
         },
         {
           "tap": {
             "text": "0"
-          }
+          },
+          "seek": true
         },
         {
           "tap": {
             "text": "0"
-          }
+          },
+          "seek": true
         }
       ],
       "expect": [
         {
-          "key": "receive.confirmAmount"
+          "text": "sats"
         }
       ],
       "lang": "pt-BR",

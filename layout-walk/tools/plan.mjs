@@ -48,6 +48,7 @@ export function screensFor(platform, config) {
       steps: (screen.steps ?? []).map(step => ({
         tap: step.tap && words(step.tap, screen.lang),
         waitFor: step.await && words(step.await, screen.lang),
+        seek: step.seek,
         scroll: step.scroll,
         times: step.times,
         fontScale: step.fontScale,
