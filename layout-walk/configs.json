@@ -25,24 +25,52 @@
   ],
   "only": {
     "configs": [
-      "android-33-320x440-320-font-2",
-      "android-33-320x456-320-font-2",
-      "android-33-320x472-320-font-2",
-      "android-33-320x440-320-font-1.5",
-      "android-33-320x480-450-font-1.2",
-      "android-33-320x480-500-font-1.2",
-      "android-33-320x440-450-font-1.2",
-      "android-33-360x720-320-font-1",
-      "android-33-720x360-450-font-1.2",
+      "android-34-phone-font-1.3",
+      "android-34-phone-font-2.0",
+      "android-phone-font-1.3",
+      "android-phone-font-2.0",
+      "android-34-360x720-320-font-1.3",
+      "android-34-360x720-320-font-2",
       "android-320x440-320-font-2",
-      "android-320x440-320-font-1.3",
-      "android-360x720-320-font-1"
+      "android-360x720-320-font-2"
     ],
     "screens": [
+      "home",
+      "home-scrolled",
+      "receive-lightning",
+      "receive-options",
+      "receive-amount-sheet",
+      "receive-pt-typed",
+      "send",
+      "send-amount-note",
+      "send-pt-note-scrolled",
+      "send-review",
+      "send-review-onchain",
+      "convert",
+      "convert-pt-typed",
+      "history",
+      "history-detail",
+      "receipt-share",
+      "asset-bitcoin",
+      "asset-usdb",
+      "wallets",
+      "adjust-photo",
+      "pin",
+      "appearance",
+      "currency",
+      "charge-pt-empty",
       "charge-pt-amount",
-      "charge-code",
+      "charge-pt-code",
       "charge-pt-paid",
-      "receive-pt-typed"
+      "charge-pt-receipt",
+      "charge-pt-failed",
+      "charge-code",
+      "buy",
+      "restore-empty",
+      "allowance-move",
+      "type-sizes",
+      "type-sizes-changed-open",
+      "receive-invoice"
     ]
   },
   "devices": {
@@ -831,6 +859,39 @@
       "density": 320,
       "screens": "all",
       "fontScale": 1
+    },
+    {
+      "name": "android-34-360x720-320-font-1.3",
+      "job": "text-34",
+      "dp": [
+        360,
+        720
+      ],
+      "density": 320,
+      "screens": "all",
+      "fontScale": 1.3
+    },
+    {
+      "name": "android-34-360x720-320-font-2",
+      "job": "text-34",
+      "dp": [
+        360,
+        720
+      ],
+      "density": 320,
+      "screens": "all",
+      "fontScale": 2
+    },
+    {
+      "name": "android-360x720-320-font-2",
+      "job": "text",
+      "dp": [
+        360,
+        720
+      ],
+      "density": 320,
+      "screens": "all",
+      "fontScale": 2
     }
   ]
 }

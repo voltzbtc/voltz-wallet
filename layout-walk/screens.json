@@ -1774,6 +1774,52 @@
       ],
       "lang": "th",
       "currency": "USD"
+    },
+    {
+      "name": "receive-invoice",
+      "boot": "app",
+      "open": {
+        "route": "Receive"
+      },
+      "steps": [
+        {
+          "await": {
+            "text": "twentyone@example.com"
+          }
+        },
+        {
+          "tap": {
+            "key": "receive.addAmount"
+          }
+        },
+        {
+          "tap": {
+            "text": "R$"
+          }
+        },
+        {
+          "tap": {
+            "text": "2"
+          }
+        },
+        {
+          "tap": {
+            "text": "1"
+          }
+        },
+        {
+          "tap": {
+            "key": "receive.confirmAmount"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "key": "receive.hintInvoice"
+        }
+      ],
+      "lang": "pt-BR",
+      "currency": "BRL"
     }
   ],
   "leftOut": [
