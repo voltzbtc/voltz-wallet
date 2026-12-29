@@ -7,6 +7,7 @@ import { formatFiat, localizeAmount } from './fiat'
 import { formatDate, formatTime, type DateTimePrefs } from './history'
 import { chargedFigure, chargePaidBy, type Charge, type ChargeRecord } from './merchant'
 import type { HistoryItem } from './payment'
+import { qrText } from './qrText'
 import { TX_EXPLORER_PRESETS, type ReceiptPrefs } from './settings'
 import { knownToken } from './tokens'
 
@@ -199,14 +200,14 @@ function fitsQr(payload: string, kind: ReceiptQrKind): boolean {
   }
 }
 
-// The QR carries what the image cannot print: a Lightning send's invoice with its preimage, or the
-// explorer page. Nothing that is not checkable gets one, and an invoice too long for a QR goes in the
+// The QR carries what the image cannot print: a Lightning send's invoice, in the capitals every code of the
+// app draws one in (qrText), with its preimage, or the explorer page. Nothing that is not checkable gets one, and an invoice too long for a QR goes in the
 // text alone.
 function qrOf(proof: Proof, t: Translate): ReceiptQr | null {
   const preimage = proof.ids.find(id => id.key === 'preimage')
   if (preimage && proof.invoice) {
     const payload = [
-      line(t('history.detail.invoice'), proof.invoice, t),
+      line(t('history.detail.invoice'), qrText(proof.invoice), t),
       line(t('history.detail.preimage'), preimage.value, t),
     ].join('\n')
     return fitsQr(payload, 'proof') ? { kind: 'proof', payload } : null
@@ -282,7 +283,8 @@ export function chargeReceiptFor(
     return null
   }
   const sats = (amount: number): string => t('merchant.sats', { amount: formatSats(amount) })
-  const rows: ReceiptRow[] = [{ key: 'amountInSats', value: sats(charge.sats) }]
+  // Of a charge made in sats the figure is that amount already.
+  const rows: ReceiptRow[] = charge.fiat === null ? [] : [{ key: 'amountInSats', value: sats(charge.sats) }]
   if (paid.amountSat !== charge.sats) {
     rows.push({ key: 'received', value: sats(paid.amountSat) })
   }

@@ -268,7 +268,14 @@ function instance() {
       }
       return { payment }
     },
-    listFiatRates: async () => ({ rates: Object.entries(RATES).map(([coin, value]) => ({ coin, value })) }),
+    // A price still on its way while the digits are typed, which then does not come.
+    listFiatRates: async () => {
+      if (walk.screen?.rates === 'failLate') {
+        await new Promise(resolve => setTimeout(resolve, 9000))
+        throw new Error('walk stand-in: listFiatRates')
+      }
+      return { rates: Object.entries(RATES).map(([coin, value]) => ({ coin, value })) }
+    },
     listFiatCurrencies: async () => ({
       currencies: COINS.map(c => ({
         id: c.id,

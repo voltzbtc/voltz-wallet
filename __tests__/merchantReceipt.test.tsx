@@ -138,7 +138,7 @@ async function press(key: string): Promise<void> {
     ReactTestRenderer.act(async () => {
       found.props.onPress()
     })
-  await (key === 'merchant.newCharge' ? pastSwapGuard(now) : now())
+  await (['merchant.newCharge', 'merchant.charge'].includes(key) ? pastSwapGuard(now) : now())
   await settle()
 }
 

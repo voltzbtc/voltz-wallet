@@ -56,7 +56,8 @@ The receipt a shop gives a customer from [charge mode](merchant-mode.md) is the 
 `chargeReceiptFor` from the charge and the record that paid it, or null when that record is not the
 completed receive of the charge's own invoice. It is titled Payment receipt and states:
 
-- the figure Paid shows, from the same function (`chargedFigure`), and the amount in sats asked for;
+- the figure Paid shows, from the same function (`chargedFigure`), and the amount in sats asked for, unless
+  the figure is that amount already;
 - what was received, only when it differs from what was asked;
 - the bitcoin price used, only for a charge typed in a currency, which kept the rate it was made at.
   This is why it can state a currency and the history's receipt cannot;
@@ -77,8 +78,9 @@ address, and between letters only where one part is wider than the paper. A hash
 such mark and fills as many lines as it needs.
 
 The spaces of the paper come from `space` and `rhythm` (`PAPER_GAPS`), and `__tests__/paperReceipt.test.tsx`
-holds them. The caller picks the wordmark's colour: the brand orange for an image and a PDF, black for printed paper alone. The photo
-is drawn 768 pixels wide and leaves by the path below, with the same text beside it.
+holds them. The caller picks the wordmark's colour: the brand orange for an image and a PDF, black for printed
+paper alone. The counter shows the paper at 0.6 of its width, in the middle of a card as wide as the content, as
+it shows the code. The photo is drawn 768 pixels wide and leaves by the path below, with the same text beside it.
 
 ## How it is drawn and shared
 
@@ -92,8 +94,8 @@ the mark as the header (`headerToContent`), the direction and amount as a title 
 (`titleToSubtitle`, then `titleToContent`), a label and its value as one group (`space.sm`), the QR a
 section after the list (`rhythm.section`), its frame padded like the app's `qrFrame` (`space.md`).
 `__tests__/receiptShare.test.tsx` holds every one. The QR is at least 160 points and gives each module
-two points, so a long invoice still scans; the proof QR uses level L to leave it room, and an invoice
-too long for any QR goes in the text alone. A row value too long for its line shrinks to the caption
+two points, so a long invoice still scans; the proof QR uses level L and draws the invoice in capitals
+(`src/wallet/qrText.ts`) to leave it room, and an invoice too long for any QR goes in the text alone. A row value too long for its line shrinks to the caption
 size, and one that still does not fit beside its label, such as an on-chain address, goes under the
 label in full in the monospace face, like an identifier, so the receipt never cuts what it states.
 Labels and values swap sides for a right to left language, and each line is drawn as
@@ -111,6 +113,11 @@ iOS refuses while one is still dismissing. Share receipt reads the payment again
 (`sparkGetPayment`) and draws only a payment that is still completed; a read that fails, or does not
 answer within 10 s, draws nothing and says so, and an answer that arrives after the sheet moved to
 another payment or closed is dropped.
+
+Where the detail stands beside History's list, the preview opens in the same sheet over both, and closing it
+goes back to the detail. The button leaves the screen free there, so an answer that arrives with any sheet
+up, the note's editor included, is dropped too and the button can be pressed again. In a window that shows
+one at a time the note's editor alone can be open by then, and the answer is dropped the same.
 
 The PNG goes through the address card's path (`shareCardImage` in `src/wallet/addressCard.ts`, with
 the `voltz-receipt-` prefix): a file of its own in `Caches/share`, the system share sheet on iOS and

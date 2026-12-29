@@ -25,19 +25,21 @@
   ],
   "only": {
     "configs": [
+      "android-phone",
       "android-charge-least",
-      "android-charge-least-font-2.0",
-      "android-phone-landscape-font-2.0"
+      "android-phone-font-2.0",
+      "iphone-large-portrait"
     ],
     "screens": [
-      "charge-pt-empty",
+      "charge-pt-few-sats",
+      "charge-ru-few-sats",
+      "charge-pt-no-price",
+      "charge-pt-receipt-sats",
+      "charge-pt-receipt",
       "charge-pt-amount",
-      "charge-pt-creating",
-      "charge-pt-failed",
-      "charge-pt-code",
-      "charge-pt-expired",
-      "charge-pt-paid",
-      "charge-pt-receipt"
+      "send-pt-amount-note",
+      "add-asset",
+      "receipt-share"
     ]
   },
   "devices": {

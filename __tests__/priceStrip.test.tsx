@@ -549,6 +549,11 @@ test('priceIsOld is true from the limit itself', () => {
   expect(priceIsOld(0, PRICE_MAX_AGE_MS)).toBe(true)
 })
 
+test('priceIsOld is true for a read dated after now, which a clock set back leaves', () => {
+  expect(priceIsOld(1, 0)).toBe(true)
+  expect(priceIsOld(0, 0)).toBe(false)
+})
+
 describe('no timer in the background or after unmount', () => {
   test('no timer is left while the app is away, and no read goes out', async () => {
     await mount()

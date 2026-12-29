@@ -37,6 +37,7 @@ screen, a sheet and a list ask it for a measure and never read a side inset or a
 | `column` | 600 | a screen's content, its two gutters of 24 included, and the panel of a sheet |
 | `step`   | 500 | the field and the action of a screen that asks for one thing, and what a sheet holds, with the gutters outside |
 | `drawer` | 320 | the menu, over the inset of the side it opens from |
+| `list`   | 360 | the list that stands beside its detail, its gutters outside |
 
 - **A phone keeps every style it has.** The widths act from 600 of usable width, and in any window with a
   side inset. Everywhere else the hook answers undefined, so nothing is added to a style
@@ -59,6 +60,48 @@ screen, a sheet and a list ask it for a measure and never read a side inset or a
   line fit. In a short area, a phone lying down or half a window, the gap to the line closes to 12, the
   square goes up to 12 from the edge, and only then it shrinks, to no less than 88. `finderIn` in
   `ScanScreen` answers all three, and the hole in the black and the four corners take the same numbers.
+- **The photo to adjust gives way to its actions.** The circle takes the smaller of the width and the
+  height left over the words and the two buttons, up to 360. From 512 wide and under 600 high the buttons
+  stand beside the photo, in a column of 240. In a narrower window under 480 high they share a row at any
+  text size. The words go, and each label keeps one line, in a window lower than they need at the text size,
+  180 and 170 for each unit of it in those two arrangements and 260 and 220 in the tall one, or the largest
+  sizes would leave no circle. The stage reads its box from `onLayout` and asks for a height of its own,
+  never the one it was given, so it can grow back.
+- **A fold or a turn keeps the screen, a new display density does not.** On Android the activity handles a
+  new size itself, so what was typed, the focus and the keyboard stay. `density` is left out of
+  `configChanges`: with React Native 0.86 a density handled in place leaves text measured for the old one
+  and drawn cut short, amounts included, and an open sheet keeps the old width. The activity is made again
+  instead, which loses what was typed and draws every figure whole. A foldable whose two displays differ in
+  density, and a change of Display size in the settings, both take that path. React Native 0.87 measures text
+  by density (react-native#57084), so an upgrade is when to measure this again. `androidActivity.test.ts`
+  holds the list.
+
+### A list beside its detail
+
+In a window with room for both, History and the asset's own list show the payments on one side and the
+chosen one's detail on the other (`historyPanes.test.tsx`). Every other window keeps the detail in a sheet.
+
+- **The form is one answer**, `panes()` in `useWindowLayout.ts`, from the window's own width and height
+  and the text size: 840 by 560 or more, with text up to 1.36. It never reads an inset, which moves with the
+  way a device is held and would change the form of a window that did not change size. The insets only move
+  the widths. The list has 360, the gap and the outer gutters are 24, and the detail has the rest up to 500.
+- **Each side groups its rows by its own width**, which `HeldWidth` hands to `useSideBySide`. A sheet over
+  both goes back to the window's.
+- **Nothing is chosen for the person.** Until a row is touched the other side says to choose one
+  (`history.choose`). A new payment, a refresh, a next page and a fold keep the choice, by the payment's id.
+- **The choice ends** when History is left, the app locks, the wallet changes or the payment's row leaves the
+  list, and nothing takes its place. It is gone in the frame that brings the lock, since the detail is no
+  Modal and nothing else would close it under the PIN. A row that leaves under the note's editor or the
+  receipt waits for that sheet to close, so a read of the list never takes the text being typed.
+- **The detail is drawn once**, beside the list or in the sheet. The note's editor and the receipt stay in
+  the sheet in both forms, and closing one beside the list keeps the payment. A payment a link finds that the
+  list does not hold opens in the sheet and marks no row. One found with a sheet already over the detail is
+  dropped, and the detail stays.
+- **A window that changes form keeps the list, the sheet and what they hold.** Going to one side, the detail
+  opens in its sheet only with no other Modal up, or the choice ends. Going to two, a chosen row that fell
+  outside the list is brought back once, with no movement.
+- **The status bar's tap belongs to the list.** iOS scrolls neither of two scrolls that both ask for it, so
+  the detail's has `scrollsToTop={false}`.
 
 ### Vertical rhythm
 
@@ -101,10 +144,12 @@ One rule, in `rhythm` in `theme.ts`, for every screen.
 | One section | the next | `section` | 32 |
 | A search field | its list | `searchToList` | 8 |
 
-A title the screen draws itself is `ScreenTitle` (`title`, `subtitle`, `onBack`, `centered`, `identifier`),
-which owns the space inside and below it and takes no style, so a screen cannot choose its own. A
+A title the screen draws itself is `ScreenTitle` (`title`, `subtitle`, `figure`, `onBack`, `centered`, `alone`,
+`identifier`), which owns the space inside and below it and takes no style, so a screen cannot choose its own. A
 centred screen passes `centered`, and its group ends at `groupToAction`, since what follows is the
-action. A pushed screen's title stays the native header's (`HeaderTitle`). `searchToList` is 8 because
+action. `figure` is the amount a word such as charge mode's Paid speaks of, which stands in the title's
+group. `alone` is a word that is all a box says, with no space kept under it. A pushed screen's title stays the native header's (`HeaderTitle`), and charge mode, which stands
+outside the navigator, draws the same piece beside Exit, after `BackButton` on the receipt. `searchToList` is 8 because
 a row's own 16 of padding makes up the 24 under a title; a list that opens on a section label, which
 has no padding, adds that 16 itself, as Currency does.
 A step inside a navigator whose header carries its title takes `headerTitled` and passes no `title`,
@@ -155,8 +200,9 @@ do not need it, since curvature does not change on a perfect circle.)
    - importing `Switch`, `Text`, `TextInput`, `ActivityIndicator` or `Alert` from React Native.
 4. **The ratchet, `__tests__/designRatchet.test.ts`.** It counts what a line of lint cannot see,
    through `scripts/design-metrics.mjs`: an input outside `Field`, a switch outside `Toggle`, a search
-   outside `SearchField`, a title outside `ScreenTitle`, a margin, padding or gap written as a number.
-   A number that falls lowers its line in the same commit.
+   outside `SearchField`, a title outside `ScreenTitle` and `HeaderTitle`, the PIN's round key outside
+   `PinScreen`, a keypad outside the app's two (found by its delete key), a margin, padding or gap written
+   as a number. A number that falls lowers its line in the same commit.
 
 `__tests__/designGates.test.ts` plants each mistake and sees it refused through the config CI runs,
 beside a control that passes. A file that cannot meet the outline rule yet goes in
@@ -227,7 +273,9 @@ and 2 times on Android, and every screen is checked at both.
   width is laid out at its full width past the row's edge and cut, with nothing left to shrink. Every
   box between a figure and its row gives way too, or is capped at a share of the row, which
   `FigureRow` does for every row that pairs a label with a figure (below). `Amount` draws the value
-  and its unit as one paragraph so the two shrink together and never part. The floor is the platform's 4pt; the
+  and its unit as one paragraph so the two shrink together and never part. The amount typed on the
+  keypad is `EntryFigure`, the same paragraph at 40 with its currency or its unit muted at 18, and
+  muted whole while nothing is typed. A charge's code and its Paid draw their amount with it too. The floor is the platform's 4pt; the
   New Architecture parses `minimumFontScale` but its text layout on both platforms reads only an
   absolute minimum, so the prop does nothing. On iOS the fit compares the text with its frame in height too and a fixed line height never shrinks, so a frame a rounding error short would fall to that floor; `Figure` keeps the line half a point under the box it holds. `rules.figureOutsidePrimitive` in the design ratchet
   counts a formatter's output written into any other text and holds it at zero; an amount inside a
@@ -322,11 +370,11 @@ and 2 times on Android, and every screen is checked at both.
   `FooterAnswer` grows with what it holds up to a third of the window and scrolls inside past it.
   Where the summary's rows stack it takes that height alone, so the answer stands before it there
   (the batch list). What a person presses, such as Import's word suggestions, is an action and stays
-  outside. A footer under a keypad is an exception, below `useSideBySide`'s width: an answer there
-  would take its height out of the keys, so the charge screen puts a failure in the scrolling area
-  above them, scrolls to it and says it to a screen reader. What became of a card on the charge screen
-  is another. It takes the place of the line that waits for the payment, under the code the customer is
-  looking at, and `useRevealAnswer` scrolls it above the footer through `Screen`'s `scroller`.
+  outside. A footer under a keypad is an exception: an answer there would take its height out of the
+  keys, so the charge screen says a failure in the line under the figure, where the conversion
+  stands, and its footer holds Charge alone. What became of a card on the charge screen is another. It
+  takes the place of the line that waits for the payment, under the code the customer is looking at,
+  and `useRevealAnswer` scrolls it above the footer through `Screen`'s `scroller`.
   `footerAnswerSource.test.ts` reads every `footer=` and fails on anything but an action left
   outside it, and on a second one drawn at the same time. An answer drawn in the body is held by the
   screen's own test, since a source scan cannot tell it from a state of the screen.
@@ -334,6 +382,9 @@ and 2 times on Android, and every screen is checked at both.
   draws, the capped one when the caller caps it, and a trailing piece that would leave less wraps onto
   a line of its own inside the box, as the address sheet's domain suffix does at the largest sizes,
   where the suffix alone would fill the box and leave the typed name no width.
+- **A placeholder is one line.** What does not fit ends with an ellipsis, on Android as on iOS, where
+  the system does it. Android would break it, and draw half of the second line over the box's edge.
+  With TalkBack on it stays whole, since that is what an empty field is read by.
 - **Every sheet scrolls what it says.** A few sentences and two buttons can pass the cap at the
   largest sizes, so `Sheet` puts its children in a `SheetBody` under the grabber, which stands still when they
   fit and brings the focused field above the keyboard. `ownScroll` takes that scroll away from a sheet
@@ -341,6 +392,10 @@ and 2 times on Android, and every screen is checked at both.
   brings a `SheetBody`, a list or a `ConfirmBody` itself. `sheetScrollSource.test.ts` reads every
   `<Sheet>`, holds the list of those that do with the reason, and fails on a scroll inside the
   default one.
+- **A sheet that opens on a field takes the keyboard through `useFocusOnShow`**, never `autoFocus`, which
+  runs before the sheet's window is on screen. The hook asks 150 ms after `onShow`, since at `onShow` itself
+  Android drops the request and leaves the focus, and once more when no keyboard came. The lightning address
+  sheet alone does it another way: its field is mounted again, with `autoFocus`, once the sheet is shown.
 - **A centred screen scrolls without being asked.** `layout="center"` holds a message and its buttons,
   and centring pushes what does not fit past both edges, so the last button would have no way back. The
   scroll stands still while the content fits. `plain` and `padded` scroll only with `scroll`, since a
@@ -385,6 +440,10 @@ contextual.
   box would set the row's height. A `Touch` laid across (`flexDirection: 'row'`) sets
   `alignItems: 'center'` itself, because the floor's own centring then runs along the row and the
   content rides at the top of the box.
+- **A second mark in a tab's header stands beside the bell and never moves it.** The bell keeps the content's
+  gutter in every tab, and the marks are `space.lg` apart, half of it inside each target. Each target is 44 by
+  its own padding, with no `hitSlop`, which would reach over the one beside it. The two are 100 wide, and a 320
+  wide window leaves 102 at each side of the logo.
 
 See [Apple HIG, Icons](https://developer.apple.com/design/human-interface-guidelines/sf-symbols).
 
@@ -421,7 +480,8 @@ printed paper, whose head has one ink.
 with black content on it (a checked box, a success badge, the received payment's check) and for the
 wordmark, which is the brand orange everywhere and never white. In the light theme a flag sits inset
 on a light grey well (`imageWell`, `imageWellInset`), and a code keeps its white frame (`qrFrame`) in
-both themes, on a card that is light grey in light, so the frame never melts into the page.
+both themes, on a card that is light grey in light, so the frame never melts into the page. A code that a
+tap enlarges is `EnlargeableCode`, on Receive and on the charge screen, but for its two columns.
 
 `__tests__/themePalettes.test.tsx` measures every ink on every ground in both palettes at 4.5:1. The
 dark palette keeps three pairs it had before the light one, each pinned at its figure: the green ink
@@ -469,6 +529,7 @@ Without a line, a state has to be carried by something else, and it is never col
 | Reminder on Home | `surface`, as a card | the icon in the accent, a chevron (`BackupCard`) |
 | Alarm, error box | `dangerSoft` | the alert icon (`Notice tone="danger"`, `ErrorBox`) |
 | Chosen option | `primarySoft` | a check |
+| Row whose detail stands beside its list | `surfaceVariant` | the badge's disc in the orange under a black arrow, the selected state |
 | Checkbox | `surfaceRaised`, the accent when on | a check (`CheckBox`) |
 
 The soft fills are 0.24 strong in dark, which `softPairs.test.ts` holds by contrast: 1.38:1 and 1.32:1
@@ -477,6 +538,11 @@ text at 11:1 or more on all of them. White masks a tint more than black does, so
 fill is 0.28 strong and the floor is 1.25:1 off a card. Those are figures of arithmetic over the
 theme's own colours, not a reading off a panel. Red text on the danger fill is 5.2:1 on a page and 4.6:1 on a sheet and falls to
 about 4:1 on a card, so an error box sits outside a card.
+
+The row beside its detail does not take the chosen option's fill, since a row holds figures in colour. On
+`primarySoft` over a card the red of a failed amount falls to 3.81:1 in dark and the green of a received one
+to 3.90:1 in light. `surfaceVariant` keeps every ink of the row and is faint in light, so the disc is what
+shows there. The disc stays orange in dollar mode, as every chosen option does.
 
 A secondary button is `surfaceRaised` everywhere, the one fill that holds on a card. A card inside a
 sheet or inside a card takes `surfaceVariant`, as `surface` stands only 1.11:1 off a sheet and not at
@@ -575,7 +641,7 @@ the native driver last put it. In React Native's `Animated` that is an output ra
 ends, or a `setValue`; a number in the value's place is ignored there, and holds only in a Reanimated style. A sheet fades in instead of sliding, a button press only dims, the banners and the received
 overlay only fade, a dragged asset row keeps its size while the rows it passes jump to their slots,
 the splash stands at rest, and a wrong PIN or recovery phrase order clears without a shake, its
-error line being the feedback. A spinner keeps turning, since it says work is under way. Receive's
+error line being the feedback. A spinner keeps turning, since it says work is under way. An
 enlarged code fades in where it is drawn rather than flying out of the small one, Convert's arrow
 stays put when the sides swap, the edit controls of the wallets list and Explorers appear in
 place rather than sliding the rows over, the rings on the Android tag sheet stand still, and the
@@ -796,7 +862,8 @@ so a sheet that has to ask does it in its own panel with `ConfirmBody`, as Voltz
 contact and the wallet picker do. Such a question stands where the button that raised it was, with
 nothing sliding in, so it ignores its confirm for 500 ms from when it appears, as any question does
 after it changes. The second tap of a double tap never answers it, and its way out is never held. A
-question closes before it acts, so a refusal that comes back afterwards lands in an `ErrorBox`, never
+button that comes up where another stood waits the same way, through `useSwapGuard`, which goes by when the
+touch starts, since a press fires as the finger lifts. Save and the charge screen's steps do. A question closes before it acts, so a refusal that comes back afterwards lands in an `ErrorBox`, never
 in another sheet. A sheet's choice that opens a system picker or the camera waits for `Sheet`'s
 `onDismiss`, since iOS refuses the present while the sheet is still leaving, as Edit wallet's photo
 sheet does.
@@ -843,11 +910,15 @@ is drawn centred and covering the disc. Removing or replacing the photo drops it
 finger unless the phone asks to reduce motion; a sheet its screen keeps open, as Convert's review is
 kept while a conversion runs, goes back in place. The amount sheet alone also has a close button. **A
 sheet stops at 90% of the window.** `Sheet` caps every panel there unless the caller passes a
-lower cap, so the backdrop above it always shows and always closes it. While the keyboard is up in a
+lower cap, so the backdrop above it always shows and always closes it. The amount sheet alone rises to
+the top inset, where a short window needs it, since it has a close button. While the keyboard is up in a
 sheet with a field, the default cap is the whole room above the keyboard instead, since 90% of that
 room takes a line from the field or a button that would otherwise fit. Content past the cap scrolls
-inside the sheet (see Large text). **It stops at 600 wide**, centred over the bottom edge, with what it
-holds 500 wide, and the backdrop fills the window behind it so the strips at its sides close it too. In a
+inside the sheet (see Large text). **The scrim fills the window
+behind the panel**, so what shows past its round corners, at its sides or under a panel being dragged is
+dimmed. A tap above the panel or at its sides closes it, and a screen reader finds only the strip above.
+In a sheet with a field the panel's colour goes on under the keyboard, whose top corners are round on iOS.
+**It stops at 600 wide**, centred over the bottom edge, with what it holds 500 wide. In a
 narrower window with a side inset its fill runs under the inset and only its content clears it. On
 Android, back with the keyboard
 up hides the keyboard and keeps the sheet with what was typed in it; the next back closes it. The
@@ -863,13 +934,68 @@ error takes Confirm's place until the amount changes, scrolling inside it when i
 moves while an amount is typed. A window too short for both lets the title scroll and keeps the figure,
 and the keyboard for the note takes both into the scroll until it goes or an error comes.
 
-The app has two keypads on purpose. The PIN's keys are round and keep one size and place for as long as
-the window does, since it is a gate with nothing else on it and the keys stay under the thumb from one
-digit to the next; the amount sheet's take the sheet's width and shrink with it, since the sheet shares
-the screen with what it pays. The charge screen draws the PIN's keys in rows that give up height together
-on a short window, from 72 down to the 44pt floor, with the width and the full radius kept (`AmountKeypad`). Below
-`useSideBySide`'s width the area above them takes its height from the window and the text size and
-never from what it holds, so a longer amount, a late rate or a failure notice moves no key.
+A window that cannot hold all the amount sheet says gives it another form, the first of these that fits
+(`useAmountLayout`). **Close** keeps the column and closes its gaps. **Two halves** stands the keys and
+Confirm at the end and the rest at the start, from 432 wide between the insets. **Least** leaves everything
+but the figure to the scroll, the title too where the scroll would go under 44. Where none fits the sheet
+keeps its own form. In each of them the figure stands over the scroll, the keys keep one height of 44 or more,
+and a refusal takes Confirm's place, as at large text. The window, its insets, the text size and the lines
+the sheet may ever say decide, never what is typed or has landed. A caller names in `mayCome` the ones it is
+still reading, and their places are held empty. The views are the same in every form, so a window that turns
+keeps the note, its focus and its keyboard.
+
+The app has two keypads on purpose, one for the PIN and one for an amount. The PIN's keys are round
+(`PadKey`, drawn by `PinScreen` alone) and keep one size and place for as long as the window does, since it
+is a gate with nothing else on it and the keys stay under the thumb from one digit to the next. An amount is
+typed on `AmountKeypad` everywhere, in the amount sheet and on the charge screen, since it shares the screen
+with what is being paid. It has three keys to a row across the width it is given, with the button radius on
+`surfaceVariant`, 8 apart. Its rows are 56 high and give up height together on a short window, down to the
+44pt floor, and `atFloor` starts them there. `rowHeight` gives them one height that nothing takes from, for a
+screen that works its own heights out. It takes no style, so no screen gives it a width or a look of its
+own. Disabled, it takes no touch and dims to `alpha.inert`.
+
+On the charge screen the unit switch, the keys and the button stand together at the bottom, the switch 16 over
+the keys as in the sheet, and the figure is centred in the height they leave. No key moves while an amount is
+typed, whatever the screen has to say. The line under the figure keeps its height when it is empty, and says
+one sentence on one line, which shrinks as a figure does. The sentences written for it fit 312 at the default
+size, the content width of a 360 window, in every language, so they are read at their own size. Below
+`useSideBySide`'s width the keys are at their floor and a sentence wraps. The figure, its line and the switch
+then scroll over the keys where they do not fit together, the figure first, so it is whole on every window.
+
+A wide window, and one that column does not fit, give charge mode another form, from the amount to the receipt
+(`useChargeLayout`). **Two columns** stand in the window that takes a list beside its detail, by the same
+`panes()`: what the merchant reads and presses in 360 at the start, and one card for the counter in up to 500 at
+the end. **Two halves**, from 432 wide between the insets, splits the same two roles in a window lying down that
+is too low for the column: the keys and Charge at the end, then the code, the word Paid, the
+receipt. **Least**, narrower than that, holds the figure over a scroll with the keys at 44, and the code whole
+at the top of that scroll. Paid and the receipt keep the column there. Where neither fits, every step does.
+As in the amount sheet, the window, its insets and the text size decide and nothing typed or read does. The
+sale itself is drawn and never kept by a form, so a window that turns finds it where it was.
+
+- The figure is out of the scroll in all three. In two columns it stands at one point in every step, the
+  amount's included, and in two halves in every step after the amount.
+- Two columns are as tall as the window leaves, 24 under the header and over the bottom inset, up to 600 and
+  centred past that. What a later step says starts where the unit switch was and its last button ends where Charge
+  did. The keys give up height first, then the switch joins what scrolls, then the figure shrinks to 48 at the
+  least. A window where that is not enough stands in halves.
+- The counter's card is one box in every step, with one thing in it: the wordmark, the code's place while it is
+  made, the code, that it expired, Paid, the receipt. The wordmark is the brand orange in dollar mode too, and a
+  screen reader is not told of it.
+- The last button of a step is always in sight. The ones over it join what scrolls where they would leave the
+  words under 44, and the header follows them, last. An expired code has its main action over Cancel, so where
+  one of the two has to scroll they trade places and it is Cancel.
+- A filled half ends 12 over the bottom inset and never under 12 from the top of the glass, and a word in it
+  stands in its middle.
+- What is told of the paper is over the buttons in two columns and in Paid's box in two halves, whose buttons
+  leave it no room. What scrolls there rests at its end so the telling is whole, or at the first line of it where
+  that alone is taller.
+- The code is as large as its side allows, with four of its own modules of white from the spacing scale
+  (`codeIn`, 32 in two columns, and 16 over the scroll of a small window, where it is 180), and nothing covers
+  it. In two columns it is 320 or more on the windows drawn, larger than an enlarged one, so a tap on it does
+  nothing.
+- The start side comes first in the tree, so a screen reader is through with the merchant's first.
+- The same side holds the switch or the keys and then a step's buttons, so each side takes for itself a touch in
+  the half second after a step or a form changes (`useSwapGuard`), and a turn arms no more than that.
 
 On the PIN screen the error line and the rows under the keypad are held whether they show or not, and over
 the keys an error longer than its two lines scrolls inside them, so a reject never moves a key from under
@@ -887,7 +1013,8 @@ and the footer stays on screen. Everywhere else it is at the bottom, under the t
 
 **The menu is 85% of the window up to 320.** The inset of the side it opens from is added to that, so its
 fill covers the strip and its rows start after it. Its rows regroup as on the phone
-whose window it would be 85% of, and not by the tablet around it.
+whose window it would be 85% of, and not by the tablet around it. It slides in every window: it lists settings,
+and each opens a screen or a sheet that covers the menu, so one that stayed open would only take room.
 
 **A name the person must compare is drawn whole and large.** A site's sign-in (Figma: Components,
 "Sign in v2") opens on `SignInBadge`, a key on the soft accent at SuccessMark's size, then the site's

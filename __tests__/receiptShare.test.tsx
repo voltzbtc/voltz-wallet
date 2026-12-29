@@ -1,6 +1,6 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { PixelRatio, Platform, ScrollView, Share, Text } from 'react-native'
+import { AccessibilityInfo, PixelRatio, Platform, ScrollView, Share, Text } from 'react-native'
 import Svg, { Text as SvgText } from 'react-native-svg'
 import RNFS from 'react-native-fs'
 import i18n from '../src/i18n'
@@ -232,13 +232,13 @@ describe('the preview and what leaves', () => {
       { label: 'Proof of payment', value: PREIMAGE },
       { label: 'Payment hash', value: HASH },
     ])
-    // The invoice is too long to print: it rides in the QR alone.
-    expect(card.props.view.qr.payload).toContain('lnbc210u1ptheirinvoice')
+    // The invoice is too long to print: it rides in the QR alone, in capitals.
+    expect(card.props.view.qr.payload).toContain('LNBC210U1PTHEIRINVOICE')
     expect(card.props.view.qr.level).toBe('L')
     const { title, amount, rows, ids, qr } = card.props.view
     const printed = JSON.stringify({ title, amount, rows, ids, note: qr.note, label: card.props.label })
     for (const absent of ['private note', 'lnbc210u1ptheirinvoice', '$']) {
-      expect(printed).not.toContain(absent)
+      expect(printed.toLowerCase()).not.toContain(absent)
     }
   })
 
@@ -286,6 +286,7 @@ describe('the preview and what leaves', () => {
     for (const node of tree.root.findAllByType(Svg)) {
       ;(node.instance as Svg).toDataURL = () => undefined
     }
+    const spoken = jest.mocked(AccessibilityInfo.announceForAccessibility).mockClear()
     jest.useFakeTimers()
     // The press answers only once the drawing gives up, so it is not waited for.
     await ReactTestRenderer.act(async () => {
@@ -297,6 +298,7 @@ describe('the preview and what leaves', () => {
     jest.useRealTimers()
     await flush()
     expect(texts(tree)).toContain(i18n.t('receipt.failed'))
+    expect(spoken.mock.calls).toEqual([[i18n.t('receipt.failed')]])
     expect(button(tree, 'receipt.shareImage')?.props.disabled).toBe(false)
     expect(shareSheet.shared()).toEqual([])
   })

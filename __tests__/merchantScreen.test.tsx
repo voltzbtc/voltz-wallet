@@ -205,7 +205,7 @@ async function press(label: string): Promise<void> {
     ReactTestRenderer.act(async () => {
       node.props.onPress()
     })
-  await (label === t('merchant.newCharge') ? pastSwapGuard(now) : now())
+  await ([t('merchant.newCharge'), t('merchant.charge'), t('merchant.again')].includes(label) ? pastSwapGuard(now) : now())
   await settle()
 }
 
@@ -384,6 +384,7 @@ describe('typing and charging (I4)', () => {
       expect([segments(), picked(), figure()]).toEqual([['sats', 'BTC', 'R$'], 'fiat', 'R$\u00a0100'])
       expect(text().filter(line => line.includes('≈'))).toEqual([])
       expect(has(MISSING())).toBe(false)
+      expect(tree!.root.findByProps({ testID: 'charge-line' }).findAllByType(Skeleton)).toHaveLength(1)
       await ReactTestRenderer.act(async () => answer({ BRL: 570_000 }))
       expect(has(t('merchant.approxSats', { amount: formatSats(fiatToSats(100, 570_000)) }))).toBe(true)
     })
@@ -412,10 +413,79 @@ describe('typing and charging (I4)', () => {
         }
         await pass(10_000)
         expect(has(APPROX('R$\u00a0600,00'))).toBe(false)
-        expect([has(MISSING()), segments(), figure()]).toEqual([true, ['sats', 'BTC'], '100\u00a0000\u00a0sats'])
+        expect([has(MISSING()), segments(), figure()]).toEqual([true, ['sats', 'BTC', 'R$'], '100\u00a0000\u00a0sats'])
       } finally {
         jest.useRealTimers()
       }
+    })
+
+    test.each([
+      ['with an amount typed', ['1', '5'], ['5', '0'], 1550],
+      ['with nothing typed', [], ['5', '0'], 50],
+    ])('a read that fails after a day moves no digit to sats, %s', async (_, before, after, amount) => {
+      mockSdk.rates = [600_000, new Error('offline'), 570_000]
+      await mount()
+      await keys(...before)
+      wall += 36_000_000
+      await foreground()
+      expect([has(MISSING()), segments(), picked()]).toEqual([true, ['sats', 'BTC', 'R$'], 'fiat'])
+      await keys(...after)
+      expect(text().filter(line => line.includes('≈'))).toEqual([])
+      await press(t('merchant.charge'))
+      expect(spark.sparkCreateCharge).toHaveBeenLastCalledWith(fiatToSats(amount, 570_000))
+    })
+
+    test('a read the phone slept through that fails before the return is told moves no digit either', async () => {
+      mockSdk.rates = [600_000]
+      await mount()
+      await keys('1', '0', '0')
+      wall += 61_000
+      let fail: (err: Error) => void = () => undefined
+      spark.sparkGetFiatRates.mockImplementationOnce(() => new Promise((_, reject) => { fail = reject }))
+      await foreground()
+      wall += 36_000_000
+      await ReactTestRenderer.act(async () => fail(new Error('offline')))
+      await settle()
+      expect([figure(), segments()]).toEqual(['R$\u00a0100', ['sats', 'BTC', 'R$']])
+      expect(text().filter(line => line.includes('≈'))).toEqual([])
+      mockSdk.rates = [570_000]
+      await foreground()
+      expect(has(t('merchant.approxSats', { amount: formatSats(fiatToSats(100, 570_000)) }))).toBe(true)
+    })
+
+    test('a price that lands as the old one lapses still counts when the next read fails', async () => {
+      mockSdk.rates = [600_000]
+      await mount()
+      await keys('1', '0', '0')
+      let answer: (rates: Record<string, number>) => void = () => undefined
+      spark.sparkGetFiatRates.mockImplementationOnce(() => new Promise(resolve => { answer = resolve }))
+      wall += 61_000
+      await foreground()
+      wall += 124_000
+      mockSdk.rates = [new Error('offline')]
+      // Both in one batch, so the return is told before a render has seen the answer.
+      await ReactTestRenderer.act(async () => {
+        answer({ BRL: 570_000 })
+        await new Promise(resolve => setImmediate(resolve))
+        await foreground()
+      })
+      await settle()
+      expect(has(MISSING())).toBe(false)
+      expect(has(t('merchant.approxSats', { amount: formatSats(fiatToSats(100, 570_000)) }))).toBe(true)
+    })
+
+    test('with the clock set back the price is read again, and a pick and a press go by the new one', async () => {
+      mockSdk.rates = [600_000, 570_000, 560_000, 550_000]
+      await mount()
+      wall -= 3_600_000
+      await foreground()
+      await keys('1', '0', '0')
+      expect(has(t('merchant.approxSats', { amount: formatSats(fiatToSats(100, 570_000)) }))).toBe(true)
+      wall -= 3_600_000
+      await press(t('merchant.charge'))
+      expect(spark.sparkCreateCharge).toHaveBeenLastCalledWith(fiatToSats(100, 560_000))
+      await pastSwapGuard(() => press(t('common.cancel')))
+      expect(has(t('merchant.approxSats', { amount: formatSats(fiatToSats(100, 560_000)) }))).toBe(true)
     })
 
     test('an answer that comes after the phone slept through the read of a press charges nothing', async () => {
@@ -523,6 +593,24 @@ describe('typing and charging (I4)', () => {
     expect(has(t('receive.belowMin', { min: '1\u00a0sat' }))).toBe(true)
   })
 
+  test('sats under the smallest step of the currency say its least, and come back whole', async () => {
+    await mount()
+    await press('sats')
+    await keys('1')
+    expect(has(t('receive.approxFiat', { amount: 'R$\u00a00,00' }))).toBe(true)
+    await press('R$')
+    expect(figure()).toBe('R$\u00a00')
+    expect(has(t('receive.belowMin', { min: 'R$\u00a00,01' }))).toBe(true)
+    expect(mockFrames.filter(frame => frame.label === t('merchant.charge')).at(-1)!.disabled).toBe(true)
+    await press('sats')
+    expect(figure()).toBe('1\u00a0sats')
+    expect(has(t('receive.belowMin', { min: 'R$\u00a00,01' }))).toBe(false)
+    await press('R$')
+    await keys('2', '1')
+    expect(figure()).toBe('R$\u00a021')
+    expect(has(t('receive.belowMin', { min: 'R$\u00a00,01' }))).toBe(false)
+  })
+
   test('the sats typed are grouped as every sats figure on the screen is', async () => {
     mockSdk.rates = [null]
     await mount()
@@ -539,12 +627,15 @@ describe('typing and charging (I4)', () => {
     const [button] = tree!.root.findAll(
       node => node.props.label === t('merchant.charge') && typeof node.props.onPress === 'function',
     )
-    jest.useFakeTimers({ doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate', 'Date'] })
+    // The guard on Charge is timed on `performance`, which stays the one the mount was timed on.
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate', 'Date', 'performance'] })
     try {
-      await ReactTestRenderer.act(async () => {
-        button.props.onPress()
-        await jest.advanceTimersByTimeAsync(0)
-      })
+      await pastSwapGuard(() =>
+        ReactTestRenderer.act(async () => {
+          button.props.onPress()
+          await jest.advanceTimersByTimeAsync(0)
+        }),
+      )
       expect(spark.sparkCreateCharge).toHaveBeenCalledWith(7852)
       await ReactTestRenderer.act(async () => {
         await jest.advanceTimersByTimeAsync(20_000)
@@ -779,7 +870,8 @@ describe('what the amount shows for each read', () => {
     expect(mockFrames.at(-1)!.disabled).toBe(false)
   })
 
-  test('a price that never answers is missing after the limit, and no digit of the currency reads as sats', async () => {
+  test('a price that never answers is missing after the limit, and the digits typed in the currency stay', async () => {
+    mockSdk.rates = [300_000, null]
     spark.sparkGetFiatRates.mockImplementationOnce(() => new Promise(() => undefined))
     jest.useFakeTimers({ doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate', 'Date'] })
     try {
@@ -797,7 +889,24 @@ describe('what the amount shows for each read', () => {
     }
     await settle()
     expect(has(MISSING())).toBe(true)
-    expect([segments(), picked(), figure()]).toEqual([['sats', 'BTC'], 'sats', '0\u00a0sats'])
+    expect([segments(), picked(), figure()]).toEqual([['sats', 'BTC', 'R$'], 'fiat', 'R$\u00a021'])
+    // The press reads the price as any press does, and charges the currency by it.
+    await press(t('merchant.charge'))
+    expect(spark.sparkCreateCharge.mock.calls).toEqual([[fiatToSats(21, 300_000)]])
+  })
+
+  test('digits typed before a price that failed are not charged while there is still none', async () => {
+    let answer: (rates: unknown) => void = () => undefined
+    spark.sparkGetFiatRates.mockImplementationOnce(() => new Promise(resolve => (answer = resolve)))
+    mockSdk.rates = [null]
+    await mount()
+    await keys('2', '1')
+    await ReactTestRenderer.act(async () => answer([]))
+    await settle()
+    expect([has(MISSING()), figure()]).toEqual([true, 'R$\u00a021'])
+    await press(t('merchant.charge'))
+    expect(spark.sparkCreateCharge).not.toHaveBeenCalled()
+    expect([has(MISSING()), segments(), figure()]).toEqual([true, ['sats', 'BTC'], '0\u00a0sats'])
   })
 
   test('nothing typed has no conversion, and its place is held', async () => {
@@ -1133,6 +1242,21 @@ describe('Paid (I3)', () => {
     await pastSwapGuard(pressNow)
     expect(has(t('merchant.paid'))).toBe(false)
     expect(drew('R$ 0')).toBe(true)
+  })
+
+  // A press from a screen reader or a keyboard comes with no touch, so no view can take it.
+  test('a press with no touch right after Cancel makes no second code', async () => {
+    await mount()
+    await chargeTwentyOne()
+    await press(t('common.cancel'))
+    mockSdk.invoices = ['lnbc78520n1again']
+    const pressNow = () => ReactTestRenderer.act(async () => labelled('merchant.charge').props.onPress())
+    await pressNow()
+    await settle()
+    expect(spark.sparkCreateCharge).toHaveBeenCalledTimes(1)
+    await pastSwapGuard(pressNow)
+    await settle()
+    expect(spark.sparkCreateCharge).toHaveBeenCalledTimes(2)
   })
 
   // A press fires as the finger lifts, so timing the press alone lets a slow one through.

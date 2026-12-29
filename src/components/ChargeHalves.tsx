@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, type RefObject } from 'react'
+import React, { useCallback, useLayoutEffect, useRef, type RefObject } from 'react'
 import { Platform, ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native'
 import type { StartHalf } from '../hooks/useChargeLayout'
 import type { Scroller } from '../hooks/useRevealAnswer'
@@ -134,12 +134,13 @@ type StartProps = {
   words: React.ReactNode
   // Told under the words and over the controls (ChargeWords).
   answer?: React.ReactNode
-  // From top to bottom. The last is in sight whatever scrolls.
+  // From top to bottom. The last is in sight whatever scrolls. Each is keyed by what it does, or React would
+  // hand the button of one action to the next, along with the finger and the reader's focus still on it.
   controls: React.ReactNode[]
   // Over the first of them, and between two.
   over: number
   between?: number
-  early: SwapGuard['early']
+  guard: SwapGuard
   // The step, so what scrolls starts over at its top with each.
   step: string
   list?: RefObject<ScrollView | null>
@@ -148,7 +149,8 @@ type StartProps = {
 
 // The merchant's half: the header, the figure held under it, what is said of the charge and the step's
 // controls. The controls of one step stand where another's did, the unit switch among them, so the half takes
-// for itself a touch that comes too soon after a change (useSwapGuard).
+// for itself a touch that comes too soon after a change (useSwapGuard). The others joining what scrolls, or
+// leaving it, is such a change with no other step.
 export function ChargeStart({
   shares,
   headerHeight,
@@ -159,29 +161,35 @@ export function ChargeStart({
   controls,
   over,
   between = space.sm,
-  early,
+  guard,
   step,
   list,
   scroller,
 }: StartProps): React.JSX.Element {
   const drawn = controls.filter(Boolean)
-  const last = drawn[drawn.length - 1]
-  const others = drawn.slice(0, -1).map((control, at) => <React.Fragment key={at}>{control}</React.Fragment>)
+  // Only as it changes: the step or the form that brings the half up starts the guard itself, and a charge being
+  // made is no step, so one that fails leaves the keys as ready as they were.
+  const joined = useRef(shares.joined)
+  useLayoutEffect(() => {
+    if (joined.current !== shares.joined) {
+      joined.current = shares.joined
+      guard.arm()
+    }
+  }, [shares.joined, guard])
   return (
     <>
       {shares.headerHeld && <View style={[styles.header, { height: headerHeight }]}>{header}</View>}
-      <View style={styles.guarded} onStartShouldSetResponderCapture={early}>
+      <View style={styles.guarded} onStartShouldSetResponderCapture={guard.early}>
         <View testID="charge-figure" style={{ height: shares.figure, marginTop: shares.air }}>
           {figure}
         </View>
         <ChargeWords key={step} list={list} scroller={scroller} answer={answer}>
           {words}
-          {shares.joined && <View style={{ marginTop: space.md, gap: between }}>{others}</View>}
+          {shares.joined && <View style={{ marginTop: space.md, gap: between }}>{drawn.slice(0, -1)}</View>}
           {!shares.headerHeld && header}
         </ChargeWords>
         <View testID="charge-controls" style={{ marginTop: over, gap: between }}>
-          {!shares.joined && others}
-          {last}
+          {shares.joined ? drawn.slice(-1) : drawn}
         </View>
       </View>
     </>
@@ -212,7 +220,10 @@ export function HalfBox({
         onContentSizeChange={(_width, content) => rest({ content })}>
         <View style={styles.middle}>{children}</View>
         {answer ? (
-          <View testID="charge-box-answer" style={styles.answer} onLayout={event => rest({ answer: event.nativeEvent.layout.y })}>
+          <View
+            testID="charge-box-answer"
+            style={styles.answer}
+            onLayout={event => rest({ answer: event.nativeEvent.layout.y })}>
             {answer}
           </View>
         ) : null}

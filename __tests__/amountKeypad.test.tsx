@@ -2,7 +2,7 @@ import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
 import { StyleSheet, Text, View } from 'react-native'
 import i18n from '../src/i18n'
-import { AMOUNT_KEYPAD, AmountKeypad } from '../src/components/AmountKeypad'
+import { AMOUNT_KEYPAD, AmountKeypad, keypadHeight, keypadRowIn } from '../src/components/AmountKeypad'
 import { alpha, palettes, press, radius, space, touch } from '../src/theme'
 
 type Node = ReactTestRenderer.ReactTestInstance
@@ -97,6 +97,22 @@ test('at the floor it holds one height, and a change of side draws it anew', () 
   redraw({ atFloor: false })
   expect(flat(pad()).flexBasis).toBeUndefined()
   expect(pad().instance === floor).toBe(false)
+})
+
+test('at a height of its rows it holds one height, and a change of it draws nothing anew', () => {
+  const { pad, redraw } = draw({ rowHeight: 49 })
+  const before = pad().instance
+  expect(flat(pad())).toMatchObject({ height: 4 * 49 + 3 * space.sm, flexShrink: 0 })
+  redraw({ rowHeight: touch.min })
+  expect(flat(pad()).height).toBe(AMOUNT_KEYPAD.floor)
+  expect(pad().instance).toBe(before)
+  redraw({ rowHeight: undefined })
+  expect(flat(pad())).toMatchObject({ flexShrink: 1, minHeight: AMOUNT_KEYPAD.floor })
+})
+
+test('a row takes its share of the room, from 44 to its full height', () => {
+  expect([0, 200, 212, 248, 900].map(keypadRowIn)).toEqual([44, 44, 47, 56, 56])
+  expect(keypadHeight(keypadRowIn(212))).toBe(212)
 })
 
 // Neither screen that draws it can give it a width or a look of its own.

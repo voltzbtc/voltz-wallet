@@ -1,3 +1,4 @@
+import { create } from 'qrcode'
 import i18n from '../src/i18n'
 import { DEPIX, USDB } from '../src/wallet/tokens'
 import { chargedFigure, newCharge, type Charge, type ChargeRecord } from '../src/wallet/merchant'
@@ -138,7 +139,16 @@ describe('what a receipt states', () => {
     expect(r?.invoice).toBe(INVOICE)
     expect(r?.link).toBeNull()
     expect(r?.qr?.kind).toBe('proof')
-    expect(r?.qr?.payload).toBe(`Invoice: ${INVOICE}\nProof of payment: ${PREIMAGE}`)
+    // In capitals, which BOLT 11 reads the same, the invoice takes fewer squares. The text keeps it as it came.
+    expect(r?.qr?.payload).toBe(`Invoice: ${INVOICE.toUpperCase()}\nProof of payment: ${PREIMAGE}`)
+    expect(receiptText(r!, t)).toContain(`Invoice: ${INVOICE}`)
+  })
+
+  it('draws the proof with fewer squares than the same invoice in small letters takes', () => {
+    const invoice = `lnbc210n1p${'qpzry9x8gf2tvdw0s3jn54khce6mua7l'.repeat(9)}`.slice(0, 271)
+    const squares = (payload: string): number => create(payload, { errorCorrectionLevel: 'L' }).modules.size
+    const drawn = receiptFor({ ...lightningSend, invoice }, t, prefs)?.qr?.payload ?? ''
+    expect(squares(drawn)).toBeLessThan(squares(drawn.replace(invoice.toUpperCase(), invoice)))
   })
 
   it('leaves the fee out when the send paid none', () => {
@@ -399,7 +409,8 @@ describe('the receipt of a charge', () => {
   it('states a sats charge in sats, with no currency and no price', () => {
     const r = receiptOf(inSats)
     expect(r?.amount).toBe(`21${NB}021${NB}sats`)
-    expect(rowKeys(r)).toEqual(['amountInSats', 'madeOn', 'network'])
+    // The figure is the amount in sats, so no row says it again.
+    expect(rowKeys(r)).toEqual(['madeOn', 'network'])
     expect(text(r)).not.toMatch(/\$|BTC/)
   })
 
@@ -409,6 +420,10 @@ describe('the receipt of a charge', () => {
     expect(valueOf(r, 'amountInSats')).toBe(`3${NB}449${NB}sats`)
     expect(valueOf(r, 'received')).toBe(`3${NB}450${NB}sats`)
     expect(r?.amount).toBe('R$21.50')
+    const more = receiptOf(inSats, { amountSat: 21_022 })
+    expect(more?.amount).toBe(`21${NB}021${NB}sats`)
+    expect(rowKeys(more)).toEqual(['received', 'madeOn', 'network'])
+    expect(valueOf(more, 'received')).toBe(`21${NB}022${NB}sats`)
   })
 
   it('has none unless the record is the completed receive of that charge’s own invoice', () => {

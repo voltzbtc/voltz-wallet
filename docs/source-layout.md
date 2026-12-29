@@ -35,9 +35,11 @@ src/
     sparkInvoice.ts     whether a Spark invoice names an amount, read from the invoice's own bytes
     batch.ts            a token batch's list: the parse, each line's check, the match of the prepare, the Pay gate
     batchInDoubt.ts     the record of a batch whose outcome is unknown, one file per wallet, its only writer
-    merchant.ts merchantMode.ts   charge mode: the keypad's amount, the charge, which receive pays it and what
-                        the counter is offered for its receipt, and the mode's one file, its only writer, with the
-                        boot's rule for opening into it
+    amountEntry.ts      the amount typed on the amount keypad, key by key, and how it reads, for the amount sheet and
+                        charge mode
+    merchant.ts merchantMode.ts   charge mode: what is typed and in which unit, with every change to it, the charge,
+                        which receive pays it and what the counter is offered for its receipt, and the mode's one
+                        file, its only writer, with the boot's rule for opening into it
     cardTap.ts          a Lightning card on a charge: which texts are a card, the one request that sends a card's
                         server the charge's invoice, and the rules by which a tap takes an answer
     allowance.ts        authorized charges: the switch, the form, the states and the words, free of the SDK
@@ -53,6 +55,7 @@ src/
     lnurlAuth.ts        a site's sign-in (LUD-04): the action's verb, the xn-- warning, and the device's read of a sign-in code
     bip353.ts           the DNSSEC bridge's one reader: a name's record over DNS-over-HTTPS, proved by native/dnssec
     addressCard.ts      the shared address card's code and PNG, and the Android image share's one reader
+    qrText.ts           what a QR carries: a Lightning invoice or an LNURL in capitals, any other text as written
     price.ts            bitcoin price series for the asset screen
     errors.ts           raw SDK errors mapped to stable codes that screens translate
     store.ts storePurchase.ts   the store bridge's one reader, and a store purchase's talk with the gateway
@@ -94,8 +97,17 @@ src/
     gifts.ts            Bitrefill's address, with nothing that attributes the visit, and the platform that offers it
   hooks/  navigation/  components/  screens/
     hooks/useWindowLayout.ts   the one reader of a side inset, and what turns a window into the widths
-                        and side padding a screen, a sheet, a list and the menu are drawn at
+                        and side padding a screen, a sheet, a list and the menu are drawn at, and whether a
+                        list and its detail stand side by side
+    hooks/useSelectedItem.ts   the one holder of the payment an open detail shows, chosen by a row or found by a
+                        link, and whether the list still holds it
+    hooks/useFocusOnShow.ts   the keyboard for a sheet that opens on a field
+    hooks/useScreenReader.ts   whether a screen reader is on, for a drawing that says less than its words
     hooks/usePinLayout.ts   how the PIN screen stands in the height it gets, and how tall its keys are
+    hooks/useAmountLayout.ts   how the amount sheet stands in the window it gets, how tall its keys are, and what
+                        it shares at large text
+    hooks/useChargeLayout.ts   how charge mode stands in the window it gets, how large its code is there, and
+                        what gives way first in the half that holds the amount
   assets/               bundled flags, asset and network marks, logos
 native/dnssec/          the Rust crate that proves a BIP-353 record on the device, behind a C interface and JNI
 __tests__/              the suite

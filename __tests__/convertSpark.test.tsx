@@ -1268,6 +1268,25 @@ describe('the amount sheet weighs the send side against the balance', () => {
     expect(sheet(tree).props.available).toBeUndefined()
   })
 
+  // A short window holds the line's place from the opening (useAmountLayout), so it moves no key.
+  test('the send side says the balance may still come, and the receive side that it never does', async () => {
+    let answer: (info: Awaited<ReturnType<typeof sparkGetWalletInfo>>) => void = () => undefined
+    jest.mocked(sparkGetWalletInfo).mockReturnValue(new Promise(resolve => (answer = resolve)))
+    const tree = await render()
+    await flush()
+    await open(tree, 'Receive')
+    expect(sheet(tree).props.mayCome).toEqual({ available: false })
+    await ReactTestRenderer.act(async () => sheet(tree).props.onClose())
+    await open(tree, 'Send')
+    expect(sheet(tree).props.available).toBeUndefined()
+    expect(sheet(tree).props.mayCome).toEqual({ available: true })
+    await ReactTestRenderer.act(async () =>
+      answer({ sync: 'synced', recoverableSat: 0, balanceSat: 5_000, tokens: [] }),
+    )
+    await flush()
+    expect(sheet(tree).props.available).toBe(5_000)
+  })
+
   test('a balance not read from a synced connection locks nothing', async () => {
     jest.mocked(sparkGetWalletInfo).mockResolvedValue({ sync: 'stale', recoverableSat: 0, balanceSat: 0, tokens: [] })
     const tree = await render()

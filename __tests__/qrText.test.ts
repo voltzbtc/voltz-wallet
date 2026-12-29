@@ -32,6 +32,8 @@ describe('qrText', () => {
     'lnuser@example.com',
     'https://example.com/lnbc1abc',
     'lightning:lnbc1abc',
+    'lnbc1abc?amount=21',
+    'lnurl1abc lnbc1abc',
     'LNBC1ABC',
     '',
   ])('leaves %s as it is written', text => {

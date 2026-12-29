@@ -28,8 +28,8 @@ preview, at `cardExportSize()` in points (1080 divided by the screen scale), con
 (`alpha.concealed`), out of reach of touch and out of the accessibility tree, and exports that one;
 iOS renders it from its bounds, which take no account of the layer's opacity.
 
-The code is the screen's code. `LnAddressScreen` draws `lnAddr.lnurl` through react-native-qrcode-svg
-with no level, so at its default `M`, and `cardQrPath` in `src/wallet/addressCard.ts` draws the
+The code is the screen's code. `LnAddressScreen` draws `lnAddr.lnurl`, in capitals (`qrText`), through
+react-native-qrcode-svg with no level, so at its default `M`, and `cardQrPath` in `src/wallet/addressCard.ts` draws the
 modules of `qrcode`'s symbol for the same text at the same level. The card is not a nested `Svg`
 holding the `QRCode` component: both platforms draw a nested `Svg` through their own size rules
 (density on Android, a clip on the context on iOS), and a path in the card's own coordinates is the

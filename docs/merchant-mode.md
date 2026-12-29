@@ -30,24 +30,51 @@ start and never writes them. A build with no native side for the receipt draws n
 
 ## What a charge is
 
-- The keypad types in the display currency, or in sats when no rate for that currency is known. The
-  decimal mark follows the language, and a currency takes no more places than it has.
-- A rate that did not answer is asked again every 30 seconds, so a start on a slow connection does not
-  keep the counter in sats. A connection that did not open is tried again on the same tick, on a return
-  to the foreground and before a charge, one attempt at a time. Digits count only in the unit they were
-  typed in, since digits typed in sats are another amount in the currency, so a change of unit shows and
-  charges nothing typed before it, from the frame that draws the new unit.
-- Charge reads the rate again and makes a BOLT11 invoice for exactly `fiatToSats(typed, rate)` sats, or
-  the typed sats, with no margin. An amount that comes to zero sats cannot be charged.
-- A charge asks for at most 999 999 999 sats, the largest amount the keypad types in sats
-  (`MAX_CHARGE_SATS`), because neither the SDK nor its server refuses an invoice above any amount the
-  keypad can reach. At a known rate the keypad refuses the digit that would pass it. An amount typed
-  before the rate, or moved past the limit by the rate read at the press, keeps its digits and its real
-  conversion, makes no invoice and leaves Charge off until a digit goes.
-- A charge that could not be made says so and keeps the digits. The line stands in the footer over the
-  button, and where the text is too large for a label and its figure side by side (`useSideBySide`), in
-  the scrolling area under the figures, scrolled to its top, so the keys stay where they are. The next
-  key takes it away and brings the amount back into view.
+- An amount is typed in the display currency, in sats or in bitcoin, picked on the switch over the keys, the
+  one the amount sheet has. The screen opens in the currency. The decimal mark follows the language, and a
+  unit takes no more places than it has.
+- A pick converts what is typed through sats, as the amount sheet does, and stays for the next charge until
+  the mode ends. Nothing is kept of it on disk, so a start and a restart both pick nothing.
+- A start with no price for the currency has sats and bitcoin only in the switch, and the line under the figure
+  says the price is missing. Digits typed in the currency before that was known stay in it, and Charge reads
+  the price again as for any amount in the currency. Taken back to nothing, the screen turns to sats. Sats and
+  bitcoin still convert between them, and a pick from or to a currency with no price has nothing to convert
+  by, so it clears the digits.
+- The mode stays open for a day, so a known price is read again every minute and counts for three minutes from
+  the moment its read left, the age `src/wallet/priceLine.ts` gives a price anywhere in the app. It is judged
+  every 30 seconds and on the return to the foreground, since no timer runs while the phone sleeps. An answer
+  that comes after the phone slept through its read is no price, and a clock set back makes a price old.
+- Past that age nothing is converted by the price or stated from it, or a pick of sats would charge by the
+  price of the morning. The unit on screen stays, so the digits typed in the currency stay and the next ones
+  count in it, and once a read brings nothing the line says the price is missing. Only a start with no price
+  and nothing typed, or a press on Charge that finds none, turns the screen to sats (`HeldRate` in `src/wallet/merchant.ts`).
+- A rate that did not answer is asked again every 30 seconds. A connection that did not open is tried again
+  on the same tick, on a return to the foreground and before a charge, one attempt at a time. The rate that
+  lands late turns the screen to the currency only when nothing is typed and no unit was picked. Otherwise
+  the currency joins the switch and nothing else moves.
+- Digits count only in the unit they are in, since the same digits are another amount in the next one. The
+  digits, their unit and the unit picked are one object with one setter, and each change to it is a function
+  of `src/wallet/merchant.ts`: a key (`typeKey`), a pick (`pickUnit`), an amount that comes back uncharged
+  (`putBack`) and the next sale (`nextSale`). The unit on screen is worked out in the render
+  (`unitOnScreen`), so no frame draws or charges digits of another unit.
+- Charge makes a BOLT11 invoice for exactly the typed sats, the typed bitcoin times 1e8, or
+  `fiatToSats(typed, rate)` at a rate read again at the press, with no margin. When that rate is not there
+  nothing is charged and the screen turns to sats with nothing typed.
+- A charge asks for at most 999 999 999 sats in any unit (`MAX_CHARGE_SATS`), because neither the SDK nor its
+  server refuses an invoice above any amount the keypad can reach. The keypad refuses the digit that would
+  pass it. An amount that a pick, or a rate that came after the digits, puts over it stays on screen with
+  Charge off, and the line under it gives the limit in the unit on screen. An amount under one sat is told
+  the same way, and so are sats that a pick of the currency turned into a zero. Their count is kept behind it
+  until a key is typed, so another pick brings it back.
+- The line under the figure is the one place that speaks of the amount: its conversion, the price that is
+  missing, the limit and a charge that could not be made, the last two in the colour of danger and said to a
+  screen reader. Its height is held when it is empty, and the keys never move for it
+  ([design-system.md](design-system.md)).
+- While the code is made the screen is already the code's, with the card to come where the code will stand,
+  so the figure moves once. A charge typed in bitcoin reads in sats from there on, since that is all a
+  charge keeps. Where the window is split in two sides, on a phone lying down and on a tablet, the amount and the
+  keys stay, taking nothing, until there is a code. One that could not be made goes back to the amount with its digits and its unit. At the
+  largest text sizes the line that says so is scrolled to its top, and the next key brings the amount back.
 - The invoice expires in 600 seconds and carries the description `Voltz`, the same for every shop.
 - The charges are kept in `merchant.json`, at most ten, each watched until an hour past its expiry, so
   a payment that left before the expiry is still recognised.
@@ -71,6 +98,26 @@ The screen hears the SDK's success event and reads the payment again with `getPa
 `Synced` and on a restart it also sweeps `listPayments` (Lightning, completed, from the oldest watched
 charge less a minute, in pages of 100), so a charge paid while the app was closed or offline shows
 Paid when it comes back.
+
+Paid holds the word, the figure of the code and the sats received. On a window too short for them and the
+buttons under them it rests as low as shows the sats received whole, and never so low that the word leaves.
+At the largest text sizes it opens at its top. With the phone lying down, and in a wide window, Paid is on the
+counter's side and the figure, the sats received and the buttons are on the merchant's
+([design-system.md](design-system.md)).
+
+A window that turns or is resized in the middle of a sale loses nothing of it: the digits, the unit, the
+invoice and its countdown, a card being charged, a print and a share stay, and none is asked for again
+(`__tests__/merchantForms.test.tsx`). A share under way asks the receipt drawn in the new window for its
+picture, since the one that left never answers.
+
+A tap enlarges the code, with the piece Receive draws (`src/components/EnlargeableCode.tsx`). The enlarged code
+is a window over the whole screen, and a Paid under it would leave the counter waiting in front of a code
+that is paid. So it closes at once with Paid, with the expiry, with a code that leaves the screen in any
+other way, with the exit's PIN, and with each thing the line about a card says. It is mounted with the
+code and goes with it, so what draws in the code's place has nothing to close. It is no larger than the window
+either way, a phone lying down included. It closes when a window that turns or is resized puts the charge in
+another form, and a tap opens it again there. A wide window draws the code larger than that from the start and
+has none to enlarge.
 
 ## A card at the counter
 
@@ -100,8 +147,8 @@ the kind Bolt Card describes). The code stays on screen the whole time, and eith
 `src/components/ChargeCardLine.tsx` words the line. The screen gives the hook `codeNow`, which answers for the
 instant it is called and not for the last frame, since a card and its server's answers land between two.
 
-The line's place is never shorter than a notice of two lines, and the body hangs from its top, so the code
-does not move when the line changes. An answer that ends under the footer is scrolled into view, never so
+In one column the line's place is never shorter than a notice of two lines, and the body hangs from its top, so
+the code does not move when the line changes. In the other forms the code is over the line or beside it. An answer that ends under the footer is scrolled into view, never so
 far that the top of the code leaves the screen (`useRevealAnswer`). At the largest text sizes the line comes
 right under the code, before the time left and the sats. A server's own words are a stranger's, so they are
 quoted inside the refusal, held apart from a right-to-left sentence, and never logged.
@@ -114,11 +161,23 @@ No Lightning card has paid a charge on a device yet.
 
 ## The receipt
 
+Charge, Cancel, New charge and Send as photo stand in one place, each on its own step, and so does New code where
+an expired code's two buttons do not both fit. A touch that starts in the half second after a step comes up
+reaches none of its buttons (`useSwapGuard`), so one meant for Cancel as the payment lands never takes Paid off
+the screen, and a double tap on Cancel never makes a second code. With the phone lying down the unit switch
+stands there too, and the same half second keeps a second tap on New charge from reading the next amount in
+another unit. In a wide window the keys stand under the buttons over it. Charge, New charge and New code ask the
+same of a press that comes with no touch, from a screen reader or a keyboard. A finger that is down through the
+change can lift after that half second, so each button is keyed by what it does: the one under the finger goes
+off the screen with its step, and never answers for the one that took its place.
+
 Paid can offer Print receipt and Send receipt over New charge. Print hands the receipt to the phone's
-print screen, or to the printer the owner chose. Send draws it in Paid's place, on paper white (`PaperReceipt`, [receipt.md](receipt.md)),
-with Send as photo, Send as PDF and Back. What the receipt states comes from the charge that was paid and
-the record that paid it, both kept with Paid, so neither the code of a later charge nor the payment of an
-earlier one reaches it. The photo and the PDF carry the orange wordmark and the print the black one.
+print screen, or to the printer the owner chose. Send draws it in Paid's place, on paper white (`PaperReceipt`,
+[receipt.md](receipt.md)), with Send as PDF and Send as photo under it. The way back to Paid is the arrow in the
+header, or Android's back, so nothing that leaves the receipt stands where New charge was. What the receipt
+states comes from the charge that was paid and the record that paid it, both kept with Paid, so neither the
+code of a later charge nor the payment of an earlier one reaches it. The photo and the PDF carry the orange
+wordmark and the print the black one.
 
 The print screen and the share sheet show the owner's apps, files, printers and contacts to whoever holds
 the phone, so either opens only while both of these hold (`counterOffers` in `src/wallet/merchant.ts`):
@@ -171,7 +230,8 @@ stays in the footer, which has no cap and would otherwise lose it past a short w
 
 The screen never says a code is unpaid. With the connection stale, the code shows a line saying a
 payment will show when the connection is back. An expired code stays on screen, says it expired and
-offers a new one, and its late payment still shows Paid until another code replaces it.
+offers a new one, in a card of the code's own height, and its late payment still shows Paid until another
+code replaces it.
 
 The mode's file names the code on screen, so a restart draws that code again, or Paid when the history
 shows it paid meanwhile. A code cancelled before the restart, or one that expired while the app was

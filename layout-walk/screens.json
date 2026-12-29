@@ -1401,6 +1401,114 @@
       "boot": "charge",
       "lang": "pt-BR",
       "currency": "BRL"
+    },
+    {
+      "name": "charge-pt-few-sats",
+      "charge": "keypad",
+      "steps": [
+        {
+          "tap": {
+            "text": "sats"
+          }
+        },
+        {
+          "tap": {
+            "text": "1"
+          }
+        },
+        {
+          "tap": {
+            "text": "R$"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "key": "receive.belowMin"
+        }
+      ],
+      "boot": "charge",
+      "lang": "pt-BR",
+      "currency": "BRL"
+    },
+    {
+      "name": "charge-ru-few-sats",
+      "charge": "keypad",
+      "steps": [
+        {
+          "tap": {
+            "text": "sats"
+          }
+        },
+        {
+          "tap": {
+            "text": "1"
+          }
+        },
+        {
+          "tap": {
+            "text": "R$"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "key": "receive.belowMin"
+        }
+      ],
+      "boot": "charge",
+      "lang": "ru",
+      "currency": "BRL"
+    },
+    {
+      "name": "charge-pt-no-price",
+      "charge": "keypad",
+      "rates": "failLate",
+      "steps": [
+        {
+          "tap": {
+            "text": "2"
+          }
+        },
+        {
+          "tap": {
+            "text": "1"
+          }
+        },
+        {
+          "await": {
+            "key": "merchant.noRate"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "key": "merchant.noRate"
+        }
+      ],
+      "boot": "charge",
+      "lang": "pt-BR",
+      "currency": "BRL"
+    },
+    {
+      "name": "charge-pt-receipt-sats",
+      "charge": "paid",
+      "unit": "sats",
+      "steps": [
+        {
+          "tap": {
+            "key": "merchant.sendReceipt"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "key": "merchant.sendPhoto"
+        }
+      ],
+      "boot": "charge",
+      "lang": "pt-BR",
+      "currency": "BRL"
     }
   ],
   "leftOut": [
