@@ -1,5 +1,5 @@
 import type ReactTestRenderer from 'react-test-renderer'
-import { StyleSheet } from 'react-native'
+import { Platform, StyleSheet } from 'react-native'
 
 type Json = ReactTestRenderer.ReactTestRendererJSON
 type Style = Record<string, number | string | undefined>
@@ -20,12 +20,14 @@ const isPlaced = (node: Json) => styleOf(node).position === 'absolute'
 const flowing = (node: Json) => (node.children ?? []).filter(isView).filter(child => !isPlaced(child))
 const grow = (node: Json) => number(styleOf(node).flexGrow) || (isScroll(node) ? 1 : 0)
 
-// A text on one line, by its own line height or San Francisco's natural one.
+// A text on one line, by its own line height or San Francisco's natural one. A cap holds the type on both
+// platforms and the line height on iOS alone.
 function textHeight(node: Json, fontScale: number): number {
   const style = styleOf(node)
   const limit = node.props.maxFontSizeMultiplier as number | undefined
   const scale = limit ? Math.min(fontScale, limit) : fontScale
-  return scale * (number(style.lineHeight) || number(style.fontSize) * 1.193)
+  const line = number(style.lineHeight)
+  return line ? line * (Platform.OS === 'android' ? fontScale : scale) : number(style.fontSize) * 1.193 * scale
 }
 
 function natural(node: Json, fontScale: number): number {
