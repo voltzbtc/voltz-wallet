@@ -25,56 +25,41 @@
   ],
   "only": {
     "configs": [
-      "android-34-phone-font-1.3",
-      "android-34-phone-font-2.0",
-      "android-phone-font-1.3",
-      "android-phone-font-2.0",
-      "android-33-320x440-320-font-2",
-      "android-33-320x456-320-font-2",
-      "android-33-320x440-320-font-1.5",
-      "android-33-320x480-450-font-1.2",
-      "android-34-360x720-320-font-1.3",
-      "android-34-360x720-320-font-2",
-      "android-320x440-320-font-2",
-      "android-360x720-320-font-2"
+      "android-33-low-360x385-font-1",
+      "android-33-low-360x385-font-2",
+      "android-33-low-320x315-font-1",
+      "android-33-low-320x315-font-2",
+      "android-33-low-360x315-font-1",
+      "android-33-low-360x315-font-2",
+      "android-33-low-412x452-font-1",
+      "android-33-low-412x452-font-2",
+      "android-36-low-360x385-font-1",
+      "android-36-low-360x385-font-2",
+      "android-36-low-320x315-font-1",
+      "android-36-low-320x315-font-2",
+      "android-36-low-360x315-font-1",
+      "android-36-low-360x315-font-2",
+      "android-36-low-412x452-font-1",
+      "android-36-low-412x452-font-2"
     ],
     "screens": [
-      "home",
-      "home-scrolled",
-      "receive-lightning",
-      "receive-options",
-      "receive-amount-sheet",
-      "receive-pt-typed",
-      "receive-invoice",
-      "send",
-      "send-amount-note",
-      "send-pt-note-scrolled",
-      "send-review",
-      "send-review-onchain",
-      "convert",
-      "convert-pt-typed",
-      "history",
-      "history-detail",
-      "receipt-share",
-      "asset-bitcoin",
-      "asset-usdb",
-      "wallets",
-      "adjust-photo",
-      "pin",
-      "appearance",
-      "currency",
-      "charge-pt-empty",
+      "charge-pt-long",
+      "charge-pt-long-scrolled",
+      "charge-pt-long-sats",
+      "charge-pt-code-long",
+      "charge-pt-paid-long",
+      "charge-pt-paid-sats-long",
+      "send-pt-long",
+      "send-pt-over",
+      "send-pt-over-scrolled",
+      "receive-pt-long",
+      "convert-pt-long",
       "charge-pt-amount",
       "charge-pt-code",
       "charge-pt-paid",
-      "charge-pt-receipt",
       "charge-pt-failed",
-      "charge-code",
-      "buy",
-      "restore-empty",
-      "allowance-move",
-      "type-sizes",
-      "type-sizes-changed-open"
+      "charge-pt-expired",
+      "send-pt-note-typed"
     ]
   },
   "devices": {
@@ -685,6 +670,182 @@
         720
       ],
       "density": 320,
+      "screens": "all",
+      "fontScale": 2
+    },
+    {
+      "name": "android-33-low-360x385-font-1",
+      "job": "low-a-33",
+      "dp": [
+        360,
+        385
+      ],
+      "density": 480,
+      "screens": "all",
+      "fontScale": 1
+    },
+    {
+      "name": "android-33-low-360x385-font-2",
+      "job": "low-a-33",
+      "dp": [
+        360,
+        385
+      ],
+      "density": 480,
+      "screens": "all",
+      "fontScale": 2
+    },
+    {
+      "name": "android-33-low-320x315-font-1",
+      "job": "low-a-33",
+      "dp": [
+        320,
+        315
+      ],
+      "density": 320,
+      "screens": "all",
+      "fontScale": 1
+    },
+    {
+      "name": "android-33-low-320x315-font-2",
+      "job": "low-a-33",
+      "dp": [
+        320,
+        315
+      ],
+      "density": 320,
+      "screens": "all",
+      "fontScale": 2
+    },
+    {
+      "name": "android-33-low-360x315-font-1",
+      "job": "low-b-33",
+      "dp": [
+        360,
+        315
+      ],
+      "density": 320,
+      "screens": "all",
+      "fontScale": 1
+    },
+    {
+      "name": "android-33-low-360x315-font-2",
+      "job": "low-b-33",
+      "dp": [
+        360,
+        315
+      ],
+      "density": 320,
+      "screens": "all",
+      "fontScale": 2
+    },
+    {
+      "name": "android-33-low-412x452-font-1",
+      "job": "low-b-33",
+      "dp": [
+        412,
+        452
+      ],
+      "density": 420,
+      "screens": "all",
+      "fontScale": 1
+    },
+    {
+      "name": "android-33-low-412x452-font-2",
+      "job": "low-b-33",
+      "dp": [
+        412,
+        452
+      ],
+      "density": 420,
+      "screens": "all",
+      "fontScale": 2
+    },
+    {
+      "name": "android-36-low-360x385-font-1",
+      "job": "low-a",
+      "dp": [
+        360,
+        385
+      ],
+      "density": 480,
+      "screens": "all",
+      "fontScale": 1
+    },
+    {
+      "name": "android-36-low-360x385-font-2",
+      "job": "low-a",
+      "dp": [
+        360,
+        385
+      ],
+      "density": 480,
+      "screens": "all",
+      "fontScale": 2
+    },
+    {
+      "name": "android-36-low-320x315-font-1",
+      "job": "low-a",
+      "dp": [
+        320,
+        315
+      ],
+      "density": 320,
+      "screens": "all",
+      "fontScale": 1
+    },
+    {
+      "name": "android-36-low-320x315-font-2",
+      "job": "low-a",
+      "dp": [
+        320,
+        315
+      ],
+      "density": 320,
+      "screens": "all",
+      "fontScale": 2
+    },
+    {
+      "name": "android-36-low-360x315-font-1",
+      "job": "low-b",
+      "dp": [
+        360,
+        315
+      ],
+      "density": 320,
+      "screens": "all",
+      "fontScale": 1
+    },
+    {
+      "name": "android-36-low-360x315-font-2",
+      "job": "low-b",
+      "dp": [
+        360,
+        315
+      ],
+      "density": 320,
+      "screens": "all",
+      "fontScale": 2
+    },
+    {
+      "name": "android-36-low-412x452-font-1",
+      "job": "low-b",
+      "dp": [
+        412,
+        452
+      ],
+      "density": 420,
+      "screens": "all",
+      "fontScale": 1
+    },
+    {
+      "name": "android-36-low-412x452-font-2",
+      "job": "low-b",
+      "dp": [
+        412,
+        452
+      ],
+      "density": 420,
       "screens": "all",
       "fontScale": 2
     }

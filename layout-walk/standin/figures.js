@@ -70,5 +70,6 @@ export const CHARGE = { typed: '21.00', currency: 'USD', rate: RATES.USD, sats: 
 export function chargeOf(screen) {
   const currency = screen.currency ?? CHARGE.currency
   const rate = RATES[currency]
-  return { typed: CHARGE.typed, currency, rate, sats: Math.round((Number(CHARGE.typed) / rate) * 1e8) }
+  const typed = screen.typed ?? CHARGE.typed
+  return { typed, currency, rate, sats: Math.round((Number(typed) / rate) * 1e8) }
 }
