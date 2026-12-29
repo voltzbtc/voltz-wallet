@@ -19,15 +19,17 @@ import {
   textWidth,
   type Receipt,
 } from '../src/wallet/receipt'
+import * as lab from './support/receiptProof'
 
 const t = i18n.t.bind(i18n)
-const prefs = { locale: 'en-US', use24Hour: false }
+const prefs = { locale: 'en-US', use24Hour: false, language: 'en-US' }
 const NB = '\u00a0'
 
 // sha256 of PREIMAGE, computed apart with node:crypto.
 const PREIMAGE = '21'.repeat(32)
 const HASH = 'de1349c105ffe29ab10b68492986aa6c081672d045b02d474570fbf5bda3a40d'
 const INVOICE = 'lnbc210u1p5theirsignedinvoice'
+const CHECK_LINK = `https://www.usevoltz.app/r#1.${INVOICE.toUpperCase()}.${PREIMAGE.toUpperCase()}`
 const TXID = '21e8c0a5'.padEnd(64, 'b')
 const TOKEN_TX = '0c21d9e8'.padEnd(64, 'a')
 const TRANSFER = '019adc21-7e5b-7c21-9f21-21a5c4e8d021'
@@ -136,19 +138,28 @@ describe('what a receipt states', () => {
       { key: 'preimage', value: PREIMAGE },
       { key: 'paymentHash', value: HASH },
     ])
-    expect(r?.invoice).toBe(INVOICE)
-    expect(r?.link).toBeNull()
-    expect(r?.qr?.kind).toBe('proof')
-    // In capitals, which BOLT 11 reads the same, the invoice takes fewer squares. The text keeps it as it came.
-    expect(r?.qr?.payload).toBe(`Invoice: ${INVOICE.toUpperCase()}\nProof of payment: ${PREIMAGE}`)
-    expect(receiptText(r!, t)).toContain(`Invoice: ${INVOICE}`)
+    expect(r?.link).toBe(CHECK_LINK)
+    // A scan and a tap open the same page.
+    expect(r?.qr).toEqual({ kind: 'proof', payload: CHECK_LINK })
+    expect(text(r)).toContain(`Check at: ${CHECK_LINK}`)
   })
 
-  it('draws the proof with fewer squares than the same invoice in small letters takes', () => {
-    const invoice = `lnbc210n1p${'qpzry9x8gf2tvdw0s3jn54khce6mua7l'.repeat(9)}`.slice(0, 271)
-    const squares = (payload: string): number => create(payload, { errorCorrectionLevel: 'L' }).modules.size
-    const drawn = receiptFor({ ...lightningSend, invoice }, t, prefs)?.qr?.payload ?? ''
-    expect(squares(drawn)).toBeLessThan(squares(drawn.replace(invoice.toUpperCase(), invoice)))
+  it('links the page of the language in front, with the invoice and the proof the site reads', () => {
+    const send = { ...lightningSend, invoice: lab.INVOICE, paymentHash: lab.HASH, preimage: lab.PREIMAGE }
+    const r = receiptFor(send, t, { ...prefs, language: 'pt-BR' })
+    expect(r?.link).toBe(lab.LINK)
+    expect(r?.qr).toEqual({ kind: 'proof', payload: lab.LINK })
+    // Five dots a module on paper 384 wide.
+    expect(create(r!.qr!.payload, { errorCorrectionLevel: 'L' }).modules.size).toBe(65)
+  })
+
+  it('states the proof of a send whose record has no invoice, with nothing to check it on', () => {
+    for (const invoice of [undefined, 'lni1notbolt11']) {
+      const r = receiptFor({ ...lightningSend, invoice }, t, prefs)
+      expect(idKeys(r)).toEqual(['preimage', 'paymentHash'])
+      expect(r?.link).toBeNull()
+      expect(r?.qr).toBeNull()
+    }
   })
 
   it('leaves the fee out when the send paid none', () => {
@@ -307,24 +318,26 @@ describe('preimage as proof (I6)', () => {
   it('leaves a preimage that does not prove the payment out, with its invoice and QR', () => {
     const r = receiptFor({ ...lightningSend, preimage: '22'.repeat(32) }, t, prefs)
     expect(idKeys(r)).toEqual(['paymentHash'])
+    expect(r?.link).toBeNull()
     expect(r?.qr).toBeNull()
     expect(text(r)).not.toContain('22'.repeat(32))
-    expect(text(r)).not.toContain(INVOICE)
+    expect(text(r).toLowerCase()).not.toContain(INVOICE)
   })
 })
 
 describe('a QR that cannot hold the proof', () => {
-  it('leaves the QR off and keeps the invoice in the text', () => {
-    const long = `lnbc${'q'.repeat(3000)}`
+  it('leaves the QR off and keeps the link in the text', () => {
+    // Past the 4,296 capitals a QR holds at level L.
+    const long = `lnbc${'q'.repeat(4300)}`
     const r = receiptFor({ ...lightningSend, invoice: long }, t, prefs)
     expect(r?.qr).toBeNull()
     expect(idKeys(r)).toEqual(['preimage', 'paymentHash'])
-    expect(text(r)).toContain(`Invoice: ${long}`)
+    expect(text(r)).toContain(`Check at: https://www.usevoltz.app/r#1.${long.toUpperCase()}.${PREIMAGE.toUpperCase()}`)
   })
 })
 
 describe('the text', () => {
-  it('reads title, amount, the lines, the identifiers and the invoice', () => {
+  it('reads title, amount, the lines, the identifiers and the page to check', () => {
     expect(text(receiptFor(lightningSend, t, prefs)).split('\n')).toEqual([
       'Payment sent',
       `21${NB}000 sats`,
@@ -332,18 +345,19 @@ describe('the text', () => {
       expect.stringMatching(/^Made on: 12\/01\/2026 · \d{1,2}:21/),
       'Network: Lightning',
       'Destination: yourname@usevoltz.app',
-      `Proof of payment: ${PREIMAGE}`,
+      `Proof (preimage): ${PREIMAGE}`,
       `Payment hash: ${HASH}`,
-      `Invoice: ${INVOICE}`,
+      `Check at: ${CHECK_LINK}`,
     ])
   })
 
   it('speaks the language in front', async () => {
     await i18n.changeLanguage('pt-BR')
     try {
-      const r = receiptFor(lightningSend, t, { locale: 'pt-BR', use24Hour: true })
+      const r = receiptFor(lightningSend, t, { locale: 'pt-BR', use24Hour: true, language: 'pt-BR' })
       expect(text(r).split('\n').slice(0, 3)).toEqual(['Pagamento enviado', `21${NB}000 sats`, 'Taxa: 21 sats'])
-      expect(r?.qr?.payload.startsWith('Fatura: ')).toBe(true)
+      expect(text(r)).toContain(`Prova (preimage): ${PREIMAGE}`)
+      expect(text(r)).toContain('Conferir em: https://www.usevoltz.app/pt-br/r#1.')
     } finally {
       await i18n.changeLanguage('en-US')
     }
@@ -449,7 +463,6 @@ describe('the receipt of a charge', () => {
     }
     const r = chargeReceiptFor(brl, marked, { shopName: 'Mercearia 21' }, t, prefs)!
     expect(r.ids).toEqual([{ key: 'paymentHash', value: HASH }])
-    expect(r.invoice).toBeNull()
     expect(r.link).toBeNull()
     expect(r.qr).toBeNull()
     for (const said of [text(r), drawn(r), JSON.stringify(r)]) {

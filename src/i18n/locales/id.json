@@ -1565,7 +1565,8 @@
     "output": "Output",
     "tokenTx": "Hash transaksi",
     "checkAt": "Periksa di",
-    "qrProof": "QR berisi invoice dan bukti pembayaran.",
+    "proof": "Bukti (preimage)",
+    "qrProof": "Pindai untuk memeriksa bukti.",
     "qrMempool": "QR membuka transaksi di mempool.space.",
     "qrSparkscan": "QR membuka transaksi di Sparkscan.",
     "notTax": "Bukan dokumen pajak."

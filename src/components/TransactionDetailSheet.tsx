@@ -176,7 +176,7 @@ export function TransactionDetailSheet({
   standing = 'listed',
   touches = 0,
 }: Props): React.JSX.Element {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const prefs = useMemo(() => deviceDateTimePrefs(), [])
   const shownId = item?.id
   const [held, setHeld] = useState(() => startOf(shownId))
@@ -286,7 +286,7 @@ export function TransactionDetailSheet({
       if (mine !== receiptTurn.current) {
         return
       }
-      const made = fresh && fresh.id === payment.id ? receiptFor(fresh, t, prefs) : null
+      const made = fresh && fresh.id === payment.id ? receiptFor(fresh, t, { ...prefs, language: i18n.language }) : null
       const late = made !== null && covered()
       hold(payment.id, { receipt: late ? { phase: 'idle' } : made ? { phase: 'ready', receipt: made } : { phase: 'failed' } })
     })

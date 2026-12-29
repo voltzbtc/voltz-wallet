@@ -27,6 +27,7 @@ const { shareSheet } = jest.requireMock('../specs/NativeVoltzShare') as {
 
 const PREIMAGE = '21'.repeat(32)
 const HASH = 'de1349c105ffe29ab10b68492986aa6c081672d045b02d474570fbf5bda3a40d'
+const LINK = `https://www.usevoltz.app/r#1.LNBC210U1PTHEIRINVOICE.${PREIMAGE}`
 const PNG = 'iVBORw0KGgo='
 
 const SENT: HistoryItem = {
@@ -229,11 +230,11 @@ describe('the preview and what leaves', () => {
     expect(card.props.view.title).toBe('Payment sent')
     expect(card.props.view.amount).toBe('21 000 sats')
     expect(card.props.view.ids).toEqual([
-      { label: 'Proof of payment', value: PREIMAGE },
+      { label: 'Proof (preimage)', value: PREIMAGE },
       { label: 'Payment hash', value: HASH },
     ])
-    // The invoice is too long to print: it rides in the QR alone, in capitals.
-    expect(card.props.view.qr.payload).toContain('LNBC210U1PTHEIRINVOICE')
+    // The invoice is too long to print: it rides in the link of the QR alone.
+    expect(card.props.view.qr.payload).toBe(LINK)
     expect(card.props.view.qr.level).toBe('L')
     const { title, amount, rows, ids, qr } = card.props.view
     const printed = JSON.stringify({ title, amount, rows, ids, note: qr.note, label: card.props.label })
@@ -249,8 +250,9 @@ describe('the preview and what leaves', () => {
     const [sent] = shareSheet.shared()
     expect(sent.path.startsWith(`${CARD_DIR}/${RECEIPT_PREFIX}`)).toBe(true)
     expect(sent.text).toContain(`Payment hash: ${HASH}`)
-    expect(sent.text).toContain(`Proof of payment: ${PREIMAGE}`)
-    expect(sent.text).toContain('Invoice: lnbc210u1ptheirinvoice')
+    expect(sent.text).toContain(`Proof (preimage): ${PREIMAGE}`)
+    // The link of the QR, letter by letter.
+    expect(sent.text).toContain(`Check at: ${LINK}`)
     expect(sent.text).not.toContain('private note')
     expect(sent.title).toBe(i18n.t('receipt.share'))
   })
@@ -337,10 +339,10 @@ describe('the card’s spacing', () => {
       { label: 'Network', value: 'Lightning' },
     ],
     ids: [
-      { label: 'Proof of payment', value: PREIMAGE },
+      { label: 'Proof (preimage)', value: PREIMAGE },
       { label: 'Payment hash', value: HASH },
     ],
-    qr: { payload: `Invoice: lnbc21\nProof of payment: ${PREIMAGE}`, level: 'L' as const, note: 'The QR holds the invoice.' },
+    qr: { payload: LINK, level: 'L' as const, note: 'Scan to check the proof.' },
   }
 
   test('takes each space from space or rhythm', () => {

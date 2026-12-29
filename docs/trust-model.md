@@ -392,6 +392,22 @@ server twice, and the project runs nothing on the path.
   pay, since a server can answer ERROR for a payment still in flight. Neither is shown as Paid, which
   comes only from the wallet's own receive of that invoice.
 
+## The page that checks a receipt
+
+Not active in any released build yet.
+
+The QR on the receipt of a Lightning payment, and the link in its text, open a page of the site that checks the
+preimage against the invoice ([receipt.md](receipt.md#the-page-that-checks-a-proof)). The app only writes the
+link. Nothing is sent when a receipt is made.
+
+- **What the site's host learns.** That an IP address and a browser asked for the page, in which language and
+  when. The invoice and the preimage stand after the `#`, which a browser keeps to itself.
+- **What whoever holds the receipt learns.** The invoice, with the amount, the payment hash, its description,
+  when it was made and the node that signed it, and the preimage. The preimage moves no money, since the payment
+  it belongs to is already settled.
+- **What is out of both hands.** The link stays in the history of the browser that opened it, which some browsers
+  sync, and an app used to scan the code can send what it reads to its maker.
+
 ## Authorized charges
 
 From the release that adds the Authorized charges screen (`docs/allowances.md`). Charges are paid from a

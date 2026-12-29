@@ -1565,7 +1565,8 @@
     "output": "출력",
     "tokenTx": "트랜잭션 해시",
     "checkAt": "확인처",
-    "qrProof": "QR 코드에 인보이스와 결제 증명이 들어 있습니다.",
+    "proof": "증명 (preimage)",
+    "qrProof": "스캔하여 증명을 확인하세요.",
     "qrMempool": "QR 코드는 mempool.space에서 거래를 엽니다.",
     "qrSparkscan": "QR 코드는 Sparkscan에서 거래를 엽니다.",
     "notTax": "세금 증빙 서류가 아닙니다."

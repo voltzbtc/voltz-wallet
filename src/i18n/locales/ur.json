@@ -1585,7 +1585,8 @@
     "output": "آؤٹ پٹ",
     "tokenTx": "ٹرانزیکشن ہیش",
     "checkAt": "یہاں دیکھیں",
-    "qrProof": "QR میں انوائس اور ادائیگی کا ثبوت ہے۔",
+    "proof": "ثبوت (preimage)",
+    "qrProof": "ثبوت چیک کرنے کے لیے اسکین کریں۔",
     "qrMempool": "QR سے mempool.space پر ٹرانزیکشن کھلتی ہے۔",
     "qrSparkscan": "QR سے Sparkscan پر ٹرانزیکشن کھلتی ہے۔",
     "notTax": "یہ ٹیکس دستاویز نہیں ہے۔"

@@ -1665,7 +1665,8 @@
     "output": "المُخرَج",
     "tokenTx": "تجزئة المعاملة",
     "checkAt": "تحقق على",
-    "qrProof": "يحتوي رمز QR على الفاتورة وإثبات الدفع.",
+    "proof": "الإثبات (preimage)",
+    "qrProof": "امسح الرمز للتحقق من الإثبات.",
     "qrMempool": "يفتح رمز QR المعاملة على mempool.space.",
     "qrSparkscan": "يفتح رمز QR المعاملة على Sparkscan.",
     "notTax": "ليس مستندًا ضريبيًا."

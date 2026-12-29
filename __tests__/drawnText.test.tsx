@@ -236,9 +236,10 @@ describe('a line', () => {
 describe('the direction a line reads in', () => {
   test('is the language’s for what the app says, even opening with a Latin word', async () => {
     await speak('ur')
-    const note = t('receipt.qrProof')
+    const note = receiptQrNote('mempool', t)
     expect(note).toMatch(/^QR /)
-    const lines = linesOf(<ReceiptCard view={viewIn()} width={280} label="receipt" />)
+    const view = viewIn()
+    const lines = linesOf(<ReceiptCard view={{ ...view, qr: { ...view.qr!, note } }} width={280} label="receipt" />)
     expect(lines.map(line => line.text)).toContain(RLM + note)
     const invite = t('receive.lnShareInvite')
     const card = linesOf(<AddressCard address="seunome@usevoltz.app" qrValue="LNURL1" invite={invite} size={280} label="card" />)

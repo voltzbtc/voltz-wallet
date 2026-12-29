@@ -1605,7 +1605,8 @@
     "output": "Saída",
     "tokenTx": "Hash da transação",
     "checkAt": "Conferir em",
-    "qrProof": "O QR traz a fatura e a prova de pagamento.",
+    "proof": "Prova (preimage)",
+    "qrProof": "Escaneie para conferir a prova.",
     "qrMempool": "O QR abre a transação no mempool.space.",
     "qrSparkscan": "O QR abre a transação no Sparkscan.",
     "notTax": "Não é documento fiscal."

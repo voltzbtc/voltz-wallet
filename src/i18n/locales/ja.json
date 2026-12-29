@@ -1565,7 +1565,8 @@
     "output": "出力",
     "tokenTx": "トランザクションハッシュ",
     "checkAt": "確認先",
-    "qrProof": "QRコードには請求書と支払いの証明が含まれます。",
+    "proof": "証明（preimage）",
+    "qrProof": "スキャンして証明を確認してください。",
     "qrMempool": "QRコードで mempool.space の取引を開きます。",
     "qrSparkscan": "QRコードで Sparkscan の取引を開きます。",
     "notTax": "税務書類ではありません。"

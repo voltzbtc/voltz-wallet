@@ -1625,7 +1625,8 @@
     "output": "Wyjście",
     "tokenTx": "Hash transakcji",
     "checkAt": "Sprawdź na",
-    "qrProof": "Kod QR zawiera fakturę i dowód płatności.",
+    "proof": "Dowód (preimage)",
+    "qrProof": "Zeskanuj, aby sprawdzić dowód.",
     "qrMempool": "Kod QR otwiera transakcję na mempool.space.",
     "qrSparkscan": "Kod QR otwiera transakcję na Sparkscan.",
     "notTax": "To nie jest dokument podatkowy."

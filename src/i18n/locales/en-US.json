@@ -1585,7 +1585,8 @@
     "output": "Output",
     "tokenTx": "Transaction hash",
     "checkAt": "Check at",
-    "qrProof": "The QR holds the invoice and the proof of payment.",
+    "proof": "Proof (preimage)",
+    "qrProof": "Scan to check the proof.",
     "qrMempool": "The QR opens the transaction on mempool.space.",
     "qrSparkscan": "The QR opens the transaction on Sparkscan.",
     "notTax": "Not a tax document."

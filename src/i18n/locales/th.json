@@ -1565,7 +1565,8 @@
     "output": "เอาต์พุต",
     "tokenTx": "แฮชธุรกรรม",
     "checkAt": "ตรวจสอบที่",
-    "qrProof": "QR มีใบแจ้งหนี้และหลักฐานการชำระเงิน",
+    "proof": "หลักฐาน (preimage)",
+    "qrProof": "สแกนเพื่อตรวจสอบหลักฐาน",
     "qrMempool": "QR จะเปิดธุรกรรมบน mempool.space",
     "qrSparkscan": "QR จะเปิดธุรกรรมบน Sparkscan",
     "notTax": "ไม่ใช่เอกสารภาษี"

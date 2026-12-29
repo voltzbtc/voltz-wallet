@@ -1565,7 +1565,8 @@
     "output": "輸出",
     "tokenTx": "交易雜湊",
     "checkAt": "查看網址",
-    "qrProof": "QR 碼包含發票和付款證明。",
+    "proof": "證明（preimage）",
+    "qrProof": "掃描以核對證明。",
     "qrMempool": "QR 碼會在 mempool.space 開啟這筆交易。",
     "qrSparkscan": "QR 碼會在 Sparkscan 開啟這筆交易。",
     "notTax": "不是稅務憑證。"

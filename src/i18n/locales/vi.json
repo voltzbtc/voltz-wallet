@@ -1565,7 +1565,8 @@
     "output": "Đầu ra",
     "tokenTx": "Mã băm giao dịch",
     "checkAt": "Kiểm tra tại",
-    "qrProof": "Mã QR chứa hóa đơn và bằng chứng thanh toán.",
+    "proof": "Bằng chứng (preimage)",
+    "qrProof": "Quét để kiểm tra bằng chứng.",
     "qrMempool": "Mã QR mở giao dịch trên mempool.space.",
     "qrSparkscan": "Mã QR mở giao dịch trên Sparkscan.",
     "notTax": "Không phải chứng từ thuế."

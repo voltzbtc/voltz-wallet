@@ -1585,7 +1585,8 @@
     "output": "Çıktı",
     "tokenTx": "İşlem hash’i",
     "checkAt": "Kontrol et",
-    "qrProof": "QR kodu faturayı ve ödeme kanıtını içerir.",
+    "proof": "Kanıt (preimage)",
+    "qrProof": "Kanıtı kontrol etmek için tarayın.",
     "qrMempool": "QR kodu işlemi mempool.space’te açar.",
     "qrSparkscan": "QR kodu işlemi Sparkscan’de açar.",
     "notTax": "Vergi belgesi değildir."

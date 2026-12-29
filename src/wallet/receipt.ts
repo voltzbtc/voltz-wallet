@@ -7,7 +7,7 @@ import { formatFiat, localizeAmount } from './fiat'
 import { formatDate, formatTime, type DateTimePrefs } from './history'
 import { chargedFigure, chargePaidBy, type Charge, type ChargeRecord } from './merchant'
 import type { HistoryItem } from './payment'
-import { qrText } from './qrText'
+import { receiptLink } from './receiptLink'
 import { TX_EXPLORER_PRESETS, type ReceiptPrefs } from './settings'
 import { knownToken } from './tokens'
 
@@ -22,6 +22,9 @@ import { knownToken } from './tokens'
 // receive. It does state the currency and the price, since the charge kept the rate it was made at.
 
 type Translate = (key: string, opts?: Record<string, unknown>) => string
+
+// How a receipt writes its dates, and the app's language, in which its link opens the site.
+export type ReceiptLocale = DateTimePrefs & { language: string }
 
 export type ReceiptDirection = 'sent' | 'received'
 
@@ -48,9 +51,9 @@ export type ReceiptRow = { key: ReceiptRowKey; value: string }
 export type ReceiptIdKey = 'preimage' | 'paymentHash' | 'txid' | 'tokenTx' | 'paymentId'
 export type ReceiptId = { key: ReceiptIdKey; value: string }
 
-// What the QR on the image carries, only on a send that has something to check: the invoice with its
-// preimage for Lightning, the explorer page of the transaction for an on-chain or a token send. The
-// app prints these links and never opens or fetches them.
+// What the link of a receipt opens, only where there is something to check: the site's page that checks a
+// Lightning proof, or the explorer page of an on-chain or a token send's transaction. The app prints these
+// links and never opens or fetches them.
 export type ReceiptQrKind = 'proof' | 'mempool' | 'sparkscan'
 export type ReceiptQr = { kind: ReceiptQrKind; payload: string }
 
@@ -60,10 +63,8 @@ export type Receipt = {
   amount: string
   rows: ReceiptRow[]
   ids: ReceiptId[]
-  // The signed invoice a Lightning send paid, which ties the hash to the payee and the amount. Text
-  // and QR only, since it is too long to print.
-  invoice: string | null
-  // The public page of the transaction, for an on-chain or a token send.
+  // The page to check the payment on. A Lightning one holds the preimage and the signed invoice, which ties
+  // the hash to the payee and the amount and is too long to print. In the text and the QR alone.
   link: string | null
   qr: ReceiptQr | null
   // On a charge's receipt alone, the one handed to a customer: it takes a title and a footnote of its
@@ -131,32 +132,37 @@ function destinationOf(item: HistoryItem): string | null {
   return null
 }
 
-type Proof = Pick<Receipt, 'ids' | 'invoice' | 'link'> & { linkKind?: Exclude<ReceiptQrKind, 'proof'> }
+type Proof = Pick<Receipt, 'ids' | 'link'> & { linkKind?: ReceiptQrKind }
 
-const NO_PROOF: Proof = { ids: [], invoice: null, link: null }
+const NO_PROOF: Proof = { ids: [], link: null }
+
+// A Lightning payment's hash, and over it the preimage that hashes to it, with the page that checks that
+// preimage against the invoice. One that proves nothing is not stated, nor is the invoice then.
+function lightningProof(
+  { paymentHash, preimage, invoice }: { paymentHash?: string; preimage?: string; invoice?: string },
+  language: string,
+): Proof {
+  if (!paymentHash) {
+    return NO_PROOF
+  }
+  const hash: ReceiptId = { key: 'paymentHash', value: paymentHash }
+  if (!preimage || !preimageProves(paymentHash, preimage)) {
+    return { ...NO_PROOF, ids: [hash] }
+  }
+  return {
+    ids: [{ key: 'preimage', value: preimage }, hash],
+    link: invoice ? receiptLink(invoice, preimage, language) : null,
+    linkKind: 'proof',
+  }
+}
 
 // The identifiers and what can be checked. A receive keeps only a Lightning payment hash, which no
 // explorer resolves to the receiving wallet; its own invoice, a Spark transfer id and a deposit txid
 // would each lead there.
-function proofOf(item: HistoryItem): Proof {
+function proofOf(item: HistoryItem, language: string): Proof {
   const sent = item.direction === 'sent'
   if (item.method === 'lightning') {
-    const hash = item.paymentHash
-    if (!hash) {
-      return NO_PROOF
-    }
-    const proven = sent && item.preimage !== undefined && preimageProves(hash, item.preimage)
-    if (!proven || !item.preimage) {
-      return { ...NO_PROOF, ids: [{ key: 'paymentHash', value: hash }] }
-    }
-    return {
-      ids: [
-        { key: 'preimage', value: item.preimage },
-        { key: 'paymentHash', value: hash },
-      ],
-      invoice: item.invoice ?? null,
-      link: null,
-    }
+    return lightningProof(sent ? item : { paymentHash: item.paymentHash }, language)
   }
   if (!sent) {
     return NO_PROOF
@@ -164,7 +170,6 @@ function proofOf(item: HistoryItem): Proof {
   if (item.method === 'bitcoin' && item.txId) {
     return {
       ids: [{ key: 'txid', value: item.txId }],
-      invoice: null,
       link: HEX_64.test(item.txId) ? mempoolTxUrl(item.txId) : null,
       linkKind: 'mempool',
     }
@@ -174,7 +179,6 @@ function proofOf(item: HistoryItem): Proof {
       const hash = item.transferRef
       return {
         ids: [{ key: 'tokenTx', value: hash }],
-        invoice: null,
         link: HEX_64.test(hash) ? sparkscanTxUrl(hash) : null,
         linkKind: 'sparkscan',
       }
@@ -184,13 +188,13 @@ function proofOf(item: HistoryItem): Proof {
   return NO_PROOF
 }
 
-// The level a receipt's QR is drawn at: L for the invoice, which leaves it the most room, and M, the
-// address card's, for a link.
+// The level a receipt's QR is drawn at: L for a link that holds an invoice, which leaves it the most room, and
+// M, the address card's, for a transaction's.
 export function receiptQrLevel(kind: ReceiptQrKind): 'L' | 'M' {
   return kind === 'proof' ? 'L' : 'M'
 }
 
-// Whether `payload` fits in a QR at all; past about 2.9 KB at level L the encoder refuses it.
+// Whether `payload` fits in a QR at all; past about 4,200 characters in capitals the encoder refuses it.
 function fitsQr(payload: string, kind: ReceiptQrKind): boolean {
   try {
     create(payload, { errorCorrectionLevel: receiptQrLevel(kind) })
@@ -200,22 +204,10 @@ function fitsQr(payload: string, kind: ReceiptQrKind): boolean {
   }
 }
 
-// The QR carries what the image cannot print: a Lightning send's invoice, in the capitals every code of the
-// app draws one in (qrText), with its preimage, or the explorer page. Nothing that is not checkable gets one,
-// and an invoice too long for a QR goes in the text alone.
-function qrOf(proof: Proof, t: Translate): ReceiptQr | null {
-  const preimage = proof.ids.find(id => id.key === 'preimage')
-  if (preimage && proof.invoice) {
-    const payload = [
-      line(t('history.detail.invoice'), qrText(proof.invoice), t),
-      line(t('history.detail.preimage'), preimage.value, t),
-    ].join('\n')
-    return fitsQr(payload, 'proof') ? { kind: 'proof', payload } : null
-  }
-  if (proof.link && proof.linkKind) {
-    return { kind: proof.linkKind, payload: proof.link }
-  }
-  return null
+// The QR carries the link the text names, so a scan and a tap open the same page. Nothing that is not
+// checkable gets one, and a link too long for a QR, as a very long invoice makes it, goes in the text alone.
+function qrOf({ link, linkKind }: Proof): ReceiptQr | null {
+  return link && linkKind && fitsQr(link, linkKind) ? { kind: linkKind, payload: link } : null
 }
 
 // Whether the payment has a receipt: completed, to or from someone, on a rail this module words. A
@@ -223,14 +215,14 @@ function qrOf(proof: Proof, t: Translate): ReceiptQr | null {
 // and a payment that crossed to or from another chain (whose delivery is the provider's to report) have
 // none.
 export function hasReceipt(item: HistoryItem): boolean {
-  return receiptFor(item, key => key, { locale: 'en-US', use24Hour: true }) !== null
+  return receiptFor(item, key => key, { locale: 'en-US', use24Hour: true, language: 'en-US' }) !== null
 }
 
 function madeOnRow(timestampSeconds: number, prefs: DateTimePrefs): ReceiptRow {
   return { key: 'madeOn', value: `${formatDate(timestampSeconds, prefs)} · ${formatTime(timestampSeconds, prefs)}` }
 }
 
-export function receiptFor(item: HistoryItem, t: Translate, prefs: DateTimePrefs): Receipt | null {
+export function receiptFor(item: HistoryItem, t: Translate, prefs: ReceiptLocale): Receipt | null {
   if (item.status !== 'complete' || item.direction === 'converted') {
     return null
   }
@@ -256,15 +248,14 @@ export function receiptFor(item: HistoryItem, t: Translate, prefs: DateTimePrefs
   if (item.direction === 'sent' && item.method === 'bitcoin' && item.txId && item.vout !== undefined) {
     rows.push({ key: 'output', value: String(item.vout) })
   }
-  const proof = proofOf(item)
+  const proof = proofOf(item, prefs.language)
   return {
     direction: item.direction,
     amount,
     rows,
     ids: proof.ids,
-    invoice: proof.invoice,
     link: proof.link,
-    qr: qrOf(proof, t),
+    qr: qrOf(proof),
   }
 }
 
@@ -305,7 +296,6 @@ export function chargeReceiptFor(
     amount: holdFigure(chargedFigure(charge, t)),
     rows,
     ids: paid.paymentHash !== null ? [{ key: 'paymentHash', value: paid.paymentHash }] : [],
-    invoice: null,
     link: null,
     qr: null,
     counter: { shop: prefs.shopName },
@@ -324,7 +314,7 @@ const ROW_LABEL: Record<ReceiptRowKey, string> = {
 }
 
 const ID_LABEL: Record<ReceiptIdKey, string> = {
-  preimage: 'history.detail.preimage',
+  preimage: 'receipt.proof',
   paymentHash: 'history.detail.paymentHash',
   txid: 'history.detail.txid',
   tokenTx: 'receipt.tokenTx',
@@ -365,8 +355,8 @@ export function receiptQrNote(kind: ReceiptQrKind, t: Translate): string {
   return t(QR_NOTE[kind])
 }
 
-// The text that goes beside the image, or alone: the same lines, then the invoice and the page to
-// check, so whoever receives it can verify the payment.
+// The text that goes beside the image, or alone: the same lines, then the page to check, so whoever
+// receives it can verify the payment.
 export function receiptText(receipt: Receipt, t: Translate): string {
   const lines = [receiptTitle(receipt, t), receipt.amount]
   if (receipt.counter?.shop) {
@@ -377,9 +367,6 @@ export function receiptText(receipt: Receipt, t: Translate): string {
   }
   for (const id of receipt.ids) {
     lines.push(line(receiptIdLabel(id.key, t), id.value, t))
-  }
-  if (receipt.invoice && receipt.ids.some(id => id.key === 'preimage')) {
-    lines.push(line(t('history.detail.invoice'), receipt.invoice, t))
   }
   if (receipt.link) {
     lines.push(line(t('receipt.checkAt'), receipt.link, t))
