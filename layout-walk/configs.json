@@ -25,17 +25,16 @@
   ],
   "only": {
     "configs": [
-      "android-33-low-320x315-font-2",
-      "android-33-low-360x315-font-2",
       "android-33-low-412x452-font-2",
-      "android-36-low-320x315-font-2",
-      "android-36-low-360x315-font-2",
-      "android-36-low-412x452-font-2"
+      "android-33-low-360x385-font-2",
+      "android-36-low-412x452-font-2",
+      "android-36-low-360x385-font-2"
     ],
     "screens": [
-      "charge-pt-long-sats",
-      "receive-pt-long",
-      "convert-pt-long"
+      "charge-pt-failed",
+      "charge-de-failed",
+      "charge-ar-failed",
+      "send-pt-over"
     ]
   },
   "devices": {

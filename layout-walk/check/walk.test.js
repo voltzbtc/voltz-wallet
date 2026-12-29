@@ -18,6 +18,7 @@ const UNSEEN = {
   'charge-paid-printed': 'the receipt is drawn by native code',
   'charge-paid-no-answer': 'the receipt is drawn by native code',
   'charge-pt-paid-no-answer': 'the receipt is drawn by native code',
+  'charge-ar-failed': 'a change of direction starts the app again',
 }
 // Named apart from process, since the app's Babel configuration writes process.env values into the code it
 // compiles, and a cached file would keep the first run's.

@@ -1056,6 +1056,72 @@
       ]
     },
     {
+      "name": "charge-de-failed",
+      "boot": "charge",
+      "charge": "keypad",
+      "invoice": "fails",
+      "lang": "de",
+      "currency": "BRL",
+      "steps": [
+        {
+          "tap": {
+            "text": "2"
+          },
+          "seek": true
+        },
+        {
+          "tap": {
+            "text": "1"
+          },
+          "seek": true
+        },
+        {
+          "tap": {
+            "key": "merchant.charge"
+          },
+          "seek": true
+        }
+      ],
+      "expect": [
+        {
+          "key": "merchant.createFailed"
+        }
+      ]
+    },
+    {
+      "name": "charge-ar-failed",
+      "boot": "charge",
+      "charge": "keypad",
+      "invoice": "fails",
+      "lang": "ar",
+      "currency": "BRL",
+      "steps": [
+        {
+          "tap": {
+            "text": "2"
+          },
+          "seek": true
+        },
+        {
+          "tap": {
+            "text": "1"
+          },
+          "seek": true
+        },
+        {
+          "tap": {
+            "key": "merchant.charge"
+          },
+          "seek": true
+        }
+      ],
+      "expect": [
+        {
+          "key": "merchant.createFailed"
+        }
+      ]
+    },
+    {
       "name": "charge-pt-code",
       "boot": "charge",
       "charge": "code",
