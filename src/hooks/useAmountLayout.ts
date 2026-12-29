@@ -24,6 +24,16 @@ const UNHELD_LINE = 54
 export const ASKED_LEAST = 200
 export const PAIR_LEAST = ASKED_LEAST + space.xl + 3 * touch.selector + 2 * space.sm
 
+// Two even halves for half a phone's screen, where no column holds the figure over its keys and a side is too
+// narrow for the halves above. The margins and the space between are closer, and a key keeps the touch floor
+// across. The charge screen splits the same windows by it. `null` where a half has no room for three keys.
+export const NARROW_GAP = space.lg
+const NARROW_HALF = 3 * touch.min + 2 * space.sm
+export function narrowHalf(usable: number): number | null {
+  const half = (Math.min(usable - 2 * NARROW_GAP, layout.step) - NARROW_GAP) / 2
+  return half >= NARROW_HALF ? half : null
+}
+
 // The lines the sheet may say while it is open, counted from the start so that a late one moves nothing.
 export type AmountLines = {
   // The unit switch, and the choice between what is charged and what is received.

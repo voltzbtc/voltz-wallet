@@ -1,6 +1,6 @@
 import { AMOUNT_KEYPAD, keypadHeight } from '../src/components/AmountKeypad'
 import { sheetFrame, sheetRoom } from '../src/components/Sheet'
-import { amountLayout, availablePads, largeShares, type AmountLines } from '../src/hooks/useAmountLayout'
+import { amountLayout, availablePads, largeShares, narrowHalf, type AmountLines } from '../src/hooks/useAmountLayout'
 import { textSizes } from '../src/textSize'
 import { layout, space, textScale } from '../src/theme'
 
@@ -157,4 +157,13 @@ test('in every window no key goes under 44, the figure holds its size and nothin
     }
   }
   expect(held).toBeGreaterThan(10_000)
+})
+
+test('a narrow window splits in two even halves that keep three keys of 44', () => {
+  expect(narrowHalf(360)).toBe(156)
+  expect(narrowHalf(344)).toBe(148)
+  expect(narrowHalf(343.9)).toBeNull()
+  expect(narrowHalf(320)).toBeNull()
+  // Past the width of a step the halves stop growing.
+  expect(narrowHalf(2000)).toBe((layout.step - space.lg) / 2)
 })
