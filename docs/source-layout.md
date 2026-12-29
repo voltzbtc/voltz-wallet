@@ -8,6 +8,7 @@ src/
   config.ts             the only module that reads '@env'
   theme.ts              design tokens (space, radius, colors, font, touch, motion)
   i18n/                 i18next setup, languages.ts (picker list, isRTL), pluralRules.ts, locales/ with 24 locales,
+                        letters.ts (text in letters, each with its marks),
                         reviewers.ts (the translation reviewers who agreed to be named on the picker)
   wallet/               logic kept out of components and tested directly (dollarMode.tsx is its one React module)
     spark.ts passkey.ts the only modules that import the Breez SDK, passkey.ts alone for its passkey provider

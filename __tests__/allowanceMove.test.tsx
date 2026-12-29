@@ -210,6 +210,11 @@ describe('T6 reads where the dollars come from', () => {
     expect(button(tree, 'allowance.move.back').props.disabled).toBe(true)
   })
 
+  test.each<'add' | 'back'>(['add', 'back'])('the unit stands beside the amount as in every other field (%s)', async way => {
+    const { role, tone } = (await open(way)).root.findByType(Field).props.trailing.props
+    expect({ role, tone }).toEqual({ role: 'body', tone: 'muted' })
+  })
+
   test("adding reads the wallet's own dollars", async () => {
     const tree = await open('add')
     expect(texts(tree)).toContain(t('allowance.move.addTitle'))
