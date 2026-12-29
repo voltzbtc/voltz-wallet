@@ -2291,7 +2291,8 @@
         {
           "tap": {
             "key": "receive.addAmount"
-          }
+          },
+          "seek": true
         },
         {
           "await": {
@@ -2378,7 +2379,14 @@
         {
           "tap": {
             "key": "convert.tapToEnter"
-          }
+          },
+          "seek": true
+        },
+        {
+          "await": {
+            "text": "1"
+          },
+          "exact": true
         },
         {
           "tap": {

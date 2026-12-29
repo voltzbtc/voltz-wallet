@@ -25,33 +25,15 @@
   ],
   "only": {
     "configs": [
-      "android-33-low-360x385-font-1",
-      "android-33-low-360x385-font-2",
-      "android-33-low-320x315-font-1",
       "android-33-low-320x315-font-2",
-      "android-33-low-360x315-font-1",
       "android-33-low-360x315-font-2",
-      "android-33-low-412x452-font-1",
       "android-33-low-412x452-font-2",
-      "android-36-low-360x385-font-1",
-      "android-36-low-360x385-font-2",
-      "android-36-low-320x315-font-1",
       "android-36-low-320x315-font-2",
-      "android-36-low-360x315-font-1",
       "android-36-low-360x315-font-2",
-      "android-36-low-412x452-font-1",
       "android-36-low-412x452-font-2"
     ],
     "screens": [
-      "charge-pt-amount",
-      "charge-pt-long",
       "charge-pt-long-sats",
-      "charge-pt-failed",
-      "charge-pt-code-long",
-      "charge-pt-paid-long",
-      "charge-pt-expired",
-      "send-pt-long",
-      "send-pt-over",
       "receive-pt-long",
       "convert-pt-long"
     ]

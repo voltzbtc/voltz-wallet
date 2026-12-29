@@ -50,22 +50,35 @@ function swipe([width, height], from = 0.72, to = 0.3) {
   shell('input', 'swipe', x, Math.round(height * from), x, Math.round(height * to), 300)
 }
 
-// For a scroll that holds more than its window: small steps down, then up past where it began, then to its end,
-// until the words stand where a finger reaches them.
-const SEEK = [...Array(2).fill([0.85, 0.62]), ...Array(6).fill([0.66, 0.92]), ...Array(9).fill([0.85, 0.62])]
-async function seek(text, size) {
-  for (const drag of [null, ...SEEK]) {
-    if (drag) {
-      swipe(size, ...drag)
-      await sleep(700)
-    }
+// For words a low window leaves in a scroll, which can be one line tall: each scroll in turn is dragged inside
+// its own box, down a little, up to its start and then to its end, until the words stand where a finger lands.
+const SEEK = [...Array(3).fill([0.88, 0.4]), ...Array(10).fill([0.4, 0.88]), ...Array(16).fill([0.88, 0.4])]
+async function seek(text, [width, floor]) {
+  await waitFor(text, 6)
+  const reach = () => {
     const found = (tree() ?? []).filter(isExactly(text)).find(({ enabled, box: [x1, y1, x2, y2] }) =>
-      enabled && x2 - x1 > 4 && y2 - y1 > 20 && (y1 + y2) / 2 < size[1] - 8)
+      enabled && x2 - x1 > 4 && y2 - y1 > 20 && x1 < width && (y1 + y2) / 2 < floor - 8)
     if (found) {
       const [x1, y1, x2, y2] = found.box
       shell('input', 'tap', Math.round((x1 + x2) / 2), Math.round((y1 + y2) / 2))
-      await sleep(900)
-      return true
+    }
+    return Boolean(found)
+  }
+  if (reach()) {
+    await sleep(900)
+    return true
+  }
+  const scrolls = (tree() ?? []).filter(node => node.scrolls && node.box[3] - node.box[1] > 40).map(node => node.box)
+  for (const [x1, y1, x2, y2] of scrolls) {
+    const x = Math.round((x1 + x2) / 2)
+    const at = part => Math.round(y1 + (Math.min(y2, floor) - y1) * part)
+    for (const [from, to] of SEEK) {
+      shell('input', 'swipe', x, at(from), x, at(to), 400)
+      await sleep(700)
+      if (reach()) {
+        await sleep(900)
+        return true
+      }
     }
   }
   return false
@@ -196,7 +209,7 @@ async function walk(config) {
   shell('wm', 'size', size.join('x'))
   shell('settings', 'put', 'system', 'user_rotation', config.rotate ?? 0)
   // What a photo and a tap are measured in, which the turned screen has the other way round.
-  const seen = config.rotate ? [size[1], size[0]] : size
+  const seen = config.rotate ? [size[1], size[0]] : [...size]
   shell('wm', 'density', config.density)
   shell('settings', 'put', 'system', 'font_scale', config.fontScale ?? 1)
   await sleep(4000)
@@ -214,6 +227,8 @@ async function walk(config) {
   }
   if (drew) {
     report.metrics = metricsIn(tree()?.flatMap(node => node.texts).find(t => t.includes('WALK-METRICS')))
+    // A tap on what the system's bar covers goes to the bar.
+    seen[1] -= Math.round(((report.metrics?.insets.bottom ?? 0) * config.density) / 160)
   }
   if (!report.metrics) {
     const nodes = tree()
