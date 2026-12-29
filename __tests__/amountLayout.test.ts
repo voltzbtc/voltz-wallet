@@ -35,8 +35,10 @@ test.each<[string, Window, string]>([
   ['a small Android phone', { width: 360, height: 640, top: 24, bottom: 48 }, 'least'],
   ['half a window', { width: 320, height: 480, top: 24, bottom: 48 }, 'least'],
   ['half a window, text at 200%', { width: 320, height: 480, top: 24, bottom: 48, text: 2 }, 'least'],
-  // Nothing fits, so the sheet keeps its own form and its scroll.
-  ['a small phone lying down, its bar at the bottom', { width: 640, height: 360, top: 24, bottom: 48 }, 'own'],
+  ['half a phone', { width: 360, height: 385, top: 24, bottom: 0 }, 'narrow'],
+  ['the lower half of one, its bar at the bottom', { width: 360, height: 395, top: 0, bottom: 48 }, 'narrow'],
+  ['half a phone, text at 200%', { width: 360, height: 385, top: 24, bottom: 0, text: 2 }, 'narrow'],
+  ['a small phone lying down, its bar at the bottom', { width: 640, height: 360, top: 24, bottom: 48 }, 'narrow'],
 ])('%s', (_name, window, form) => {
   expect(formOf(window)).toBe(form)
 })
@@ -46,9 +48,12 @@ test('each form gives way to the next at the height it stops fitting, and never 
   // 654 is all of the sheet's own form, 568 the close one and 388 the least, over 24 and 34 of insets.
   expect([840, 839].map(height => at(390, height))).toEqual(['own', 'close'])
   expect([694, 693].map(height => at(390, height))).toEqual(['close', 'least'])
-  expect([446, 445].map(height => at(390, height))).toEqual(['least', 'own'])
+  expect([446, 445].map(height => at(390, height))).toEqual(['least', 'narrow'])
   expect([694, 693].map(height => at(432, height))).toEqual(['close', 'halves'])
-  expect([358, 357].map(height => at(432, height))).toEqual(['halves', 'own'])
+  expect([358, 357].map(height => at(432, height))).toEqual(['halves', 'narrow'])
+  // 280 is the least the narrow halves stand in, and 344 the width three keys and the figure do.
+  expect([338, 337].map(height => at(432, height))).toEqual(['narrow', 'own'])
+  expect([344, 343].map(width => at(width, 400))).toEqual(['narrow', 'own'])
   // Under 432 there is no room for two halves.
   expect([432, 431].map(width => at(width, 600))).toEqual(['halves', 'least'])
 })
@@ -81,6 +86,21 @@ test('two halves share what the window gives, and the one with the keys is no wi
   expect(lying.halves!.keys).toBe(238)
   // At the least width the asked half keeps its 200 and the keys the rest.
   expect(layoutOf({ width: 432, height: 500, top: 24, bottom: 34 })!.halves!.keys).toBe(160)
+})
+
+test('the narrow halves take the whole window, their keys standing on Confirm at any height', () => {
+  const at = (height: number, width = 360) => layoutOf({ width, height, top: 24, bottom: 0 })!
+  // The halves pass the sheet's margin of 24 by 8, to 16.
+  expect(at(385)).toMatchObject({ keyHeight: 56, titleHeld: true, riseTo: 361, halves: { keys: 156 }, narrow: { reach: 8 } })
+  expect([385, 372, 316, 310, 304].map(height => at(height).keyHeight)).toEqual([56, 56, 44, 42, 40])
+  for (const height of [385, 372, 316, 310, 304]) {
+    const { halves, narrow, keyHeight, gaps } = at(height)
+    expect(halves!.height).toBe(height - 24 - 24 - 8)
+    expect(narrow!.overKeys + keypadHeight(keyHeight) + gaps.confirm + 52).toBeCloseTo(halves!.height, 9)
+    expect(narrow!.overKeys).toBeGreaterThanOrEqual(0)
+  }
+  // Where the sheet's content is already the step's, the halves stop at it too.
+  expect(at(310, 700)).toMatchObject({ halves: { keys: 242 }, narrow: { reach: 0 } })
 })
 
 test('the line of what is available is a target of 44 where its link may come, at the place its text keeps', () => {
@@ -124,7 +144,7 @@ test('in every window no key goes under 44, the figure holds its size and nothin
             const large = Math.min(usable, layout.column) / text < textScale.sideBySideFrom
             if (!drawn) {
               // The figure is held over the scroll from here up, by one of the forms or by the large text's own.
-              const least = usable >= 432 ? 300 + button - 52 : 388 + button - 52
+              const least = usable >= 344 ? 280 + button - 52 : 388 + button - 52
               const fits = large && largeShares({ height }, textSizes(text, null), inset.bottom).left >= 44
               if (between >= least && !fits) {
                 expect({ window, large }).toEqual({ window, large: false })
@@ -133,9 +153,9 @@ test('in every window no key goes under 44, the figure holds its size and nothin
               continue
             }
             held += 1
-            const { form, gaps, keyHeight, figure, halves, riseTo } = drawn
+            const { form, gaps, keyHeight, figure, halves, narrow, riseTo } = drawn
             const ok =
-              keyHeight >= 44 &&
+              keyHeight >= (narrow ? 40 : 44) &&
               keyHeight <= 56 &&
               figure >= 48 &&
               figure <= 48 * Math.min(size, 2) + 1e-6 &&
@@ -145,8 +165,12 @@ test('in every window no key goes under 44, the figure holds its size and nothin
             const fits = halves
               ? halves.height + frame <= riseTo + 1e-6 &&
                 keys <= halves.height + 1e-6 &&
-                halves.keys >= 3 * 48 + 2 * space.sm &&
-                Math.min(usable - 48, 500) - 24 - halves.keys >= 200
+                (narrow
+                  ? halves.keys >= 3 * 44 + 2 * space.sm &&
+                    2 * halves.keys + 16 <= usable - 32 &&
+                    // The title, the figure and a target of what scrolls under them.
+                    18 * 1.2 * Math.min(size, 2.5) + gaps.figure + figure + 44 <= halves.height
+                  : halves.keys >= 3 * 48 + 2 * space.sm && Math.min(usable - 48, 500) - 24 - halves.keys >= 200)
               : figure + gaps.keys + keys + 44 + frame <= riseTo + 1e-6
             if (!ok || !fits) {
               throw new Error(JSON.stringify({ window, lines, drawn }))

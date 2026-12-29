@@ -34,6 +34,7 @@ import { Touch } from './Touch'
 import { useAnnounced } from '../hooks/useAnnounced'
 import {
   type AmountLines,
+  NARROW_GAP,
   UNDER_KEYPAD,
   availablePads,
   figureCap,
@@ -161,28 +162,50 @@ function useOverflowFlash(up: boolean) {
 
 // An error in Confirm's place. It fills the place and scrolls inside it, so however long it runs the
 // place keeps its height. `centred` is for a place that is Confirm's box alone, where the line stands on
-// the label it takes the place of.
+// the label it takes the place of. `narrow` is for Confirm in half of a narrow window: the place takes the
+// gaps around it, and a text that passes it at the default size steps down before it scrolls. Shrunk to fit
+// instead, a text of several lines can fall to the platform's floor (Amount.tsx).
 function ErrorOverConfirm({
   text,
   up,
   centred,
+  narrow,
 }: {
   text: string
   up: boolean
   centred: boolean
+  narrow: 'steps' | 'scrolls' | null
 }): React.JSX.Element {
   const { scroll, measured } = useOverflowFlash(up)
+  const steps = narrow === 'steps'
+  const [passed, setPassed] = useState(false)
+  const place = useRef({ box: 0, content: 0 })
+  const placed = (next: Partial<{ box: number; content: number }>) => {
+    place.current = { ...place.current, ...next }
+    measured(next)
+    if (steps && place.current.box > 0 && place.current.content > place.current.box) {
+      setPassed(true)
+    }
+  }
   return (
     <ScrollView
       ref={scroll}
       testID="amount-error"
-      style={[styles.overConfirm, centred && styles.overConfirmCentred]}
-      contentContainerStyle={[styles.errorContent, centred && styles.errorContentCentred]}
+      style={[
+        styles.overConfirm,
+        centred && styles.overConfirmCentred,
+        narrow !== null && styles.overConfirmNarrow,
+      ]}
+      contentContainerStyle={[
+        styles.errorContent,
+        centred && styles.errorContentCentred,
+        steps && styles.errorContentSteps,
+      ]}
       alwaysBounceVertical={false}
       persistentScrollbar
-      onLayout={event => measured({ box: event.nativeEvent.layout.height })}
-      onContentSizeChange={(_width, content) => measured({ content })}>
-      <Txt role="caption" tone="danger" accessibilityRole="alert" style={styles.error}>
+      onLayout={event => placed({ box: event.nativeEvent.layout.height })}
+      onContentSizeChange={(_width, content) => placed({ content })}>
+      <Txt role={steps && passed ? 'micro' : 'caption'} tone="danger" accessibilityRole="alert" style={styles.error}>
         {text}
       </Txt>
     </ScrollView>
@@ -670,8 +693,15 @@ export function AmountSheet(props: Props): React.JSX.Element {
   const padded = held && { paddingTop: pads.over, paddingBottom: pads.under }
 
   // The half with the keys stands at the end of the panel, over the room the other half leaves it.
-  const beside = halves && { marginEnd: halves.keys + space.xl }
-  const endHalf = halves && [styles.endHalf, { end: endSide, width: halves.keys }]
+  const narrow = held?.narrow
+  // A line that lands wraps in a narrow half, so nothing there stands in the middle of what it leaves over.
+  const spreads = halves !== null && !narrow
+  const beside =
+    halves &&
+    (narrow
+      ? { marginStart: -narrow.reach, marginEnd: halves.keys + NARROW_GAP - narrow.reach }
+      : { marginEnd: halves.keys + space.xl })
+  const endHalf = halves && [styles.endHalf, { end: endSide - (narrow?.reach ?? 0), width: halves.keys }]
   const keypad = (
     <AmountKeypad
       onKey={pressKey}
@@ -700,7 +730,7 @@ export function AmountSheet(props: Props): React.JSX.Element {
           accessibilityLabel={saysTitle ? `${heading}, ${figureSaid}` : undefined}
           // Each half's parts stay native views, or Android reads them by height, across the two.
           collapsable={halves ? false : undefined}
-          style={[styles.pinned, halves && styles.pinnedHalf, beside]}>
+          style={[styles.pinned, spreads && styles.pinnedHalf, beside]}>
           {titlePinned && header}
           {figure}
         </View>
@@ -711,7 +741,7 @@ export function AmountSheet(props: Props): React.JSX.Element {
       <ScrollView
         ref={scroll}
         style={[styles.scroll, held && !halves && { marginBottom: held.gaps.keys - space.lg }, beside]}
-        contentContainerStyle={halves ? styles.spread : undefined}
+        contentContainerStyle={spreads ? styles.spread : undefined}
         alwaysBounceVertical={held ? false : undefined}
         keyboardShouldPersistTaps="handled"
         persistentScrollbar={pins}
@@ -750,7 +780,7 @@ export function AmountSheet(props: Props): React.JSX.Element {
         )}
 
         {/* What the end half leaves over stands around the figure, half over it and half under its line. */}
-        {halves && <View style={styles.spare} />}
+        {spreads && <View style={styles.spare} />}
 
         {satsBtcToggle && (
           <View style={[styles.toggle, large && styles.toggleLarge, held && { marginTop: held.gaps.units }]}>
@@ -812,7 +842,7 @@ export function AmountSheet(props: Props): React.JSX.Element {
           <View
             testID="amount-keys"
             collapsable={halves ? false : undefined}
-            style={endHalf ? [endHalf, styles.endKeys] : { marginBottom: held.gaps.confirm - space.lg }}>
+            style={endHalf ? [endHalf, { top: SHEET_HANDLE.snug + (narrow?.overKeys ?? 0) }] : { marginBottom: held.gaps.confirm - space.lg }}>
             {keypad}
           </View>
         ) : (
@@ -831,7 +861,13 @@ export function AmountSheet(props: Props): React.JSX.Element {
           {confirmButton}
           {/* Keyed by the text, so a refusal that replaces another starts at its top and shows its bar. */}
           {shownError && (
-            <ErrorOverConfirm key={shownError} text={shownError} up={visible && shown} centred={held !== null} />
+            <ErrorOverConfirm
+              key={shownError}
+              text={shownError}
+              up={visible && shown}
+              centred={held !== null}
+              narrow={narrow ? (large ? 'scrolls' : 'steps') : null}
+            />
           )}
         </View>
       ) : (
@@ -874,9 +910,6 @@ const styles = StyleSheet.create({
   },
   endHalf: {
     position: 'absolute',
-  },
-  endKeys: {
-    top: SHEET_HANDLE.snug,
   },
   header: {
     flexDirection: 'row',
@@ -961,6 +994,15 @@ const styles = StyleSheet.create({
   overConfirmCentred: {
     top: -space.xs,
     bottom: -space.xs,
+  },
+  overConfirmNarrow: {
+    top: -space.sm,
+    bottom: -space.sm,
+  },
+  // No bar is drawn over a text that fits, so it takes the whole width.
+  errorContentSteps: {
+    paddingStart: 0,
+    paddingEnd: 0,
   },
   comment: {
     marginTop: space.sm,

@@ -189,9 +189,12 @@ test('no figure of money is taller than its box in any form, and no key or Confi
             forms[form] = (forms[form] ?? 0) + 1
             if (amount) {
               expect({ ...where, ...holds(amount.figure) }).toEqual({ ...where, ...kept })
-              expect(amount.keyHeight).toBeGreaterThanOrEqual(44)
+              // A row drawn under 44 is pressed at 44, which takes the rest out of the 8 between rows.
+              const short = Math.max(0, 44 - amount.keyHeight)
+              expect(short).toBeLessThanOrEqual(amount.narrow ? 4 : 0)
               const { height: tall } = amount.halves ?? { height: Infinity }
-              expect(tall - 4 * amount.keyHeight - 24 - amount.gaps.confirm).toBeGreaterThanOrEqual(hand.confirm - 0.1)
+              const keys = 4 * (amount.keyHeight + short) + 3 * (8 - short)
+              expect(tall - keys - amount.gaps.confirm).toBeGreaterThanOrEqual(hand.confirm - 0.1)
             }
           }
           const charge = chargeIn(window, sizes)

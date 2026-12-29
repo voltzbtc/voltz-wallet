@@ -1,7 +1,8 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { Keyboard, Platform, Text, TextInput } from 'react-native'
-import '../src/i18n'
+import { Keyboard, Platform, ScrollView, StyleSheet, Text, TextInput } from 'react-native'
+import i18n from '../src/i18n'
+import { LANGUAGES } from '../src/i18n/languages'
 import { AmountSheet } from '../src/components/AmountSheet'
 import { EntryFigure } from '../src/components/EntryFigure'
 import { GradientButton } from '../src/components/GradientButton'
@@ -21,6 +22,8 @@ const CLOSE: Window = { width: 360, height: 720, top: 24, bottom: 48 }
 const LEAST: Window = { width: 360, height: 640, top: 24, bottom: 48 }
 const SHORTEST: Window = { width: 320, height: 480, top: 24, bottom: 48 }
 const HALVES: Window = { width: 891, height: 411, top: 24, bottom: 48 }
+const NARROW: Window = { width: 360, height: 385, top: 24 }
+const NARROWEST: Window = { width: 344, height: 280 }
 const PHONE: Window = { width: 390, height: 844, top: 47, bottom: 34 }
 const FORMS: [string, Window][] = [
   ['close', CLOSE],
@@ -33,6 +36,10 @@ const FORMS: [string, Window][] = [
   ['least', LEAST],
   ['least, its title in the scroll', SHORTEST],
   ['least, text at 200%', { ...SHORTEST, text: 2 }],
+  ['narrow halves, half a phone', NARROW],
+  ['narrow halves, their keys at the least', NARROWEST],
+  ['narrow halves, text at 200%', { ...NARROW, text: 2 }],
+  ['narrow halves, a small phone lying down', { width: 640, height: 360, top: 24, bottom: 48 }],
 ]
 
 type SheetProps = React.ComponentProps<typeof AmountSheet>
@@ -145,7 +152,7 @@ describe.each(FORMS)('%s', (name, window) => {
     const tree = mount(window, late)
     const empty = still(tree, window)
     expect(empty.keys).toHaveLength(11)
-    empty.keys.forEach(([from, to]) => expect(to! - from!).toBeGreaterThanOrEqual(44))
+    empty.keys.forEach(([from, to]) => expect(to! - from!).toBeGreaterThanOrEqual(44 - 1e-6))
     expect(empty.confirm[1]! - empty.confirm[0]!).toBeGreaterThanOrEqual(52)
     const same = () => expect(still(tree, window)).toEqual(empty)
     await type(tree, '1')
@@ -356,7 +363,7 @@ test('at 360 by 720 the sheet shows all it says at once, and at 360 by 640 too',
 
 // At one text size, since the app mounts every field again when that changes (TextInput in Text.tsx).
 test.each([1, 1.3, 2])("the note's field is one element in every form, with its text and its keyboard, text at %s", text => {
-  const windows = [PHONE, CLOSE, HALVES, LEAST, SHORTEST, HALVES, PHONE, ...FORMS.map(([, window]) => window), PHONE]
+  const windows = [PHONE, NARROW, PHONE, CLOSE, HALVES, LEAST, SHORTEST, NARROW, HALVES, PHONE, ...FORMS.map(([, window]) => window), PHONE]
   const walk = windows.map(window => ({ ...window, text }))
   const tree = mount(walk[0]!)
   const field = tree.root.findByType(TextInput).instance
@@ -387,6 +394,147 @@ test('each part of the two halves is a native view, so a screen reader ends one 
   const beside = (frame: Frame) => Object.assign({}, ...[frame.node.props.style].flat(9)).marginEnd
   expect(beside(byId(frames, 'amount-pinned'))).toBe(width + 24)
   expect(beside(scrollOf(frames))).toBe(width + 24)
+})
+
+test('the narrow halves stand 16 from each side with 16 between, and the keys stand on Confirm', () => {
+  for (const [window, width] of [
+    [NARROW, 156],
+    [NARROWEST, 148],
+    // A bar at the side is cleared by both.
+    [{ ...NARROW, width: 408, right: 48 }, 156],
+  ] as const) {
+    const tree = mount(window)
+    const frames = at(tree, window)
+    const style = (id: string) => StyleSheet.flatten(byId(frames, id).node.props.style)
+    const bar = 'right' in window ? 48 : 0
+    for (const { node } of [byId(frames, 'amount-pinned'), scrollOf(frames)]) {
+      // Past the sheet's own 24 by 8.
+      expect(StyleSheet.flatten(node.props.style)).toMatchObject({ marginStart: -8, marginEnd: width + 8 })
+    }
+    expect(style('amount-keys')).toMatchObject({ end: bar + 16, width })
+    expect(style('confirm-place')).toMatchObject({ end: bar + 16, width })
+    expect(confirmFrame(frames).from - byId(frames, 'amount-keys').to).toBeCloseTo(8, 6)
+    expect(panel(frames).to).toBeCloseTo(window.height - (window.top ?? 0), 6)
+    expect(confirmFrame(frames).to).toBeCloseTo(panel(frames).to - 8, 6)
+    ReactTestRenderer.act(() => tree.unmount())
+  }
+})
+
+const refused = (tree: Tree) => tree.root.findAll(node => node.type === Text && node.props.accessibilityRole === 'alert')[0]!
+const saidAt = (tree: Tree) => StyleSheet.flatten(refused(tree).props.style).fontSize
+const errorBox = (tree: Tree) =>
+  tree.root.findAll(node => node.type === ScrollView && node.props.testID === 'amount-error')[0]!
+const lay = (tree: Tree, box: number, content: number) =>
+  ReactTestRenderer.act(() => {
+    errorBox(tree).props.onLayout({ nativeEvent: { layout: { height: box } } })
+    errorBox(tree).props.onContentSizeChange(156, content)
+  })
+
+test('the figure of a narrow half stands under its title, however much the lines under it take', () => {
+  for (const window of [NARROW, NARROWEST]) {
+    const stands = (Object.keys(AMOUNT_CALLERS) as AmountCaller[]).map(caller => {
+      const tree = mount(window, {}, caller)
+      const frames = at(tree, window)
+      const pinned = byId(frames, 'amount-pinned')
+      const answer = [span(pinned), span(only(texts(under(frames, pinned)).filter(frame => /\u00A0/.test(wordsOf(frame.node)))))]
+      expect(scrollOf(frames).from).toBeCloseTo(pinned.to, 6)
+      ReactTestRenderer.act(() => tree.unmount())
+      return answer
+    })
+    stands.forEach(answer => expect(answer).toEqual(stands[0]))
+  }
+})
+
+test('a refusal that passes its place in a narrow half steps down once, and only there and at the default text', async () => {
+  for (const [window, stepped] of [
+    [NARROW, 11],
+    [{ ...NARROW, text: 2 }, 14],
+    [HALVES, 14],
+    [LEAST, 14],
+  ] as [Window, number][]) {
+    const tree = mount(window)
+    await type(tree, '999999')
+    lay(tree, 68, 68)
+    expect(saidAt(tree)).toBe(14)
+    lay(tree, 68, 80)
+    expect(saidAt(tree)).toBe(stepped)
+    // Shrunk to a number of lines, a text can fall to the platform's floor.
+    expect(refused(tree).props.adjustsFontSizeToFit).toBeUndefined()
+    ReactTestRenderer.act(() => tree.unmount())
+  }
+})
+
+// How wide each kind of letter is drawn, in shares of the type's size. An average of each script, set so that no
+// refusal comes out narrower than San Francisco draws it, the wider of the two systems' faces.
+const WIDE: [RegExp, number][] = [
+  [/[\u200B-\u200F\u2066-\u2069\u0300-\u036F\u0591-\u05C7\u064B-\u0652\u0E31\u0E34-\u0E3A\u0E47-\u0E4E\u093C\u0941-\u094D]/, 0],
+  [/[\s.,:;!()'|\-~،।]/, 0.32],
+  [/[0-9]/, 0.68],
+  [/[\u3000-\u30FF\u3400-\u9FFF\uFF00-\uFFEF\uAC00-\uD7AF]/, 1.05],
+  [/[A-Z]/, 0.75],
+  [/[\u0400-\u04FF]/, 0.65],
+  [/./, 0.6],
+]
+const widthOf = (text: string, size: number) =>
+  [...text].reduce((sum, letter) => sum + WIDE.find(([kind]) => kind.test(letter))![1] * size, 0)
+// Lines as a paragraph breaks them: at spaces, and between any two letters of a script written without them.
+function linesOf(text: string, size: number, room: number): number {
+  const words = text.split(/(?<= )|(?<=[\u0E00-\u0E7F\u3000-\u30FF\u3400-\u9FFF\uFF00-\uFFEF])/u)
+  let lines = 1
+  let taken = 0
+  for (const word of words) {
+    const wide = widthOf(word.trimEnd(), size)
+    if (taken > 0 && taken + wide > room) {
+      lines += 1
+      taken = 0
+    }
+    lines += Math.max(0, Math.ceil(wide / room) - 1)
+    taken += widthOf(word, size)
+  }
+  return lines
+}
+
+test('every refusal of the sheet is read whole in the narrowest half, in every language', async () => {
+  const limits = { min: 1, max: 1_000_000 }
+  const free = { available: undefined, onUseAll: undefined }
+  const cases: [object, AmountCaller, string][] = [
+    [{}, 'Send', '100001'],
+    [{ ...free, ...limits }, 'Send', '0'],
+    [{ ...free, ...limits }, 'Send', '1000001'],
+    [{ ...free, ...limits, initialDenom: 'btc' }, 'Send', '1'],
+    [{ ...free, ...limits, initialDenom: 'fiat' }, 'Send', '1000000'],
+    [{ ...free, min: 1000, max: undefined }, 'Send', '1'],
+    [{ ...free, min: undefined }, 'Send', '1000001'],
+    [{ tokenBounds: { decimals: 6, min: 1_000_000n, max: 1_000_000_000_000n } }, 'Convert', '1000001'],
+    [{ tokenBounds: { decimals: 6, min: 1_000_000n } }, 'Convert', '0'],
+    [{ tokenBounds: { decimals: 6, min: 12_345_678n } }, 'Convert', '1'],
+  ]
+  const language = i18n.language
+  const told: string[] = []
+  for (const { code } of LANGUAGES) {
+    await ReactTestRenderer.act(async () => {
+      await i18n.changeLanguage(code)
+    })
+    for (const [props, caller, entry] of cases) {
+      const tree = mount(NARROWEST, props, caller)
+      await type(tree, entry)
+      const button = confirm(tree)
+      await ReactTestRenderer.act(async () => (button.props.disabled ? undefined : button.props.onPress()))
+      const text = refusal(tree)!
+      expect(typeof text).toBe('string')
+      told.push(text)
+      // Three lines of 20 in Confirm's 52 and the 8 on each side of it, or four of 16.
+      const room = 148
+      if (linesOf(text, 14, room) * 20 > 68 && linesOf(text, 11, room) * 16 > 68) {
+        throw new Error(`${code}: ${text}`)
+      }
+      ReactTestRenderer.act(() => tree.unmount())
+    }
+  }
+  await ReactTestRenderer.act(async () => {
+    await i18n.changeLanguage(language)
+  })
+  expect(told).toHaveLength(LANGUAGES.length * cases.length)
 })
 
 test('the figure takes the line held for it in every form but the own one', () => {

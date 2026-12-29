@@ -1,5 +1,5 @@
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { AMOUNT_KEYPAD, keypadHeight, keypadRowIn } from '../components/AmountKeypad'
+import { AMOUNT_KEYPAD, LOW_KEYPAD, keypadHeight, keypadRowIn, lowKeypadRowIn } from '../components/AmountKeypad'
 import { sheetFrame, sheetRoom } from '../components/Sheet'
 import { useTextSizes } from '../components/Text'
 import { atLeastDefault, type TextSizes } from '../textSize'
@@ -75,10 +75,19 @@ const GAPS = {
     confirm: space.sm,
     under: space.sm,
   },
+  narrow: {
+    figure: space.sm,
+    conversion: space.xs,
+    units: space.sm,
+    keys: 0,
+    confirm: space.sm,
+    under: space.sm,
+  },
 } as const satisfies Record<string, Gaps>
 
 // The figure stands over what scrolls in each of these. `close` closes the gaps of the column, `halves`
-// stands the keys and Confirm beside the rest, and `least` leaves all but the figure to the scroll.
+// stands the keys and Confirm beside the rest, `least` leaves all but the figure to the scroll, and `narrow`
+// is the two halves with closer margins and lower keys, for a window where no column fits.
 export type HeldAmount = {
   form: keyof typeof GAPS
   gaps: Gaps
@@ -91,6 +100,9 @@ export type HeldAmount = {
   riseTo: number
   // Of the two halves: the height they share and the width of the one with the keys.
   halves: { height: number; keys: number } | null
+  // Of `narrow`: how far the halves pass the sheet's own margins on each side, and the space over the keys, which
+  // stand on Confirm.
+  narrow?: { reach: number; overKeys: number }
 }
 
 // `null` is the sheet's own form: a column at 90% of the window whose keys give up height first, and
@@ -211,6 +223,33 @@ export function largeShares({ height }: { height: number }, sizes: TextSizes, bo
   }
 }
 
+// The figure beside the keys where it has no room over them. The panel takes all the window leaves, and the half
+// that asks has room for the title, the figure and a target of what scrolls at any text size.
+function narrowLayout({ height, top, bottom, usable }: AmountRoom, figure: number, button: number): AmountLayout {
+  const gaps = GAPS.narrow
+  const riseTo = height - top
+  const half = narrowHalf(usable)
+  const whole = riseTo - sheetFrame(bottom, gaps.under)
+  const keys = whole - gaps.confirm - button
+  if (half === null || keys < LOW_KEYPAD) {
+    return null
+  }
+  const keyHeight = lowKeypadRowIn(keys)
+  return {
+    form: 'narrow',
+    gaps,
+    keyHeight,
+    figure,
+    titleHeld: true,
+    riseTo,
+    halves: { height: whole, keys: half },
+    narrow: {
+      reach: (2 * half + NARROW_GAP - Math.min(usable - 2 * space.xl, layout.step)) / 2,
+      overKeys: keys - keypadHeight(keyHeight),
+    },
+  }
+}
+
 export function amountLayout(room: AmountRoom): AmountLayout {
   const { height, top, bottom, usable, large, lines } = room
   // A text size under the default draws less than this holds for it.
@@ -273,7 +312,7 @@ export function amountLayout(room: AmountRoom): AmountLayout {
     riseTo - sheetFrame(bottom, gaps.under) - gaps.keys - AMOUNT_KEYPAD.floor - gaps.confirm - button
   const titleHeld = left - heading - gaps.figure - figure >= touch.min
   if (!titleHeld && left < font.leading.display + touch.min) {
-    return null
+    return narrowLayout(room, figure, button)
   }
   return {
     form: 'least',
