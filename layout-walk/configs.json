@@ -25,16 +25,16 @@
   ],
   "only": {
     "configs": [
-      "android-phone",
       "android-narrow",
-      "android-phone-font-1.3-tall",
       "android-narrow-font-1.3"
     ],
     "screens": [
       "send-fr-note",
-      "send-fr-note-narrowed",
+      "send-fr-note-reader-on",
+      "send-fr-note-reader-off",
       "contact-edit-it",
-      "contact-edit-it-narrowed"
+      "contact-edit-it-reader-on",
+      "contact-edit-it-reader-off"
     ]
   },
   "devices": {

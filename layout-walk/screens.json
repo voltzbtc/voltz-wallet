@@ -1710,7 +1710,7 @@
       ],
       "expect": [
         {
-          "text": "प्राप्तकर्ता"
+          "text": "Confirmer"
         }
       ],
       "lang": "fr",
@@ -1736,7 +1736,7 @@
         },
         {
           "await": {
-            "text": "प्राप्तकर्ता"
+            "text": "Confirmer"
           }
         },
         {
@@ -1748,7 +1748,7 @@
       ],
       "expect": [
         {
-          "text": "प्राप्तकर्ता"
+          "text": "Confirmer"
         }
       ],
       "lang": "fr",
@@ -1809,6 +1809,131 @@
             320,
             914
           ]
+        }
+      ]
+    },
+    {
+      "name": "send-fr-note-reader-on",
+      "platforms": [
+        "android"
+      ],
+      "boot": "app",
+      "open": {
+        "route": "Send",
+        "params": {
+          "destination": "alice@example.com"
+        }
+      },
+      "steps": [
+        {
+          "await": {
+            "key": "receive.confirmAmount"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "text": "Confirmer"
+        }
+      ],
+      "lang": "fr",
+      "currency": "EUR",
+      "readerOff": true
+    },
+    {
+      "name": "send-fr-note-reader-off",
+      "platforms": [
+        "android"
+      ],
+      "boot": "app",
+      "open": {
+        "route": "Send",
+        "params": {
+          "destination": "alice@example.com"
+        }
+      },
+      "steps": [
+        {
+          "await": {
+            "key": "receive.confirmAmount"
+          }
+        },
+        {
+          "await": {
+            "text": "Confirmer"
+          }
+        },
+        {
+          "wait": 14
+        }
+      ],
+      "expect": [
+        {
+          "text": "Confirmer"
+        }
+      ],
+      "lang": "fr",
+      "currency": "EUR",
+      "readerOff": true
+    },
+    {
+      "name": "contact-edit-it-reader-on",
+      "boot": "app",
+      "open": {
+        "route": "ContactEdit",
+        "params": {
+          "contact": {
+            "id": "walk-contact-1",
+            "name": "Alice Moreau",
+            "address": "alice@example.com"
+          }
+        }
+      },
+      "expect": [
+        {
+          "key": "contacts.remove"
+        }
+      ],
+      "lang": "it",
+      "currency": "EUR",
+      "platforms": [
+        "android"
+      ],
+      "readerOff": true,
+      "steps": []
+    },
+    {
+      "name": "contact-edit-it-reader-off",
+      "boot": "app",
+      "open": {
+        "route": "ContactEdit",
+        "params": {
+          "contact": {
+            "id": "walk-contact-1",
+            "name": "Alice Moreau",
+            "address": "alice@example.com"
+          }
+        }
+      },
+      "expect": [
+        {
+          "key": "contacts.remove"
+        }
+      ],
+      "lang": "it",
+      "currency": "EUR",
+      "platforms": [
+        "android"
+      ],
+      "readerOff": true,
+      "steps": [
+        {
+          "await": {
+            "key": "contacts.remove"
+          }
+        },
+        {
+          "wait": 14
         }
       ]
     }

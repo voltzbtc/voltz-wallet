@@ -51,6 +51,7 @@ export function screensFor(platform, config) {
         scroll: step.scroll,
         times: step.times,
         dp: step.dp,
+        wait: step.wait,
         from: step.from,
         to: step.to,
       })),

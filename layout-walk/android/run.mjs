@@ -115,6 +115,9 @@ async function shoot(screen, dir, size, config) {
       shell('wm', 'size', step.dp.map(dp => Math.round((dp * config.density) / 160)).join('x'))
       await sleep(2500)
     }
+    if (step.wait) {
+      await sleep(step.wait * 1000)
+    }
     if (step.waitFor && !(await waitFor(step.waitFor, 25))) {
       problems.push(`waited for "${step.waitFor}" and it never came`)
     }
