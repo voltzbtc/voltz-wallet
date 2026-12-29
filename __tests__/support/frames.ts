@@ -63,7 +63,10 @@ export function framesOf(tree: ReactTestRenderer.ReactTestRenderer, fontScale: n
     if (isScroll(node)) {
       const content = flowing(node)[0]
       if (content) {
-        const fills = number((node.props.contentContainerStyle as Style | undefined)?.flexGrow) > 0
+        // The mocked scroll draws its content without the style it is given for it.
+        const inside = (StyleSheet.flatten(node.props.contentContainerStyle) ?? {}) as Style
+        content.props.style = [content.props.style, inside]
+        const fills = number(inside.flexGrow) > 0
         const own = natural(content, fontScale)
         place(content, from, fills ? Math.max(own, height) : own, frame, end)
       }
