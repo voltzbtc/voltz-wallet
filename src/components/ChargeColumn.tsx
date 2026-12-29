@@ -75,11 +75,13 @@ export function ChargeColumn({
   )
 }
 
-// The one line under the figure, whose height stands whether it says anything or not.
+// The one line under the figure, whose height stands whether it says anything or not. What it says is laid over the
+// box and measured by its width alone, since Android rounds a line up to a whole pixel, and one held to the box it
+// passes falls to the platform's floor.
 export function ChargeLine({ height, children }: { height: number; children: React.ReactNode }): React.JSX.Element {
   return (
-    <View testID="charge-line" style={[styles.line, { height }]}>
-      {children}
+    <View testID="charge-line" style={{ height }}>
+      <View style={styles.said}>{children}</View>
     </View>
   )
 }
@@ -109,8 +111,10 @@ const styles = StyleSheet.create({
   figure: {
     marginTop: space.xs,
   },
-  line: {
-    justifyContent: 'center',
+  said: {
+    position: 'absolute',
+    start: 0,
+    end: 0,
   },
   paid: {
     flexDirection: 'row',
