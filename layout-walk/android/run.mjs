@@ -184,7 +184,14 @@ async function walk(config) {
     name: config.name, platform: 'android', device: 'emulator', runtime: `API ${shell('getprop', 'ro.build.version.sdk').trim()}`,
     dp: config.dp, density: config.density, fontScale: config.fontScale ?? 1, metrics: null, notes: [], shots: [],
   }
-  if (await waitFor('WALK-METRICS', 60)) {
+  // An older system can bring its launcher back over the first app it is asked for after it starts.
+  let drew = await waitFor('WALK-METRICS', 60)
+  if (!drew) {
+    report.notes.push(`the first launch drew nothing, ${whyGone(join(dir, 'metrics.log'))}`)
+    launch('metrics')
+    drew = await waitFor('WALK-METRICS', 60)
+  }
+  if (drew) {
     report.metrics = metricsIn(tree()?.flatMap(node => node.texts).find(t => t.includes('WALK-METRICS')))
   }
   if (!report.metrics) {
