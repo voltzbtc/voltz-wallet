@@ -4,7 +4,10 @@ import {
   codeIn,
   codeLeast,
   LEAST_CODE_MARGIN,
+  halvesGap,
+  overCharge,
   stepStart,
+  toldLines,
   type ChargeHalves,
   type ChargeLeast,
   type ChargeRoom,
@@ -26,9 +29,9 @@ const roomOf = ({ width, height, top = 24, bottom = 48, side = 0, text = 1 }: Gi
   large: Math.min(width - side, 600) / text < textScale.sideBySideFrom,
 })
 const at = (given: Given) => chargeLayout(roomOf(given))
-const halvesAt = (given: Given): ChargeHalves => {
+const halvesAt = (given: Given, form: ChargeHalves['form'] = 'halves'): ChargeHalves => {
   const found = at(given)
-  expect(found?.form).toBe('halves')
+  expect(found?.form).toBe(form)
   return found as ChargeHalves
 }
 const wideAt = (given: Given): ChargeWide => {
@@ -79,7 +82,22 @@ describe('which form stands', () => {
   })
 
   test.each([
-    ['too low for keys over Charge, at twice the text size', { width: 800, height: 360, text: 2 }],
+    ['half a phone of 360 by 780', { width: 360, height: 385, bottom: 0 }],
+    ['half one of 360 by 640', { width: 360, height: 315, bottom: 0 }],
+    ['the lower half of one of 360 by 800', { width: 360, height: 395, top: 0 }],
+    ['one point short of the figure over a scroll', { width: 360, height: 363 + 72 }],
+    ['the least height', { width: 360, height: 264 + 72 }],
+    ['the least width', { width: 344, height: 385, bottom: 0 }],
+    ['a phone lying down beside another app', { width: 422, height: 360, bottom: 24 }],
+    ['a window too low for the halves of a phone lying down', { width: 800, height: 347 }],
+    ['the same at twice the text size', { width: 800, height: 360, text: 2 }],
+  ] satisfies [string, Given][])('%s stands in two narrow halves', (_, given) => {
+    expect(at(given)?.form).toBe('narrow')
+  })
+
+  test.each([
+    ['one point lower than the narrow halves', { width: 360, height: 263 + 72 }],
+    ['one point narrower than them', { width: 343, height: 385, bottom: 0 }],
     ['a split screen lying down', { width: 480, height: 320 }],
     ['a strip', { width: 320, height: 300 }],
   ] satisfies [string, Given][])('%s has room for no other, and keeps the screen’s own', (_, given) => {
@@ -181,7 +199,7 @@ describe('two halves', () => {
     expect(halvesAt({ width: 800, height: 360, bottom: 24 }).keyHeight).toBe(53)
     expect(halvesAt({ width: 720, height: 360 }).keyHeight).toBe(47)
     expect(halvesAt({ width: 720, height: 348 }).keyHeight).toBe(44)
-    expect(at({ width: 720, height: 347 })).toBeNull()
+    expect(at({ width: 720, height: 347 })?.form).toBe('narrow')
   })
 
   test.each([
@@ -233,6 +251,58 @@ describe('two halves', () => {
   })
 })
 
+describe('two narrow halves', () => {
+  // Between the bars 361 and 291, as half a phone of 360 by 780 and of 360 by 640 leaves them.
+  test('at 360 by 385 each part has the measure it was drawn with', () => {
+    const half = halvesAt({ width: 360, height: 385, bottom: 0 }, 'narrow')
+    expect(half).toMatchObject({
+      height: 353,
+      before: 16,
+      start: 156,
+      keys: 156,
+      keyHeight: 56,
+      header: 88,
+      stacked: true,
+      end: { width: 212, height: 353, start: 100 },
+    })
+    expect([halvesGap(half), overCharge(half)]).toEqual([16, 8])
+    expect(amountStart(half)).toEqual({ air: 68.5, figure: 48, headerHeld: true, joined: false })
+    expect(codeIn(half.end.width, MODULES)).toEqual({ size: 180, margin: 16 })
+  })
+
+  test('at 360 by 315 a row of keys has 47.75, and at the least height 40', () => {
+    expect(halvesAt({ width: 360, height: 315, bottom: 0 }, 'narrow').keyHeight).toBe(47.75)
+    expect(halvesAt({ width: 360, height: 264 + 72 }, 'narrow').keyHeight).toBe(40)
+  })
+
+  test('the figure stands in the middle, and higher only by what three lines of a refusal need', () => {
+    const under = (given: Given) => {
+      const half = halvesAt(given, 'narrow')
+      const start = amountStart(half)
+      return { ...start, lines: toldLines(half, start) }
+    }
+    expect(under({ width: 360, height: 385, bottom: 0 })).toMatchObject({ air: 68.5, lines: 4 })
+    expect(under({ width: 360, height: 315, bottom: 0 })).toMatchObject({ air: 27, lines: 3 })
+    expect(under({ width: 360, height: 264 + 72 })).toMatchObject({ air: 0, lines: 3, headerHeld: true })
+    // Larger, the header gives them the height, and last the figure.
+    expect(under({ width: 360, height: 265 + 72, text: 1.3 })).toMatchObject({ figure: 48 * 1.3, headerHeld: false })
+    const doubled = under({ width: 360, height: 279 + 72, text: 2 })
+    expect(doubled).toMatchObject({ headerHeld: false, lines: 3 })
+    expect(doubled.figure).toBeLessThan(96)
+    expect(doubled.figure).toBeGreaterThan(font.leading.display)
+  })
+
+  test('after the amount the figure has one point, over a code with one button or two', () => {
+    const half = halvesAt({ width: 360, height: 385, bottom: 0 }, 'narrow')
+    expect(stepStart(half, 84, 1)).toEqual({ air: 34.5, figure: 48, headerHeld: true, joined: false })
+    expect(stepStart(half, 84, 2)).toEqual({ air: 34.5, figure: 48, headerHeld: true, joined: false })
+    // At the lowest one of two buttons scrolls, and the last is over the bottom edge.
+    const low = halvesAt({ width: 360, height: 264 + 72 }, 'narrow')
+    expect(stepStart(low, 84, 1)).toEqual({ air: 0, figure: 48, headerHeld: true, joined: false })
+    expect(stepStart(low, 84, 2)).toEqual({ air: 0, figure: 48, headerHeld: true, joined: true })
+  })
+})
+
 describe('the least', () => {
   test('at 320 by 480 the figure is whole over a scroll of 44', () => {
     const { sizes, ...least } = at({ width: 320, height: 480 }) as ChargeLeast
@@ -259,6 +329,12 @@ describe('the least', () => {
   })
 })
 
+// The space the two halves keep at their sides and between them, over Charge, under it, and over the keys.
+const SPACES = {
+  halves: { gap: space.xl, charge: space.md, under: space.md, keys: 0, row: touch.min },
+  narrow: { gap: space.lg, charge: space.sm, under: space.sm, keys: space.sm, row: 40 },
+}
+
 // Every window from 320 by 300 to 1000 by 700, with the bars a phone draws and its text from 1 to 3.5.
 test('in every window a form keeps its keys, its figure, its code and its last button', () => {
   const bars = [
@@ -269,7 +345,7 @@ test('in every window a form keeps its keys, its figure, its code and its last b
     { top: 59, bottom: 34 },
     { top: 0, bottom: 0 },
   ]
-  const counts = { own: 0, wide: 0, halves: 0, least: 0 }
+  const counts = { own: 0, wide: 0, halves: 0, least: 0, narrow: 0 }
   for (const bar of bars) {
     for (const text of [1, 1.15, 1.3, 1.6, 2, 3.5]) {
       for (let width = 320; width <= 1000; width += 17) {
@@ -328,18 +404,22 @@ test('in every window a form keeps its keys, its figure, its code and its last b
             continue
           }
           const { end, before, start, keys, keyHeight, height: tall } = found
+          const { gap: apart, ...over } = SPACES[found.form]
+          // What is pressed of a row keeps 44, out of the space between two.
+          const rows = 4 * Math.max(touch.min, keyHeight) + 3 * (space.sm - Math.max(0, touch.min - keyHeight))
+          const counted = found.form === 'narrow' ? [1, 2] : [1, 2, 3]
           const code = codeIn(Math.min(end.width, end.height), MODULES)
           const wrong = {
             // Both halves inside the gutters, and the filled one off the top of the glass.
-            wide: before + end.start + space.xl + end.width > usable - space.xl + 1e-6,
-            keysWide: before + start + space.xl + keys > usable - space.xl + 1e-6 || (keys - 2 * space.sm) / 3 < touch.min,
-            tall: tall > between || bar.top + between - space.md - end.height < space.md - 1e-6,
-            keysTall: 4 * keyHeight + 3 * space.sm + space.md + button > tall + 1e-6 || keyHeight < touch.min,
+            wide: before < apart || end.start < 84 || before + end.start + apart + end.width > usable - apart + 1e-6,
+            keysWide: before + start + apart + keys > usable - apart + 1e-6 || (keys - 2 * space.sm) / 3 < touch.min,
+            tall: tall > between || bar.top + between - over.under - end.height < space.md - 1e-6,
+            keysTall: over.keys + rows + over.charge + button > tall + 1e-6 || keyHeight < over.row,
             code: code.size < 180 || code.margin < (4 * code.size) / MODULES,
           }
           const steps = [
             [amountStart(found), space.xs + line(sizes), 1, selector(sizes), space.sm] as const,
-            ...[1, 2, 3].flatMap(count =>
+            ...counted.flatMap(count =>
               [0, space.xs + line(sizes), 400].map(
                 words => [stepStart(found, words, count), words, count, button, space.md] as const,
               ),

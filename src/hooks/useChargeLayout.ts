@@ -1,10 +1,19 @@
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { AMOUNT_KEYPAD, keypadHeight, keypadRowIn } from '../components/AmountKeypad'
+import { AMOUNT_KEYPAD, keypadHeight, keypadRowIn, LOW_KEYPAD, lowKeypadRowIn } from '../components/AmountKeypad'
 import { RECEIVE_QR_SIZE } from '../components/receiveStyles'
 import { useTextSizes } from '../components/Text'
 import { atLeastDefault, type TextSizes } from '../textSize'
 import { font, layout, rhythm, space, textScale, touch } from '../theme'
-import { ASKED_LEAST, PAIR_LEAST, confirm, figureBox, line, selector } from './useAmountLayout'
+import {
+  ASKED_LEAST,
+  confirm,
+  figureBox,
+  line,
+  NARROW_GAP,
+  narrowHalf,
+  PAIR_LEAST,
+  selector,
+} from './useAmountLayout'
 import { useSideBySide } from './useSideBySide'
 import { paneContent, panes, useWindowLayout, type Panes, type WindowLayout } from './useWindowLayout'
 
@@ -17,8 +26,15 @@ import { paneContent, panes, useWindowLayout, type Panes, type WindowLayout } fr
 // The growth of body text from which the header of a half stands in two rows, where a title and Exit no
 // longer share the width of one.
 const STACKED_FROM = 1.2
-// The most buttons a step stands under its figure, Paid's: Print, Send and New charge.
-const MOST_BUTTONS = 3
+// How two halves stand apart. `gap` is the margin at each side and the space between them, `keys` is over the
+// keypad, `charge` over Charge, and `under` over the window's inset. `buttons` is the most a step stands under its
+// figure: Print, Send and New charge, and two in the narrow halves, which leave Paid to one column.
+const HALVES = {
+  halves: { gap: space.xl, keys: 0, charge: space.md, under: space.md, buttons: 3 },
+  narrow: { gap: NARROW_GAP, keys: space.sm, charge: space.sm, under: space.sm, buttons: 2 },
+} as const
+// The lines the longest refusal takes in the narrowest half at the default text size.
+const REFUSED_LINES = 3
 // The white round a code, in its own modules, that a reader needs to find it (ISO/IEC 18004).
 const QUIET = 4
 const MARGINS = [space.md, space.lg, space.xl, space.xxl]
@@ -58,8 +74,11 @@ export type ChargeWide = Sides & {
 }
 
 // Its end half grows from the edge the keys have, and a receipt takes nothing from the start half.
+//
+// `narrow` is the same two halves with closer measures, for a window too low for its keys over Charge under a
+// figure. It has the amount and the code, and Paid and the receipt have a column there.
 export type ChargeHalves = Sides & {
-  form: 'halves'
+  form: keyof typeof HALVES
   // The header of the start half, its title and Exit in one row or in two.
   header: number
   stacked: boolean
@@ -145,9 +164,8 @@ export function chargeLayout(room: ChargeRoom): ChargeLayout {
   }
 
   const content = Math.min(usable - 2 * space.xl, layout.step)
-  const tall = between - space.md
-  if (content >= PAIR_LEAST && tall >= AMOUNT_KEYPAD.floor + space.md + button) {
-    return halves(room, content, tall, sizes)
+  if (content >= PAIR_LEAST && between >= AMOUNT_KEYPAD.floor + space.md + button + space.md) {
+    return halves(room, 'halves', Math.max(ASKED_LEAST, (content - space.xl) / 2), sizes)
   }
 
   // The figure over a scroll, and the keys at their floor over Charge.
@@ -156,7 +174,10 @@ export function chargeLayout(room: ChargeRoom): ChargeLayout {
   const figure = figureBox(sizes)
   const headerHeld = left - header - figure >= touch.min
   if (!headerHeld && left < font.leading.display + touch.min) {
-    return null
+    const half = narrowHalf(usable)
+    return half !== null && between >= space.sm + LOW_KEYPAD + space.sm + button + space.sm
+      ? halves(room, 'narrow', half, sizes)
+      : null
   }
   const words = space.xs + line(sizes) + space.sm + selector(sizes)
   return {
@@ -206,26 +227,34 @@ function wide({ page, bottom }: ChargeRoom, split: Panes, stage: number, sizes: 
   }
 }
 
-function halves({ page, top }: ChargeRoom, content: number, height: number, sizes: TextSizes): ChargeHalves {
+function halves(
+  { page, top, bottom }: ChargeRoom,
+  form: keyof typeof HALVES,
+  start: number,
+  sizes: TextSizes,
+): ChargeHalves {
   const { usable } = page
-  const stacked = sizes.growth(font.size.base) > STACKED_FROM
-  const start = Math.max(ASKED_LEAST, (content - space.xl) / 2)
+  const { gap, keys, charge, under } = HALVES[form]
+  const content = Math.min(usable - 2 * gap, layout.step)
+  const height = page.height - top - bottom - under
+  const stacked = form === 'narrow' || sizes.growth(font.size.base) > STACKED_FROM
   const before = (usable - content) / 2
   // From the end half's leading edge to the gutter at the window's end.
-  const room = usable - space.xl - before - start - space.xl
+  const room = usable - gap - before - start - gap
   // A filled half never touches the top of a window with no bar there.
   const filled = height - Math.max(0, space.md - top)
   const width = Math.max(RECEIVE_QR_SIZE + 2 * space.lg, Math.min(filled, room))
+  const rows = height - keys - charge - confirm(sizes)
   return {
-    form: 'halves',
+    form,
     sizes,
     height,
     before,
     start,
     header: headerHeight(sizes, stacked),
     stacked,
-    keys: content - space.xl - start,
-    keyHeight: keypadRowIn(height - space.md - confirm(sizes)),
+    keys: content - gap - start,
+    keyHeight: form === 'narrow' ? lowKeypadRowIn(rows) : keypadRowIn(rows),
     end: { width, height: filled, start: start - Math.max(0, width - room) },
     paper: Math.min(filled, room),
   }
@@ -300,23 +329,39 @@ function shares(
 // In two columns nothing under the figure takes from it, and the header stands over both.
 const heldIn = ({ air, figure }: ChargeWide): StartHalf => ({ air, figure, headerHeld: false, joined: false })
 
-// On the amount the figure and its line stand in the middle of what the header and the switch leave.
+// The space between two halves, and between their keys and Charge.
+export const halvesGap = ({ form }: Pick<ChargeHalves, 'form'>): number => HALVES[form].gap
+export const overCharge = ({ form }: Pick<ChargeHalves, 'form'>): number => HALVES[form].charge
+
+// On the amount the figure and its line stand in the middle of what the header and the switch leave. A narrow
+// half stands them higher where the lines of a refusal need it, since a sentence wraps there.
 export function amountStart(half: ChargeHalves): StartHalf {
-  const words = space.xs + line(half.sizes)
+  const told = space.xs + line(half.sizes)
   const control = selector(half.sizes)
-  const spare = half.height - half.header - figureBox(half.sizes) - words - space.sm - control
-  return shares(half, Math.max(0, spare / 2), space.sm, { words, controls: [control] })
+  const spare = half.height - half.header - figureBox(half.sizes) - told - space.sm - control
+  if (half.form === 'halves') {
+    return shares(half, Math.max(0, spare / 2), space.sm, { words: told, controls: [control] })
+  }
+  const refused = space.xs + REFUSED_LINES * line(half.sizes)
+  const air = Math.max(0, Math.min(spare / 2, spare - refused + told))
+  return shares(half, air, space.sm, { words: refused, least: refused, controls: [control] })
+}
+
+// The lines a sentence may take under the figure of a narrow half and be whole there with no scroll.
+export function toldLines(half: ChargeHalves, { air, figure, headerHeld }: StartHalf): number {
+  const held = (headerHeld ? half.header : 0) + air + figure + space.sm + selector(half.sizes)
+  return Math.max(1, Math.floor((half.height - held - space.xs) / line(half.sizes)))
 }
 
 // After it the figure stands at one point in every step, the middle of what the tallest leaves: Paid with its
-// receipt's two buttons.
+// receipt's two buttons, and in a narrow half a code with two.
 export function stepStart(half: ChargeHalves | ChargeWide, words: number, buttons: number): StartHalf {
   if (half.form === 'wide') {
     return heldIn(half)
   }
   const button = confirm(half.sizes)
-  const under =
-    space.xs + line(half.sizes) + space.md + MOST_BUTTONS * button + (MOST_BUTTONS - 1) * space.sm
+  const most = HALVES[half.form].buttons
+  const under = space.xs + line(half.sizes) + space.md + most * button + (most - 1) * space.sm
   const spare = half.height - half.header - figureBox(half.sizes) - under
   return shares(half, Math.max(0, spare / 2), space.md, { words, controls: Array(buttons).fill(button) })
 }

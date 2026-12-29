@@ -996,11 +996,20 @@ A wide window, and one that column does not fit, give charge mode another form, 
 the end. **Two halves**, from 432 wide between the insets, splits the same two roles in a window lying down that
 is too low for the column: the keys and Charge at the end, then the code, the word Paid, the
 receipt. **Least**, narrower than that, holds the figure over a scroll with the keys at 44, and the code whole
-at the top of that scroll. Paid and the receipt keep the column there. Where neither fits, every step does.
+at the top of that scroll. Paid and the receipt keep the column there. **Two narrow halves** stand where Least is
+too tall, as in half a phone's screen, from 344 wide between the insets and 264 high between the bars. Where none
+fits, every step keeps the column.
 As in the amount sheet, the window, its insets and the text size decide and nothing typed or read does. The
 sale itself is drawn and never kept by a form, so a window that turns finds it where it was.
 
-- The figure is out of the scroll in all three. In two columns it stands at one point in every step, the
+- The narrow halves are the two halves with 16 at the sides and between them, and 8 over the keys, over Charge and
+  under it. The keys and the figure share the width evenly, never under 148 each, and a row of keys is drawn down
+  to 40 with its target at 44 (`AmountKeypad`). The title and Exit take two rows, which scroll before a refusal of
+  three lines does. A sentence there shrinks to the lines in sight, so it is read with no scroll. The code keeps
+  its 212 with the white, so the figure and the step's buttons have what is left, 100 in 360. A button there has 8
+  at its sides, and its label stays on one line. Charge brings the code's place up as it is pressed, since the code
+  takes more than its half. Paid and the receipt keep the column.
+- The figure is out of the scroll in all of them. In two columns it stands at one point in every step, the
   amount's included, and in two halves in every step after the amount.
 - Two columns are as tall as the window leaves, 24 under the header and over the bottom inset, up to 600 and
   centred past that. What a later step says starts where the unit switch was and its last button ends where Charge

@@ -73,7 +73,8 @@ start and never writes them. A build with no native side for the receipt draws n
 - While the code is made the screen is already the code's, with the card to come where the code will stand,
   so the figure moves once. A charge typed in bitcoin reads in sats from there on, since that is all a
   charge keeps. Where the window is split in two sides, on a phone lying down and on a tablet, the amount and the
-  keys stay, taking nothing, until there is a code. One that could not be made goes back to the amount with its digits and its unit. At the
+  keys stay, taking nothing, until there is a code, except in the narrow halves of half a phone's screen, where the
+  code takes more than its half. One that could not be made goes back to the amount with its digits and its unit. At the
   largest text sizes the line that says so is scrolled to its top, and the next key brings the amount back.
 - The invoice expires in 600 seconds and carries the description `Voltz`, the same for every shop.
 - The charges are kept in `merchant.json`, at most ten, each watched until an hour past its expiry, so

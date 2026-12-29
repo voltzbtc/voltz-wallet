@@ -41,9 +41,12 @@ import {
   amountStart,
   codeIn,
   codeLeast,
+  halvesGap,
   LEAST_CODE_MARGIN,
+  overCharge,
   saidHeight,
   stepStart,
+  toldLines,
   useChargeLayout,
   WIDE_MARGIN,
   type ChargeHalves as Halves,
@@ -214,10 +217,6 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   const headerSides = sidePadding(page, 'usable', styles.header)
   // Drawn, and never kept, so a window that turns finds the same sale in another form.
   const form = useChargeLayout()
-  const half = form?.form === 'halves' ? form : null
-  const wide = form?.form === 'wide' ? form : null
-  // The merchant's side and the counter's, in either of the two forms that split the window.
-  const sides = half ?? wide
   const sizes = useProvidedSizes()
   const typedCap = large ? textScale.aboveKeypadMax : undefined
   const figures = useRef<ScrollView>(null)
@@ -236,6 +235,13 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   // much is typed without the others.
   const [entry, setEntry] = useState<TypedCharge>(NOTHING_TYPED)
   const [phase, setPhase] = useState<Phase>({ kind: 'restoring' })
+  const narrow = form?.form === 'narrow'
+  // The narrow halves leave Paid and the receipt to one column.
+  const inColumn = narrow && (phase.kind === 'paid' || phase.kind === 'receipt')
+  const half = !inColumn && (form?.form === 'halves' || form?.form === 'narrow') ? form : null
+  const wide = form?.form === 'wide' ? form : null
+  // The merchant's side and the counter's, in either of the two forms that split the window.
+  const sides = half ?? wide
   const [now, setNow] = useState(() => Date.now())
   const [sync, setSync] = useState<BalanceSync>(() => sparkSyncState())
 
@@ -865,15 +871,15 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
       {exit}
     </Regroup>
   )
-  // The least brings the code's place up as Charge is pressed, and in its shortest windows Exit with it, where
-  // the last row of keys was. A charge being made is no step, so only the header takes a touch meant for a key.
+  // The lowest forms bring the code's place up as Charge is pressed, and where the header scrolls Exit with it,
+  // where a key or the switch was. A charge being made is no step, so only the header takes a touch meant for one.
   const headerGuard = useSwapGuard()
-  const madeInLeast = phase.kind === 'creating' && form?.form === 'least'
+  const placeHeld = phase.kind === 'creating' && (narrow || form?.form === 'least')
   useLayoutEffect(() => {
-    if (madeInLeast) {
+    if (placeHeld) {
       headerGuard.arm()
     }
-  }, [madeInLeast, headerGuard])
+  }, [placeHeld, headerGuard])
   // The same inside a block that has its own gutters, in the rows its own width asks for. Keyed by them, as
   // Regroup is by the side it is on.
   const headerInside = (stacked: boolean) => (
@@ -956,6 +962,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   // A step in two sides: what the merchant reads and presses at the start, what is shown to the counter at the
   // end. The halves have the header in the first of them, and the columns stand in the middle of what the
   // screen's own leaves. The two are other trees, so an enlarged code goes with the half that drew it.
+  // What scrolls in a narrow half starts at its top with the code's place too, which is no step.
   const inSides = (
     at: Halves | Wide,
     parts: Omit<
@@ -967,31 +974,33 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
     },
   ) => {
     const { end, width = at.start, ...start } = parts
+    const scrolled = placeHeld ? 'creating' : step
     const placed =
-      at.form === 'halves'
-        ? { header: headerInside(at.stacked), headerHeight: at.header }
-        : { between: space.md }
+      at.form === 'wide'
+        ? { between: space.md }
+        : { header: headerInside(at.stacked), headerHeight: at.header }
     const drawn = (
       <ChargeHalves
         height={at.height}
         before={at.before}
+        apart={at.form === 'wide' ? undefined : halvesGap(at)}
         early={guard.early}
         start={{
           width,
-          children: <ChargeStart {...start} {...placed} step={step} guard={guard} />,
+          children: <ChargeStart {...start} {...placed} step={scrolled} guard={guard} />,
         }}
         end={end}
       />
     )
-    return at.form === 'halves' ? (
-      drawn
-    ) : (
+    return at.form === 'wide' ? (
       <>
         {header}
         <View testID="charge-columns" style={[styles.columns, { paddingBottom: at.under }]}>
           {drawn}
         </View>
       </>
+    ) : (
+      drawn
     )
   }
 
@@ -1262,8 +1271,9 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   // The press goes straight to the code's own layout, with a card that is still to come, so the figure moves
   // once and the code lands under a figure that stays.
   // In two sides a charge being made keeps the amount's own drawing instead, since the code takes the counter's
-  // once there is one and the figure is where it will be.
-  if (phase.kind === 'code' || (phase.kind === 'creating' && sides === null)) {
+  // once there is one and the figure is where it will be. In the narrow ones it is not, since the code takes
+  // more than its half.
+  if (phase.kind === 'code' || (phase.kind === 'creating' && (sides === null || narrow))) {
     const made = phase.kind === 'code' ? phase.charge : null
     const expired = made !== null && hasExpired(made, now)
     const charged = phase.kind === 'code' ? phase.charge : asksFor(phase, knownRate)
@@ -1308,6 +1318,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
         key="again"
         label={t('merchant.again')}
         singleLine={held}
+        tight={narrow}
         onPress={() => !guard.early() && leave('again')}
       />
     )
@@ -1319,8 +1330,10 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
         label={t('merchant.cardTap')}
         variant="secondary"
         singleLine={large || held}
+        tight={narrow}
         concealed={!card.canTap}
-        icon={<TabIcon name="nfc" color={colors.text} size={18} />}
+        // In a narrow half the label has the icon's room too, or it shrinks past reading.
+        icon={narrow ? undefined : <TabIcon name="nfc" color={colors.text} size={18} />}
         onPress={card.tapCard}
       />
     )
@@ -1330,6 +1343,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
         label={t('common.cancel')}
         variant="secondary"
         singleLine={held}
+        tight={narrow}
         onPress={() => leave('cancel')}
       />
     )
@@ -1384,9 +1398,21 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
         </>
       )
     }
-    if (sides !== null && made !== null) {
-      const plate = codeIn(Math.min(sides.end.width, sides.end.height), modules)
-      const label = t('merchant.codeLabel', { amount: chargedFigure(made, t) })
+    const makes = made === null && (
+      <GradientButton
+        key="charge"
+        label={t('merchant.charge')}
+        singleLine={large || held}
+        tight={narrow}
+        loading
+        onPress={() => undefined}
+      />
+    )
+    const chargedFor = chargedParts({ sats: charged.sats ?? 0, fiat: charged.fiat }, t)
+    if (sides !== null) {
+      const room = Math.min(sides.end.width, sides.end.height)
+      const plate = codeIn(room, modules)
+      const label = made === null ? '' : t('merchant.codeLabel', { amount: chargedFigure(made, t) })
       const shares = stepStart(
         sides,
         saidHeight(sides, { money: charged.fiat !== null, waiting: !expired, notice: expired && said !== null }),
@@ -1398,19 +1424,19 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
             width: sides.end.start,
             shares,
             figure: (
-              <EntryFigure
-                {...chargedParts(made, t)}
-                heldLine
-                maxFontSizeMultiplier={figureCap(shares.figure, sizes)}
-              />
+              <EntryFigure {...chargedFor} heldLine maxFontSizeMultiplier={figureCap(shares.figure, sizes)} />
             ),
             words: saidUnder(half !== null && half.stacked),
-            controls: buttonsIn(shares),
+            controls: [makes, ...buttonsIn(shares)],
             over: space.md,
             scroller: reveal.scroller,
             end: {
               ...sides.end,
-              children: expired ? (
+              children: made === null ? (
+                <View style={styles.plate}>
+                  <Skeleton width={room} height={room} borderRadius={qrFrame.borderRadius} />
+                </View>
+              ) : expired ? (
                 <HalfBox>
                   <View style={styles.code}>{expiredWords}</View>
                 </HalfBox>
@@ -1438,15 +1464,6 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
         </View>
       )
     }
-    const makes = made === null && (
-      <GradientButton
-        key="charge"
-        label={t('merchant.charge')}
-        singleLine={large || held}
-        loading
-        onPress={() => undefined}
-      />
-    )
     const margin = form?.form === 'least' ? LEAST_CODE_MARGIN : undefined
     const codeFrame = RECEIVE_QR_SIZE + 2 * (margin ?? qrFrame.padding)
     const codePlace = made === null ? (
@@ -1470,11 +1487,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
               header={headerInside(large)}
               headerHeight={form.header}
               figure={
-                <EntryFigure
-                  {...chargedParts({ sats: charged.sats ?? 0, fiat: charged.fiat }, t)}
-                  heldLine
-                  maxFontSizeMultiplier={figureCap(shares.figure, sizes)}
-                />
+                <EntryFigure {...chargedFor} heldLine maxFontSizeMultiplier={figureCap(shares.figure, sizes)} />
               }
               words={
                 <>
@@ -1516,11 +1529,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
             </View>
           }>
           <View style={styles.figures}>
-            <EntryFigure
-              {...chargedParts({ sats: charged.sats ?? 0, fiat: charged.fiat }, t)}
-              heldLine
-              maxFontSizeMultiplier={typedCap}
-            />
+            <EntryFigure {...chargedFor} heldLine maxFontSizeMultiplier={typedCap} />
             {!large && inSats}
           </View>
           <View style={styles.code} onLayout={reveal.onBlock}>
@@ -1570,8 +1579,9 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
 
   // The one line under the figure. Where the keys share their height with it, it stays on one line and shrinks
   // to it, or a longer sentence would move them. At the largest text sizes the keys are at their floor and a
-  // sentence wraps in the scrolling area, and in two halves nothing stands under it but air.
-  const underFigure = (): React.ReactNode => {
+  // sentence wraps in the scrolling area, and in two halves nothing stands under it but air. `lines` holds it to
+  // what is in sight under the figure, and it shrinks to them.
+  const underFigure = (lines?: number): React.ReactNode => {
     if (wrong === null && (drawn === null || rate.kind === 'reading' || rate.kind === 'again')) {
       return <Skeleton width={LINE_SKELETON} height={lineHeight} style={styles.centredBox} />
     }
@@ -1585,6 +1595,13 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
         accessibilityRole: wrong === null ? undefined : 'alert',
         style: styles.centred,
       } as const
+      if (lines !== undefined) {
+        return (
+          <Txt {...told} lines={lines} adjustsFontSizeToFit wholeWords>
+            {sentence}
+          </Txt>
+        )
+      }
       return large || half !== null ? <Txt {...told}>{sentence}</Txt> : <Figure {...told}>{sentence}</Figure>
     }
     const sats = drawn === null ? null : typedSats(drawn.typed, drawn.unit, knownRate)
@@ -1717,7 +1734,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
         {inSides(half, {
           shares,
           figure: figureTyped(figureCap(shares.figure, sizes), shares.figure),
-          words: <View style={styles.underFigure}>{underFigure()}</View>,
+          words: <View style={styles.underFigure}>{underFigure(narrow ? toldLines(half, shares) : undefined)}</View>,
           controls: [unitSwitch],
           over: space.sm,
           list: figures,
@@ -1726,7 +1743,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
             height: half.height,
             children: (
               <>
-                <AmountKeypad {...pad} rowHeight={half.keyHeight} marginBottom={space.md} />
+                <AmountKeypad {...pad} rowHeight={half.keyHeight} marginBottom={overCharge(half)} />
                 {chargeButton}
               </>
             ),

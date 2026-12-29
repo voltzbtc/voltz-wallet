@@ -56,7 +56,8 @@ import type * as Share from '../specs/__mocks__/NativeVoltzShare'
 import type * as Receipt from '../specs/__mocks__/NativeVoltzReceipt'
 
 // Charge mode where its one column does not stand: two columns in a wide window, two halves in one lying down
-// that is too low for its column, and the figure held over a scroll in a small one. What each is worked out to
+// that is too low for its column or, closer, in half a phone's screen, and the figure held over a scroll in a small
+// one. What each is worked out to
 // be is chargeLayout.test.ts's. Jest measures nothing, so the heights read here are the ones the screen sets.
 
 const mockInsets = { top: 0, bottom: 0, left: 0, right: 0 }
@@ -94,6 +95,10 @@ const LOW: Window = { width: 720, height: 360, top: 24, bottom: 48 }
 const WIDE: Window = { width: 951, height: 669, top: 0, bottom: 34, right: 84 }
 const LOW_WIDE: Window = { width: 840, height: 560, top: 24, bottom: 48 }
 const SMALL: Window = { width: 320, height: 480, top: 24, bottom: 48 }
+// The upper half of a phone of 360 by 780 and of one by 640, and the least window of its form.
+const NARROW: Window = { width: 360, height: 385, top: 24, bottom: 0 }
+const LOW_NARROW: Window = { width: 360, height: 315, top: 24, bottom: 0 }
+const LEAST_NARROW: Window = { width: 344, height: 336, top: 24, bottom: 48 }
 
 const { shareSheet } = jest.requireMock('../specs/NativeVoltzShare') as typeof Share
 const { printer } = jest.requireMock('../specs/NativeVoltzReceipt') as typeof Receipt
@@ -185,13 +190,13 @@ describe('a window that turns in the middle of a sale', () => {
   test.each(Object.keys(STEPS).filter(step => step !== 'creating'))(
     'says and offers the same at %s, with nothing asked again',
     async step => {
-      for (const other of [LYING, SMALL, WIDE]) {
+      for (const other of [LYING, SMALL, WIDE, NARROW]) {
         await open(STANDING)
         await walkTo(tree, step as Step)
         const [before, calls] = [said(), started()]
         await turn(other)
         // The side beside the paper keeps the figure of the charge, which the column has no room for.
-        const beside = other !== SMALL && ['receipt', 'notMade'].includes(step) ? ['21,00', 'R$\u00A0'] : []
+        const beside = ![SMALL, NARROW].includes(other) && ['receipt', 'notMade'].includes(step) ? ['21,00', 'R$\u00A0'] : []
         expect(said()).toEqual([...before, ...beside].sort())
         await turn(STANDING)
         expect(said()).toEqual(before)
@@ -557,6 +562,157 @@ describe('two halves', () => {
   })
 })
 
+describe('two narrow halves', () => {
+  const inNarrow = (): boolean => inHalves() && flat(the('charge-halves')).gap === space.lg
+  const TYPING = ['amount', 'typed', 'failed']
+  const CASES: Window[] = [NARROW, LOW_NARROW, LEAST_NARROW, { ...LEAST_NARROW, height: 351, text: 2 }]
+
+  test.each(CASES)('in %j the amount stands beside its keys, out of the scroll, with Charge under them', async window => {
+    await open(window)
+    await walkTo(tree, 'failed', step => {
+      expect([step, inNarrow()]).toEqual([step, true])
+      const figure = the('charge-figure')
+      expect(scrolls(figure)).toBe(false)
+      expect(flat(figure).height).toBeGreaterThanOrEqual(font.leading.display)
+      expect(flat(the('charge-start')).width).toBe(flat(the('charge-end')).width)
+      const end = the('charge-end')
+      expect(end.findAllByType(AmountKeypad)).toHaveLength(1)
+      expect(buttonsIn(end)).toEqual([say('merchant.charge')])
+      expect(scrolls(end.findByType(GradientButton))).toBe(false)
+      expect(the('charge-controls').findAllByType(SegmentedControl)).toHaveLength(1)
+    })
+  })
+
+  test.each(CASES)('in %j a digit, a price, a refusal and a failure move no key, no button and no figure', async window => {
+    let lands!: (rates: Record<string, number>) => void
+    jest.mocked(sparkGetFiatRates).mockImplementationOnce(() => new Promise(resolve => (lands = resolve)))
+    await open(window)
+    const at = [places(), keypad()]
+    const same = (): void => expect([places(), keypad()]).toEqual(at)
+    await type(tree, '9999999')
+    same()
+    await act(() => lands({ BRL: 100_000 }))
+    expect(words(tree)).toContain(say('receive.aboveMax', { max: 'R$ 999.999,99' }))
+    same()
+    await press(tree, say('common.backspace'))
+    same()
+    await STEPS.failed!(tree)
+    same()
+  })
+
+  test.each(CASES)('in %j what is wrong takes the lines in sight at the most, and shrinks to them', async window => {
+    await open(window)
+    await walkTo(tree, 'failed')
+    const [told] = list('charge-words').findAllByType(Text).filter(node => node.props.children === say('merchant.createFailed'))
+    const { numberOfLines, adjustsFontSizeToFit } = told!.props
+    expect(adjustsFontSizeToFit).toBe(true)
+    expect(numberOfLines).toBeGreaterThanOrEqual(3)
+    const text = window.text ?? 1
+    const exit = tree.root.findAllByType(Text).find(node => node.props.children === say('merchant.exit'))!
+    const { height, marginTop } = flat(the('charge-figure'))
+    const switched = Math.max(48, 24 + 14 * 1.2 * text)
+    const half = flat(the('charge-start')).height! - (scrolls(exit) ? 0 : 88) - marginTop! - height! - 8 - switched
+    expect(4 + numberOfLines * 20 * text).toBeLessThanOrEqual(half + 1e-6)
+  })
+
+  test.each(CASES)('in %j the code’s place comes up as Charge is pressed, and its code lands whole in it', async window => {
+    await open(window)
+    await walkTo(tree, 'creating')
+    const room = the('charge-end').findByType(Skeleton).props as Record<'width' | 'height', number>
+    expect(room).toMatchObject({ width: 212, height: 212 })
+    expect(tree.root.findAllByType(AmountKeypad)).toHaveLength(0)
+    expect(tree.root.findByType(GradientButton).props).toMatchObject({ label: say('merchant.charge'), loading: true })
+    const point = flat(the('charge-figure'))
+    await comesUp(`lnbc78520n1${'q'.repeat(300)}`)
+    expect(flat(the('charge-figure'))).toEqual(point)
+    const { size, margin } = tree.root.findByType(EnlargeableCode).props as { size: number; margin: number }
+    expect([size, margin]).toEqual([180, 16])
+    expect(margin).toBeGreaterThanOrEqual((4 * size) / qrModuleCount(codeUp()))
+    expect(scrolls(drawnCode())).toBe(false)
+    const [end, half] = [flat(the('charge-end')), flat(the('charge-start'))]
+    expect(Math.min(end.width!, end.height!)).toBeGreaterThanOrEqual(212)
+    expect(16 + half.width! + 16 + end.width! + 16).toBe(window.width)
+  })
+
+  test.each(CASES)('in %j each button of a step is close at its sides, on one line, with the last in sight', async window => {
+    await open(window)
+    await walkTo(tree, 'expired', step => {
+      if (TYPING.includes(step)) {
+        return
+      }
+      const buttons = tree.root.findAllByType(GradientButton)
+      buttons.forEach(button => expect(button.props).toMatchObject({ singleLine: true, tight: true }))
+      expect(flat(the('charge-start')).width).toBe(window.width - 260)
+      expect(scrolls(the('charge-controls').findAllByType(GradientButton).at(-1)!)).toBe(false)
+    })
+  })
+
+  test('the button that reads a card on an iPhone gives its icon’s room to the label', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios')
+    const button = () => tree.root.findAllByType(GradientButton).find(found => found.props.label === say('merchant.cardTap'))!
+    for (const [window, icon] of [[LYING, true], [NARROW, false]] as const) {
+      await open(window)
+      await walkTo(tree, 'code')
+      expect([window, button().props.icon !== undefined]).toEqual([window, icon])
+      expect(button().props.tight).toBe(!icon)
+      await close()
+    }
+    await open(NARROW)
+  })
+
+  test('what scrolls starts at its top with the code’s place', async () => {
+    await open(NARROW)
+    await walkTo(tree, 'typed')
+    const before = list('charge-words').instance
+    await STEPS.failed!(tree)
+    expect(list('charge-words').instance).toBe(before)
+    await STEPS.creating!(tree)
+    expect(list('charge-words').instance).not.toBe(before)
+  })
+
+  test('Paid and the receipt have one column', async () => {
+    await open(NARROW)
+    await walkTo(tree, 'notMade', step => {
+      expect([step, inNarrow()]).toEqual([step, !['paid', 'notice', 'receipt', 'notMade'].includes(step)])
+    })
+  })
+
+  test('a window that turns between the two forms of halves keeps the code and its scroll', async () => {
+    await open(LYING)
+    await walkTo(tree, 'code')
+    const code = tree.root.findByType(EnlargeableCode).instance
+    const scrolled = list('charge-words').instance
+    await turn(NARROW)
+    expect(inNarrow()).toBe(true)
+    expect(tree.root.findByType(EnlargeableCode).instance).toBe(code)
+    expect(list('charge-words').instance).toBe(scrolled)
+  })
+
+  test.each([
+    ['from one column', STANDING],
+    ['from the least', SMALL],
+    ['from two halves', LYING],
+    ['from two columns', WIDE],
+  ])('%s and back, the digits, the unit and a charge being made stay, and one is made', async (_, from) => {
+    await open(from)
+    jest.mocked(sparkCreateCharge).mockClear()
+    await press(tree, 'BTC')
+    await type(tree, '021')
+    const figure = entryFigures(tree.root)
+    await turn(NARROW)
+    expect([entryFigures(tree.root), tree.root.findByType(SegmentedControl).props.value]).toEqual([figure, 'btc'])
+    await STEPS.creating!(tree)
+    await turn(from)
+    await turn(NARROW)
+    await comesUp(INVOICE)
+    expect(codeUp()).toBe(qrText(INVOICE))
+    await receives()
+    await turn(from)
+    expect(offers(tree, say('merchant.newCharge'))).toBe(true)
+    expect(sparkCreateCharge).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('two columns', () => {
   const TYPING = ['amount', 'typed', 'failed', 'creating']
   const LARGE: Window = { ...WIDE, text: 1.36 }
@@ -894,7 +1050,7 @@ describe('the money of a sale', () => {
     expect(column.other).toBe(false)
     expect(column.paid).toContain(say('merchant.paid'))
     expect(column.record.charges).toHaveLength(1)
-    for (const window of [WIDE, LOW_WIDE, LYING, LOW, SMALL, { ...SMALL, text: 2 }]) {
+    for (const window of [WIDE, LOW_WIDE, LYING, LOW, SMALL, { ...SMALL, text: 2 }, NARROW, LEAST_NARROW]) {
       const sale = await charged(window)
       expect({ ...sale, paid: [...sale.paid].sort() }).toEqual({ ...column, paid: [...column.paid].sort() })
     }
@@ -908,6 +1064,7 @@ describe.each([
   ['one column at the largest text', { ...STANDING, text: 2 }],
   ['two columns', WIDE],
   ['two halves', LYING],
+  ['two narrow halves', NARROW],
   ['the least', SMALL],
 ])('a late touch in %s', (_, window) => {
   // One column guards the buttons every step has in one place, and neither the code nor the keys over them.
@@ -979,6 +1136,9 @@ describe.each([
   ['out of the least', SMALL, STANDING],
   ['from two halves into the least', LYING, SMALL],
   ['out of the least into two halves', SMALL, LYING],
+  ['into two narrow halves', STANDING, NARROW],
+  ['from two halves into narrow ones', LYING, NARROW],
+  ['out of two narrow halves into the least', NARROW, SMALL],
 ])('a window that turns %s', (_, from, to) => {
   const reaches = (label: string): boolean =>
     touchReaches(
@@ -1044,6 +1204,7 @@ describe('a button whose place another takes', () => {
     ['two columns', WIDE],
     ['two halves', LYING],
     ['two halves at the largest text', { ...LYING, text: 2 }],
+    ['two narrow halves', NARROW],
     ['the least', SMALL],
   ]
 
@@ -1109,8 +1270,9 @@ describe('a button whose place another takes', () => {
     let fails: (error: Error) => void = () => undefined
     jest.mocked(sparkCreateCharge).mockImplementationOnce(() => new Promise((_resolve, reject) => (fails = reject)))
     await act(() => native(say('merchant.charge'))!.props.onClick(event))
-    // Only in the least does the header come up with the code's place, so only there does Exit wait.
-    expect(touchReaches(exit())).toBe(window !== SMALL)
+    // Only the lowest forms bring the code’s place up with the header beside it or under it, so only there does
+    // Exit wait.
+    expect(touchReaches(exit())).toBe(![SMALL, NARROW].includes(window))
     await act(() => fails(new Error('operators down')))
     expect(said()).toContain(say('merchant.createFailed'))
     const [five] = tree.root.findAll(node => node.props.accessibilityLabel === '5' && typeof node.props.onPress === 'function')
@@ -1138,8 +1300,8 @@ describe('a button whose place another takes', () => {
     expect(touchReaches(exit())).toBe(true)
   })
 
-  // The least form draws the charge being made in another tree.
-  test.each([...FORMS.filter(([, window]) => window !== SMALL), ['one column at the largest text', { ...STANDING, text: 2 }] as const])(
+  // The lowest forms draw the charge being made in the code’s own drawing.
+  test.each([...FORMS.filter(([, window]) => ![SMALL, NARROW].includes(window)), ['one column at the largest text', { ...STANDING, text: 2 }] as const])(
     'in %s Charge is one button from the press to the failure',
     async (_, window) => {
       jest.spyOn(console, 'warn').mockImplementation(() => undefined)

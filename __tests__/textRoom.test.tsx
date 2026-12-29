@@ -204,7 +204,7 @@ test('no figure of money is taller than its box in any form, and no key or Confi
             charge.form === 'least'
               ? [charge, codeLeast(charge, 1), codeLeast(charge, 2)]
               : [1, 2, 3].map(buttons => stepStart(charge, 4 + hand.lines.sm, buttons))
-          if (charge.form === 'halves') {
+          if (charge.form === 'halves' || charge.form === 'narrow') {
             steps.push(amountStart(charge))
           }
           for (const step of steps) {
@@ -215,14 +215,15 @@ test('no figure of money is taller than its box in any form, and no key or Confi
             const scroll = charge.height - 4 - AMOUNT_KEYPAD.floor - 8 - hand.confirm - charge.figure
             expect(scroll - (charge.headerHeld ? charge.header : 0)).toBeGreaterThanOrEqual(44 - 0.1)
           } else {
-            expect(charge.keyHeight).toBeGreaterThanOrEqual(44)
+            // A row of the narrow halves is drawn down to 40, and pressed at 44 (amountKeypad.test.tsx).
+            expect(charge.keyHeight).toBeGreaterThanOrEqual(charge.form === 'narrow' ? 40 : 44)
           }
         }
       }
     }
   }
   // Each form was met, so none passes for not having been drawn.
-  for (const form of ['amount close', 'amount halves', 'amount least', 'charge wide', 'charge halves', 'charge least']) {
+  for (const form of ['amount close', 'amount halves', 'amount least', 'charge wide', 'charge halves', 'charge least', 'charge narrow']) {
     expect({ form, met: (forms[form] ?? 0) > 20 }).toEqual({ form, met: true })
   }
 })
