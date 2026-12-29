@@ -6,10 +6,10 @@ import { Regroup } from './Regroup'
 import { Skeleton } from './Skeleton'
 import { TabIcon } from './TabIcon'
 import { Touch } from './Touch'
-import { useFontScale } from './Text'
+import { useProvidedSizes } from './Text'
 import { Txt } from './Txt'
 import { GradientButton } from './GradientButton'
-import { space } from '../theme'
+import { font, space } from '../theme'
 import { makeStyles } from '../hooks/useTheme'
 import { useSideBySide } from '../hooks/useSideBySide'
 import { useAccent } from '../wallet/dollarMode'
@@ -43,7 +43,7 @@ export function AllowanceBalanceCard({ card, onActivity, onRetry, onAdd, onMoveB
   // neither label breaks mid-word to share the row.
   const sideBySide = useSideBySide()
   // The mark follows the label it sits beside, which scales with the system text size.
-  const linkIcon = ICON_SIZE * useFontScale()
+  const linkIcon = ICON_SIZE * useProvidedSizes().growth(font.size.sm)
   return (
     <Card gap="sm">
       <Regroup style={sideBySide ? styles.head : styles.headStacked}>

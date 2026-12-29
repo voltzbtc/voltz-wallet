@@ -1,7 +1,7 @@
 import React from 'react'
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
+import { PixelRatio, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
 import { Figure } from './Amount'
-import { Text } from './Text'
+import { Text, useProvidedSizes } from './Text'
 import { makeStyles } from '../hooks/useTheme'
 import { font } from '../theme'
 
@@ -33,13 +33,14 @@ export function EntryFigure({
   style,
 }: Props): React.JSX.Element {
   const styles = useStyles()
+  const { even } = useProvidedSizes()
   return (
     <View style={[box.row, style]}>
       <Figure
         role="display"
         tone={empty ? 'muted' : 'default'}
         maxFontSizeMultiplier={maxFontSizeMultiplier}
-        style={heldLine && box.line}>
+        style={heldLine && [box.line, !even && underItsBox()]}>
         {money?.before ? <Text style={styles.unit}>{money.before}</Text> : null}
         {figure}
         {money ? (
@@ -59,6 +60,11 @@ const box = StyleSheet.create({
   row: { flexDirection: 'row', justifyContent: 'center' },
   line: { lineHeight: font.leading.display },
 })
+
+// React Native rounds a line up to a whole pixel on Android, and shrinks a figure whose line passes its box until
+// it fits. The line keeps its height at any type size, so one a fraction of a pixel too tall takes the figure to
+// the platform's 4pt. By the table a box is seldom a whole number of pixels, so the line is asked for a pixel short.
+const underItsBox = () => ({ lineHeight: font.leading.display - 1 / PixelRatio.get() })
 
 const useStyles = makeStyles(colors => ({
   // A run inside the paragraph, on its baseline, so it takes no margin of its own.

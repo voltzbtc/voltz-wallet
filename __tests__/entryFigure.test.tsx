@@ -1,8 +1,20 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { StyleSheet, Text } from 'react-native'
+import { Dimensions, Platform, StyleSheet, Text } from 'react-native'
 import { EntryFigure } from '../src/components/EntryFigure'
+import { FontScaleProvider } from '../src/components/Text'
+import { figureBox, figureCap } from '../src/hooks/useAmountLayout'
+import { textSizes } from '../src/textSize'
 import { font, palettes } from '../src/theme'
+import { TABLE_SCALES, tableAt } from './support/textSizeTables'
+
+let mockDrawn: (() => number[]) | null = null
+jest.mock('../specs/NativeVoltzTextSize', () => ({
+  __esModule: true,
+  get default() {
+    return mockDrawn && { drawnSizes: mockDrawn }
+  },
+}))
 
 type Tree = ReactTestRenderer.ReactTestRenderer
 type Style = { fontSize?: number; lineHeight?: number; minHeight?: number; color?: string }
@@ -54,4 +66,52 @@ test('it names a line of its own only when asked', async () => {
   expect(styleOf(paragraph()).lineHeight).toBeUndefined()
   await draw({ heldLine: true })
   expect(styleOf(paragraph())).toMatchObject({ lineHeight: font.leading.display - 0.5, minHeight: font.leading.display })
+})
+
+// React Native rounds the line up to a whole pixel, and one that then passes its box takes the figure to 4pt.
+describe('the line held in a box', () => {
+  const start = Dimensions.get('window')
+  const os = Platform.OS
+  afterEach(() => {
+    mockDrawn = null
+    Platform.OS = os
+    ReactTestRenderer.act(() => Dimensions.set({ window: start, screen: start }))
+  })
+
+  const heldAt = async (fontScale: number, density: number, box: number, cap: number): Promise<Style> => {
+    Platform.OS = 'android'
+    const window = { ...start, fontScale, scale: density }
+    await ReactTestRenderer.act(async () => {
+      Dimensions.set({ window, screen: window })
+      tree = ReactTestRenderer.create(
+        <FontScaleProvider>
+          <EntryFigure figure="21,00" money={null} unit="sats" heldLine maxFontSizeMultiplier={cap} style={{ height: box }} />
+        </FontScaleProvider>,
+      )
+    })
+    return styleOf(paragraph())
+  }
+
+  test.each(TABLE_SCALES)('never passes it at %s from Android 14, whole or capped', async scale => {
+    mockDrawn = () => tableAt(scale)
+    const sizes = textSizes(scale, tableAt(scale))
+    const whole = figureBox(sizes)
+    for (const density of [1.5, 2, 2.625, 2.8125, 3, 3.5]) {
+      for (const box of [whole, (whole + 48) / 2, 48]) {
+        const cap = figureCap(box, sizes)
+        const { lineHeight } = await heldAt(scale, density, box, cap)
+        // No cap holds a line on Android.
+        const pixels = Math.ceil(Math.fround(sizes.drawn(lineHeight!) * density))
+        expect(pixels).toBeLessThanOrEqual(box * density)
+        // No more than the pixel and what it grows by is given up.
+        expect(pixels).toBeGreaterThan(box * density - 2.2)
+        await ReactTestRenderer.act(async () => tree.unmount())
+      }
+    }
+    await draw({})
+  })
+
+  test('is the 48 of the design where one multiplier says it all', async () => {
+    expect((await heldAt(1.3, 2.625, 62.4, 1.3)).lineHeight).toBe(font.leading.display)
+  })
 })

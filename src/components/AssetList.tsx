@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react'
-import { View, useWindowDimensions, type AccessibilityActionEvent } from 'react-native'
+import { View, type AccessibilityActionEvent } from 'react-native'
 import { useSideBySide } from '../hooks/useSideBySide'
 import { useTranslation } from 'react-i18next'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
@@ -19,6 +19,7 @@ import { formatRowAmount, type AssetRow } from '../wallet/assets'
 import { font, motion, radius, space, stroke } from '../theme'
 import { motionFor, useReduceMotion } from '../hooks/useReduceMotion'
 import { useReorderDrag, type Positions } from '../hooks/useReorderDrag'
+import { useTextSizes } from './Text'
 import { Touch } from './Touch'
 import { Figure } from './Amount'
 import { Txt } from './Txt'
@@ -57,8 +58,7 @@ export function AssetList({
   onOpen,
 }: Props): React.JSX.Element {
   const sideBySide = useSideBySide()
-  const { fontScale } = useWindowDimensions()
-  const rowHeight = assetRowHeight(sideBySide, fontScale)
+  const rowHeight = assetRowHeight(sideBySide, useTextSizes())
   // With reduced motion a lifted row does not grow, the rows it passes jump to their slots, and the
   // edit controls appear at once, since the remove slot opens by its width.
   const reduced = useReduceMotion()

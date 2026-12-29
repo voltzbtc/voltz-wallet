@@ -6,6 +6,7 @@ import { DefaultTheme, NavigationContainer, createNavigationContainerRef } from 
 import i18n from '../src/i18n'
 import { HomeTabs, type HomeTabsParamList } from '../src/navigation/HomeTabs'
 import { PriceStrip } from '../src/components/PriceStrip'
+import { textSizes } from '../src/textSize'
 import { TabIcon } from '../src/components/TabIcon'
 import { Touch } from '../src/components/Touch'
 import { layout, palettes, space, touch as touchSize } from '../src/theme'
@@ -325,17 +326,17 @@ describe('the tab bar at large text', () => {
   const { tabBarHeight } = jest.requireActual('../src/navigation/HomeTabs')
 
   it('grows on Android with the text size, above the bottom inset', () => {
-    expect(tabBarHeight(24, 1, 'android')).toBe(49 + 24)
-    expect(tabBarHeight(24, 2, 'android')).toBe(49 + 16 + 24)
-    expect(tabBarHeight(24, 2, 'android')).toBeGreaterThan(tabBarHeight(24, 1.3, 'android'))
+    expect(tabBarHeight(24, textSizes(1, null), 'android')).toBe(49 + 24)
+    expect(tabBarHeight(24, textSizes(2, null), 'android')).toBe(49 + 16 + 24)
+    expect(tabBarHeight(24, textSizes(2, null), 'android')).toBeGreaterThan(tabBarHeight(24, textSizes(1.3, null), 'android'))
   })
 
   it('keeps its height on iOS, where the labels do not scale', () => {
-    expect(tabBarHeight(34, 3.12, 'ios')).toBe(49 + 34)
+    expect(tabBarHeight(34, textSizes(3.12, null), 'ios')).toBe(49 + 34)
   })
 
   it('never shrinks below the bar at the smaller text sizes', () => {
-    expect(tabBarHeight(0, 0.85, 'android')).toBe(49)
+    expect(tabBarHeight(0, textSizes(0.85, null), 'android')).toBe(49)
   })
 })
 

@@ -36,6 +36,16 @@ import { loadHomeTokens, removeToken } from '../src/wallet/tokenPrefs'
 import { BITCOIN_ASSET_ID } from '../src/wallet/assets'
 import { formatSats } from '../src/wallet/amount'
 import { font, palettes, radius, space, touch } from '../src/theme'
+import { tableAt } from './support/textSizeTables'
+import { restoreWindow, setWindow } from './support/window'
+
+let mockDrawn: (() => number[]) | null = null
+jest.mock('../specs/NativeVoltzTextSize', () => ({
+  __esModule: true,
+  get default() {
+    return mockDrawn && { drawnSizes: mockDrawn }
+  },
+}))
 
 // The suite reads the dark palette, which every install opens in.
 const colors = palettes.dark
@@ -1565,6 +1575,21 @@ describe('the balance label', () => {
     const waiting = await render()
     const bars = waiting.root.findAllByType(Skeleton).map(bar => bar.props.height)
     expect(bars).toContain(font.leading.display * Dimensions.get('window').fontScale)
+  })
+
+  test('each bar is the height of the line that replaces it from Android 14', async () => {
+    mockDrawn = () => tableAt(1.5)
+    setWindow(411, 891, 1.5)
+    try {
+      jest.mocked(sparkGetWalletInfo).mockReturnValueOnce(new Promise(() => undefined))
+      const waiting = await render()
+      const bars = waiting.root.findAllByType(Skeleton).map(bar => bar.props.height)
+      // 16 on 24 is drawn at 23, 40 on 48 at 40 and 18 on 24 at 24.
+      expect(bars.slice(0, 3)).toEqual([expect.closeTo(34.5), expect.closeTo(48), expect.closeTo(32)])
+    } finally {
+      mockDrawn = null
+      restoreWindow()
+    }
   })
 
   test('waits through a first sync as well', async () => {

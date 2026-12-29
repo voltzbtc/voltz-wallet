@@ -1,5 +1,5 @@
 import React from 'react'
-import { Platform, useWindowDimensions } from 'react-native'
+import { Platform } from 'react-native'
 import { createBottomTabNavigator, type BottomTabNavigationProp } from '@react-navigation/bottom-tabs'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { DrawerActions, useNavigation } from '@react-navigation/native'
@@ -9,10 +9,12 @@ import { HomeScreen } from '../screens/HomeScreen'
 import { HistoryScreen } from '../screens/HistoryScreen'
 import { BuyScreen } from '../screens/BuyScreen'
 import { TabIcon } from '../components/TabIcon'
+import { useTextSizes } from '../components/Text'
 import { Touch } from '../components/Touch'
 import { BellButton } from '../components/BellButton'
 import VoltzWordmark from '../assets/voltz-text.svg'
 import { useAccent } from '../wallet/dollarMode'
+import { atLeastDefault, type TextSizes } from '../textSize'
 import { font, noTopEdge, space } from '../theme'
 import { makeStyles, useColors } from '../hooks/useTheme'
 import { sidePadding, useWindowLayout } from '../hooks/useWindowLayout'
@@ -86,9 +88,9 @@ const TAB_BAR = 49
 // The tab bar's height for the text size. Android scales the labels with it, so the bar grows by the
 // labels' extra leading and they never reach the gesture bar; iOS draws them at their own size and
 // shows them large on a long press, as UIKit does, so the bar keeps its height there.
-export function tabBarHeight(bottomInset: number, fontScale: number, os: string): number {
-  const growth = os === 'ios' ? 0 : Math.ceil(font.leading.xs * Math.max(0, fontScale - 1))
-  return TAB_BAR + growth + bottomInset
+export function tabBarHeight(bottomInset: number, sizes: TextSizes, os: string): number {
+  const more = os === 'ios' ? 0 : Math.ceil(font.leading.xs * (atLeastDefault(sizes).growth(font.size.xs) - 1))
+  return TAB_BAR + more + bottomInset
 }
 
 export function HomeTabs(): React.JSX.Element {
@@ -99,8 +101,7 @@ export function HomeTabs(): React.JSX.Element {
   // follows the same colour the screens do.
   const { accent } = useAccent()
   const insets = useSafeAreaInsets()
-  const { fontScale } = useWindowDimensions()
-  const height = tabBarHeight(insets.bottom, fontScale, Platform.OS)
+  const height = tabBarHeight(insets.bottom, useTextSizes(), Platform.OS)
   const page = useWindowLayout()
 
   return (

@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react'
-import { useWindowDimensions, type LayoutChangeEvent, type View } from 'react-native'
+import type { LayoutChangeEvent, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { PAD_GAPS, PAD_KEY, PAD_ROWS, PAD_WIDTH } from '../components/PadKey'
+import { useTextSizes } from '../components/Text'
+import { atLeastDefault, type TextSizes } from '../textSize'
 import { font, layout, space, touch } from '../theme'
 import { useWindowLayout } from './useWindowLayout'
 
@@ -14,8 +16,8 @@ import { useWindowLayout } from './useWindowLayout'
 export const PIN_DOT = 16
 export const BIOMETRIC_ICON = 34
 export const BIOMETRIC_ROW = BIOMETRIC_ICON + 2 * space.sm
-// Two lines hold the longest error a PIN itself gives in every locale at the default text size.
-const ERROR_SLOT = font.leading.sm * 2
+// They hold the longest error a PIN itself gives in every locale at the default text size.
+const ERROR_LINES = 2
 
 // The least the asked column takes beside the keys, and the pair at that width.
 const ASKED_LEAST = 200
@@ -43,16 +45,17 @@ export type PinRoom = {
   covered: number
   // The window less its side insets.
   usable: number
-  fontScale: number
+  sizes: TextSizes
   // The title's own height, however many lines it takes.
   title: number
 }
 
 const keyIn = (room: number): number => Math.min(PAD_KEY, (room - PAD_GAPS) / PAD_ROWS)
 
-export function pinLayout({ height, covered, usable, fontScale, title }: PinRoom): PinLayout {
-  const error = ERROR_SLOT * Math.max(1, fontScale)
-  const under = space.xl + BIOMETRIC_ROW + space.md + Math.max(touch.min, font.leading.sm * fontScale)
+export function pinLayout({ height, covered, usable, sizes, title }: PinRoom): PinLayout {
+  const error = ERROR_LINES * atLeastDefault(sizes).line(font.size.sm, font.leading.sm)
+  const forgot = Math.max(touch.min, sizes.line(font.size.sm, font.leading.sm))
+  const under = space.xl + BIOMETRIC_ROW + space.md + forgot
   const column = title + space.xl + PIN_DOT + space.lg + error + space.md + space.lg + under
   const box = height - covered
   const base = { keyHeight: PAD_KEY, error, room: box - 2 * space.md }
@@ -105,7 +108,7 @@ export type PinRoomReader = PinLayout & {
 
 export function usePinLayout(title: string): PinRoomReader {
   const { width, height, usable } = useWindowLayout()
-  const { fontScale } = useWindowDimensions()
+  const sizes = useTextSizes()
   const insets = useSafeAreaInsets()
   const frame = useRef<View>(null)
   const [box, setBox] = useState<Box | null>(null)
@@ -125,16 +128,17 @@ export function usePinLayout(title: string): PinRoomReader {
 
   // Everything the title's wrap depends on. As its key too, so each gives a new mount, whose layout is
   // always reported and never one of the text before it.
-  const titleKey = `${fontScale}/${usable}/${title}`
-  const oneLine = font.size.xl * font.naturalLine * fontScale
+  const drawn = sizes.drawn(font.size.xl)
+  const titleKey = `${drawn}/${usable}/${title}`
 
   return {
     ...pinLayout({
       height: current.height,
       covered,
       usable,
-      fontScale,
-      title: measured?.key === titleKey ? measured.height : oneLine,
+      sizes,
+      // One line of it until it is measured.
+      title: measured?.key === titleKey ? measured.height : drawn * font.naturalLine,
     }),
     frame,
     onFrame: event => {

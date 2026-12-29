@@ -1,6 +1,7 @@
 import { AMOUNT_KEYPAD, keypadHeight } from '../src/components/AmountKeypad'
 import { sheetFrame, sheetRoom } from '../src/components/Sheet'
 import { amountLayout, availablePads, largeShares, type AmountLines } from '../src/hooks/useAmountLayout'
+import { textSizes } from '../src/textSize'
 import { layout, space, textScale } from '../src/theme'
 
 // Which form the amount sheet takes in a window. amountSheetSmall.test.tsx adds up what each one draws.
@@ -14,7 +15,7 @@ const NONE: AmountLines = { units: false, kinds: false, limits: false, available
 function layoutOf({ width, height, top, bottom, side = 0, text = 1 }: Window, lines = FULL) {
   const usable = width - side
   const large = Math.min(usable, layout.column) / text < textScale.sideBySideFrom
-  return amountLayout({ height, top, bottom, usable, fontScale: text, large, lines })
+  return amountLayout({ height, top, bottom, usable, sizes: textSizes(text, null), large, lines })
 }
 const formOf = (window: Window, lines = FULL) => layoutOf(window, lines)?.form ?? 'own'
 
@@ -124,7 +125,7 @@ test('in every window no key goes under 44, the figure holds its size and nothin
             if (!drawn) {
               // The figure is held over the scroll from here up, by one of the forms or by the large text's own.
               const least = usable >= 432 ? 300 + button - 52 : 388 + button - 52
-              const fits = large && largeShares({ height, fontScale: text }, inset.bottom).left >= 44
+              const fits = large && largeShares({ height }, textSizes(text, null), inset.bottom).left >= 44
               if (between >= least && !fits) {
                 expect({ window, large }).toEqual({ window, large: false })
                 expect(sheetRoom(height, inset.bottom)).toBeGreaterThan(AMOUNT_KEYPAD.floor + button + 200)

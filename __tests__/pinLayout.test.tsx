@@ -7,6 +7,7 @@ import { pinLayout, type PinLayout } from '../src/hooks/usePinLayout'
 import { PinScreen } from '../src/screens/PinScreen'
 import { getBiometryKind, lockBiometricsAllowed, unlockWithBiometrics } from '../src/wallet/biometrics'
 import { enterPin, pinWaitLeft } from '../src/wallet/pin'
+import { textSizes } from '../src/textSize'
 import { palettes } from '../src/theme'
 import { restoreWindow, setWindow } from './support/window'
 
@@ -114,7 +115,7 @@ const titleOf = (lines: number, text: number) => 24 * text * lines
 // The asked column at its least, the keypad, the gap between them and the two gutters.
 const PAIR = 200 + 24 + 240 + 48
 function check(height: number, covered: number, usable: number, text: number, title: number): Drawn {
-  const l = pinLayout({ height, covered, usable, fontScale: text, title })
+  const l = pinLayout({ height, covered, usable, sizes: textSizes(text, null), title })
   const box = height - covered
   const drawn = drawnBy(l, height, title, text)
   const error = 40 * Math.max(1, text)
@@ -196,7 +197,7 @@ describe('what the box holds', () => {
     [TABLET, 'column', 72],
   ] as const)('$name at the default text size', (w, arrangement, keyHeight) => {
     const height = w.height - w.top - w.bottom
-    const l = pinLayout({ height, covered: 0, usable: w.width - w.left - w.right, fontScale: 1, title: 24 })
+    const l = pinLayout({ height, covered: 0, usable: w.width - w.left - w.right, sizes: textSizes(1, null), title: 24 })
     expect(l).toMatchObject({ arrangement, keyHeight })
   })
 
@@ -207,8 +208,8 @@ describe('what the box holds', () => {
 
   test('two columns from 236 high, one from 328, and never the pair where it does not fit', () => {
     expect(check(236, 0, 512, 1, 24).keys).toEqual({ from: 12, to: 224 })
-    expect(pinLayout({ height: 236, covered: 0, usable: 512, fontScale: 1, title: 24 }).arrangement).toBe('split')
-    expect(pinLayout({ height: 236, covered: 0, usable: 511, fontScale: 1, title: 24 }).arrangement).toBe('folded')
+    expect(pinLayout({ height: 236, covered: 0, usable: 512, sizes: textSizes(1, null), title: 24 }).arrangement).toBe('split')
+    expect(pinLayout({ height: 236, covered: 0, usable: 511, sizes: textSizes(1, null), title: 24 }).arrangement).toBe('folded')
     expect(check(328, 0, 320, 1, 24).keys.to).toBe(328)
   })
 })
@@ -357,7 +358,7 @@ describe('the parts drawn', () => {
         measured(w, w.top, height)
       }
       const drawn = stand(height)
-      const l = pinLayout({ height, covered: 0, usable: w.width - w.left - w.right, fontScale: 1, title: 24 })
+      const l = pinLayout({ height, covered: 0, usable: w.width - w.left - w.right, sizes: textSizes(1, null), title: 24 })
       const said = drawnBy(l, height, 24, 1)
       expect(drawn.split).toBe(l.arrangement === 'split')
       const order = drawn.split

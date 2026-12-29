@@ -1,7 +1,9 @@
 import { createContext } from 'react'
 import { I18nManager, StyleSheet, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { layout, space, textScale } from '../theme'
+import { useTextSizes } from '../components/Text'
+import type { TextSizes } from '../textSize'
+import { font, layout, space, textScale } from '../theme'
 
 // The one place that turns a window and its side insets into the widths the app draws at. A screen
 // asks for a measure and spreads what comes back on its style; it never reads an inset or a cap itself.
@@ -168,13 +170,13 @@ export type Panes = { list: Pane; detail: Pane }
 // The form comes from the window's own size and the text size. An inset can arrive after the size it
 // belongs to, so it moves the widths and never the form, or a screen would turn with nothing moved. The
 // text stops where a row of the list would put its figure under its label, which one wider column still
-// keeps beside it.
-export function panes(page: WindowLayout, fontScale: number): Panes | null {
+// keeps beside it. A row is written in body text, so its growth is what counts.
+export function panes(page: WindowLayout, sizes: TextSizes): Panes | null {
   const held = layout.list + 2 * space.xl
   if (
     page.width < layout.panes.wide ||
     page.height < layout.panes.tall ||
-    held / fontScale < textScale.sideBySideFrom
+    held / sizes.growth(font.size.base) < textScale.sideBySideFrom
   ) {
     return null
   }
@@ -212,8 +214,7 @@ export function useWindowLayout(): WindowLayout {
 }
 
 export function usePanes(): Panes | null {
-  const { fontScale } = useWindowDimensions()
-  return panes(useWindowLayout(), fontScale)
+  return panes(useWindowLayout(), useTextSizes())
 }
 
 // What a block that reaches the window's edges adds inside itself to line up with a screen's column: a

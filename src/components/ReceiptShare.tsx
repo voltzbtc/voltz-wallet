@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { exportSizeFor, RECEIPT_PREFIX, shareAddressText, shareCardImage, sharePdfFile } from '../wallet/addressCard'
 import { RECEIPT_WIDTH, receiptText, type Receipt } from '../wallet/receipt'
 import { canMakePdf, printReceipt, receiptPdfName, writeReceiptPdf } from '../wallet/receiptOut'
+import type { TextSizes } from '../textSize'
 import { font, space, touch } from '../theme'
 import { drawnPng } from './drawnPng'
 import { ErrorBox } from './ErrorBox'
@@ -16,6 +17,7 @@ import { printsAgain, ReceiptAnswer, useAnswerSaid } from './ReceiptAnswer'
 import { ReceiptCard, receiptCardLayout, receiptCardView } from './ReceiptCard'
 import { SheetBody, sheetRoom } from './Sheet'
 import { TabIcon } from './TabIcon'
+import { useTextSizes } from './Text'
 import { Txt } from './Txt'
 import { printLine, useCanPrint, useReceiptJobs } from '../hooks/useReceiptJobs'
 import { useColors } from '../hooks/useTheme'
@@ -37,7 +39,7 @@ type Props = {
 }
 
 // The height of one line of a text that names no leading, before it is laid out.
-const lineOf = (size: number, fontScale: number): number => size * font.naturalLine * fontScale
+const lineOf = (size: number, sizes: TextSizes): number => sizes.drawn(size) * font.naturalLine
 
 // The receipt as it will leave the device, drawn in the detail sheet in place of the detail, so the
 // person sees what goes out before choosing where. One sheet rather than a second Modal over the
@@ -50,6 +52,7 @@ export function ReceiptShare({ receipt, madeAt }: Props): React.JSX.Element {
   const colors = useColors()
   const { t } = useTranslation()
   const window = useWindowDimensions()
+  const sizes = useTextSizes()
   const insets = useSafeAreaInsets()
   const preview = useRef<Svg>(null)
   const exportCopy = useRef<Svg>(null)
@@ -72,8 +75,8 @@ export function ReceiptShare({ receipt, madeAt }: Props): React.JSX.Element {
   // that adds Print, it is added up as if each label took one line.
   const [titleHeight, setTitleHeight] = useState<number | null>(null)
   const [actions, setActions] = useState<{ buttons: number; height: number } | null>(null)
-  const title = titleHeight ?? lineOf(font.size.lg, window.fontScale)
-  const button = Math.max(touch.action, 2 * touch.actionPad + lineOf(font.size.base, window.fontScale))
+  const title = titleHeight ?? lineOf(font.size.lg, sizes)
+  const button = Math.max(touch.action, 2 * touch.actionPad + lineOf(font.size.base, sizes))
   const actionsHeight = actions?.buttons === buttons ? actions.height : buttons * (button + space.lg) - space.lg
   // Whole points, so rounding to the screen's pixels never makes a body that fits scroll.
   const left = Math.floor(sheetRoom(window.height, insets.bottom) - title - actionsHeight - 2 * space.lg)

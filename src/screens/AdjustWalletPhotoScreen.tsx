@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Image, StyleSheet, useWindowDimensions, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native'
+import { Image, StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native'
 import Svg, { Path } from 'react-native-svg'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
@@ -10,8 +10,9 @@ import { CENTRED, coverSize, cropRect, moveView, type CropView, type Point } fro
 import { discardPickedImage } from '../wallet/walletImage'
 import { GradientButton } from '../components/GradientButton'
 import { Screen } from '../components/Screen'
+import { useTextSizes } from '../components/Text'
 import { Txt } from '../components/Txt'
-import { space } from '../theme'
+import { font, space } from '../theme'
 import { useColors } from '../hooks/useTheme'
 import { boxWidth, sidePadding, useWindowLayout } from '../hooks/useWindowLayout'
 
@@ -25,7 +26,7 @@ const ACTIONS = 240
 // Under this height the spaces around the circle close and the two actions share a row at any text size,
 // their labels shrinking on one line, since stacked they would take most of what it has.
 const SHORT = 480
-// The height of the window the words over the actions need, which grows with the text size. With less of it
+// The height of the window the words over the actions need, which grows with their text size. With less of it
 // they go and the labels keep one line, or the largest sizes would leave no circle at all. Measured over the
 // 24 languages, for a circle of about 60 in a low window and 120 in a taller one.
 const WORDS = { low: { base: 180, scaled: 170 }, tall: { base: 260, scaled: 220 } }
@@ -46,12 +47,12 @@ export function AdjustWalletPhotoScreen(): React.JSX.Element {
   const { uri, width, height, returnTo } = useRoute<RouteProp<RootStackParamList, 'AdjustWalletPhoto'>>().params
   const page = useWindowLayout()
   const insets = useSafeAreaInsets()
-  const { fontScale } = useWindowDimensions()
+  const sizes = useTextSizes()
   const beside = page.usable >= BESIDE.from && page.height < BESIDE.under
   const short = page.height < SHORT
   const inRow = short && !beside
   const words = beside || short ? WORDS.low : WORDS.tall
-  const hinted = page.height >= words.base + words.scaled * fontScale
+  const hinted = page.height >= words.base + words.scaled * sizes.growth(font.size.sm)
   const oneLine = inRow || !hinted
   const above = beside || short ? space.md : space.xl
 
