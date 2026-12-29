@@ -113,7 +113,8 @@ chosen one's detail on the other (`historyPanes.test.tsx`). Every other window k
   container, with each text on the leading its size pairs with (`font.leading`) so the spaces read
   as equal. Two texts take a larger size's leading on purpose, both in the price band: the period, a
   `caption` on the 24 of the price across from it, and the "out of date" word, a `caption` on the
-  name's 24, so the band's two columns pair line for line (`priceStrip.test.tsx` holds the pair).
+  name's 24, so the band's two columns pair line for line (`priceStrip.test.tsx` holds the pair). Each
+  names the size it borrows from in `leadingOf`.
   Never a `lineHeight` equal to the font size: iOS draws a line into a box exactly that tall and
   cuts what rises above it, which on Home took the top off Hindi vowel signs, Thai tone marks and
   Vietnamese stacked accents, and the digits on the same line with them. `rules.hugLineHeight` in
@@ -258,6 +259,17 @@ and 2 times on Android, and every screen is checked at both.
   while typing closes the keyboard. An animated text, which is not the app's `Text`, takes
   `key={...fontScale}` from `useFontScale` itself (`ReceivedOverlay`). A layout that depends on the
   size reads it from `useWindowDimensions` or `useFontScale`, never from a value read once.
+- **From Android 14 no one multiplier gives the size a text is drawn at.** The system grows small type more
+  than large type, by a table that changes between releases: at 200%, 14 is drawn at 26 and 40 at 47, and at
+  130% a 40pt figure does not grow at all. `useTextSizes` (`components/Text`) answers for each size,
+  `drawn(size, cap)` for the points it takes and `asking(points, cap)` for the size that takes them, and it
+  is what a room held for a text is worked out from. The numbers are the device's own
+  (`specs/NativeVoltzTextSize.ts`, read by `src/textSize.ts`), asked again at each text size. On iOS, before
+  Android 14 and where the native side does not answer, it is the multiplier.
+- **A leading keeps its ratio to its type at every text size.** Android grows the two by their own places in
+  the table, which would take body text from 1.5 to 1.29 at 200%, so the app's `Text` asks for the leading
+  that draws at the ratio written. A text on the leading of a larger size, such as a figure with its unit or
+  a caption on the line of what stands across from it, names that size in `leadingOf`.
 - **A glyph inside a shape of fixed size caps its scaling** with `maxFontSizeMultiplier`, from
   `textScale` in `theme.ts`. Keypad digits stop at `keypadMax` (1.4), as the system keypads do, which
   keeps a 24pt digit inside a 44pt key; an avatar's initials are drawn to the disc and stop at

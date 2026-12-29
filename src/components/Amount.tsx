@@ -132,6 +132,7 @@ export function Amount({
       <Figure
         role={UNIT_ROLE[role]}
         maxFontSizeMultiplier={maxFontSizeMultiplier}
+        leadingOf={roles[role].fontSize}
         style={role === 'display' && styles.displayLine}>
         <Text style={[roles[role], tones.default, accented]}>{value}</Text>
         {'\u00A0'}

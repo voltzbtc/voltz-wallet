@@ -1,11 +1,13 @@
-import React, { createContext, useContext, useEffect, useState } from 'react'
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react'
 // The one module that draws React Native's Text and TextInput directly; every other text and field
 // goes through this one.
 // eslint-disable-next-line no-restricted-imports
 import { Platform, StyleSheet, Text as NativeText, TextInput as NativeTextInput, useWindowDimensions } from 'react-native'
-import type { NativeSyntheticEvent, TextLayoutEventData } from 'react-native'
+import type { NativeSyntheticEvent, StyleProp, TextLayoutEventData, TextStyle } from 'react-native'
+import { readDrawnSizes, textSizes, type TextSizes } from '../textSize'
 
 const FontScaleContext = createContext(1)
+const TextSizesContext = createContext<TextSizes>(textSizes(1, null))
 const FitRoundContext = createContext(0)
 
 // How long after a window changes width every view has its new one. The window, a Modal's own window and
@@ -21,6 +23,8 @@ export function FontScaleProvider({ children }: { children: React.ReactNode }): 
   if (round.width !== width) {
     setRound({ width, count: round.count + 1 })
   }
+  // Asked again at each scale, and Android answers for the one it already draws with (NativeVoltzTextSize).
+  const sizes = useMemo(() => textSizes(fontScale, readDrawnSizes()), [fontScale])
   const resized = round.count > 0
   useEffect(() => {
     if (!resized) {
@@ -31,13 +35,21 @@ export function FontScaleProvider({ children }: { children: React.ReactNode }): 
   }, [width, resized])
   return (
     <FontScaleContext.Provider value={fontScale}>
-      <FitRoundContext.Provider value={round.count}>{children}</FitRoundContext.Provider>
+      <TextSizesContext.Provider value={sizes}>
+        <FitRoundContext.Provider value={round.count}>{children}</FitRoundContext.Provider>
+      </TextSizesContext.Provider>
     </FontScaleContext.Provider>
   )
 }
 
 export function useFontScale(): number {
   return useContext(FontScaleContext)
+}
+
+// How large each size is drawn at the system text size. A room held for a text is worked out from this and
+// never from the scale, since from Android 14 no one multiplier gives it.
+export function useTextSizes(): TextSizes {
+  return useContext(TextSizesContext)
 }
 
 // Counts the times a text that came down in size to fit has to start over: when the window changes width,
@@ -65,6 +77,34 @@ type TextProps = React.ComponentPropsWithRef<typeof NativeText> & {
   // multiplier it had to come down to through onFit, and fitAt draws it no larger than that.
   onFit?: (multiplier: number) => void
   fitAt?: number
+  // The size this text's leading is paired with, for one that takes a larger size's: a paragraph whose
+  // tallest run is larger than its own type, or a caption on the line of what stands across from it. Its own
+  // size unless given.
+  leadingOf?: number
+}
+
+// React Native's default text size, for a style that names none.
+const DEFAULT_SIZE = 14
+
+// The leading to ask for so that it keeps its ratio to the type once drawn. Android's larger text sizes grow
+// type and leading each by its own place in the table, which draws lines closer the larger the text, from 1.5
+// to 1.29 for body text at 200%. Android's TextView works its line out again for this
+// (TextView.setLineHeight) and React Native does not.
+function leadingFor(lineHeight: number, size: number, sizes: TextSizes, cap?: number | null, shrink = 1): number {
+  return sizes.asking(lineHeight * sizes.growth(size, cap) * shrink, cap)
+}
+
+function withHeldLeading(
+  style: StyleProp<TextStyle>,
+  leadingOf: number | undefined,
+  sizes: TextSizes,
+  cap: number | null | undefined,
+): StyleProp<TextStyle> {
+  if (sizes.even) {
+    return style
+  }
+  const { fontSize = DEFAULT_SIZE, lineHeight } = StyleSheet.flatten(style) ?? {}
+  return lineHeight == null ? style : [style, { lineHeight: leadingFor(lineHeight, leadingOf ?? fontSize, sizes, cap) }]
 }
 
 // React Native's Text, mounted afresh at each system text size. The native side measures every text
@@ -78,13 +118,16 @@ export function Text({
   unspacedWraps = false,
   onFit,
   fitAt,
+  leadingOf,
   ...props
 }: TextProps): React.JSX.Element {
   const fontScale = useFontScale()
+  const sizes = useTextSizes()
   return wholeWords ? (
     <WholeWordsText
       key={fontScale}
-      fontScale={fontScale}
+      sizes={sizes}
+      leadingOf={leadingOf}
       leastScale={leastScale}
       unspacedWraps={unspacedWraps}
       onFit={onFit}
@@ -92,7 +135,11 @@ export function Text({
       {...props}
     />
   ) : (
-    <NativeText key={fontScale} {...props} />
+    <NativeText
+      key={fontScale}
+      {...props}
+      style={withHeldLeading(props.style, leadingOf, sizes, props.maxFontSizeMultiplier)}
+    />
   )
 }
 
@@ -166,11 +213,9 @@ export function brokenWord(
 // full line.
 const SHRINK_MARGIN = 0.95
 
-// React Native's default text size, for a label whose style names none.
-const DEFAULT_SIZE = 14
-
 function WholeWordsText({
-  fontScale,
+  sizes,
+  leadingOf,
   leastScale,
   unspacedWraps,
   onFit,
@@ -180,7 +225,8 @@ function WholeWordsText({
   style,
   ...props
 }: React.ComponentPropsWithRef<typeof NativeText> & {
-  fontScale: number
+  sizes: TextSizes
+  leadingOf: number | undefined
   leastScale: number
   unspacedWraps: boolean
   onFit: ((multiplier: number) => void) | undefined
@@ -192,11 +238,8 @@ function WholeWordsText({
   const text = flat.textTransform === 'uppercase' ? (written?.toUpperCase() ?? null) : written
   // The multiplier the system text size gives the label, and the one it draws at. The second stops at
   // the default size, and goes under it only for a caller that allows it.
-  const own =
-    maxFontSizeMultiplier != null && maxFontSizeMultiplier >= 1
-      ? Math.min(fontScale, maxFontSizeMultiplier)
-      : fontScale
   const size = flat.fontSize ?? DEFAULT_SIZE
+  const own = sizes.growth(size, maxFontSizeMultiplier)
   // The multiplier the label came down to, kept with the word that asked for it and the size it was
   // measured for. Words that still hold that word keep it, since it is as wide as before. Without it,
   // or at another size, the label starts over from the full size. Set during render, so React draws
@@ -245,10 +288,11 @@ function WholeWordsText({
   // Shrunk by its size rather than by maxFontSizeMultiplier. The text measure cache tells layouts
   // apart by size and multiplier but not by that cap (TextMeasureCache.h), so a cap alone draws the
   // smaller glyphs in the box measured for the larger ones.
-  const shrink = drawn / own
-  const smaller = shrink < 1 && {
-    fontSize: size * shrink,
-    ...(flat.lineHeight != null && { lineHeight: flat.lineHeight * shrink }),
+  const smaller = (drawn < own || !sizes.even) && {
+    fontSize: drawn < own ? sizes.asking(size * drawn, maxFontSizeMultiplier) : size,
+    ...(flat.lineHeight != null && {
+      lineHeight: leadingFor(flat.lineHeight, leadingOf ?? size, sizes, maxFontSizeMultiplier, drawn / own),
+    }),
   }
   return (
     <NativeText
