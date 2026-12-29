@@ -62,18 +62,18 @@ export function ChunkedAddress({
     // A short value that is not grouped, such as a lightning address, is read to be compared, and
     // cut in the middle at the largest sizes it shows only its two ends. It wraps instead, breaking
     // anywhere since it has no words.
-    return <Text style={[leadingText(), styles.mono]}>{value}</Text>
+    return <Text style={[leadingText(), styles.mono, styles.spaced]}>{value}</Text>
   }
   if (!chunked || long) {
     return (
-      <Text numberOfLines={1} ellipsizeMode="middle" style={[leadingText(), styles.mono, Platform.OS === 'android' && styles.cut]}>
+      <Text numberOfLines={1} ellipsizeMode="middle" style={[leadingText(), styles.mono, Platform.OS !== 'android' && styles.spaced]}>
         {value}
       </Text>
     )
   }
   const groups = groupsOf4(rawAddress(value))
   return (
-    <Text style={[leadingText(), styles.mono]}>
+    <Text style={[leadingText(), styles.mono, styles.spaced]}>
       {groups.map((group, i) => (
         <Text key={i} style={i % 2 === 0 ? styles.groupA : styles.groupB}>
           {group}
@@ -91,11 +91,10 @@ const useStyles = makeStyles(colors => ({
     color: colors.text,
     textAlign: 'center',
     lineHeight: font.leading.sm,
-    letterSpacing: tracking.address,
   },
-  // Android 14 and earlier keep the spacing of every character an ellipsis hides. An invoice hides a few hundred,
-  // which spread the two ends past the line, out of sight.
-  cut: { letterSpacing: 0 },
+  // Not for a value on one line on Android. Up to 14 it keeps the spacing of every character an ellipsis hides, and
+  // the few hundred of an invoice spread its two ends past the line, out of sight.
+  spaced: { letterSpacing: tracking.address },
   groupA: { color: colors.text },
   groupB: { color: colors.textSecondary },
 }))

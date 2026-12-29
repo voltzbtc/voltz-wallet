@@ -53,7 +53,7 @@ describe('the spacing between letters', () => {
   }
 
   test('goes from a value cut in the middle on Android, and stays on iOS', () => {
-    expect(spacing('android', `lnbc2500u1${'q'.repeat(200)}`)).toBe(0)
+    expect(spacing('android', `lnbc2500u1${'q'.repeat(200)}`)).toBeUndefined()
     expect(spacing('ios', `lnbc2500u1${'q'.repeat(200)}`)).toBe(tracking.address)
   })
 
@@ -80,6 +80,7 @@ describe('a short value that is not grouped, such as a lightning address', () =>
     const text = await draw(3.571)
     expect(text.props.numberOfLines).toBeUndefined()
     expect(text.props.ellipsizeMode).toBeUndefined()
+    expect(StyleSheet.flatten(text.props.style).letterSpacing).toBe(tracking.address)
   })
 
   test('stays on one line, cut in the middle, at the default size', async () => {
