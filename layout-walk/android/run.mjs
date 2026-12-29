@@ -32,10 +32,10 @@ function tree() {
 }
 const isExactly = text => node => node.texts.some(t => t.toLowerCase() === text.toLowerCase())
 
-async function waitFor(text, seconds) {
+async function waitFor(text, seconds, says = holds) {
   const until = Date.now() + seconds * 1000
   do {
-    if (tree()?.some(holds(text))) {
+    if (tree()?.some(says(text))) {
       return true
     }
     await sleep(300)
@@ -135,7 +135,7 @@ async function shoot(screen, dir, size, config) {
       shell('settings', 'put', 'system', 'font_scale', step.fontScale)
       await sleep(2000)
     }
-    if (step.waitFor && !(await waitFor(step.waitFor, 25))) {
+    if (step.waitFor && !(await waitFor(step.waitFor, 25, step.exact ? isExactly : holds))) {
       problems.push(`waited for "${step.waitFor}" and it never came`)
     }
     if (step.tap && !(await (step.seek ? seek : tap)(step.tap, size))) {

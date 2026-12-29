@@ -49,6 +49,7 @@ export function screensFor(platform, config) {
         tap: step.tap && words(step.tap, screen.lang),
         waitFor: step.await && words(step.await, screen.lang),
         seek: step.seek,
+        exact: step.exact,
         scroll: step.scroll,
         times: step.times,
         fontScale: step.fontScale,

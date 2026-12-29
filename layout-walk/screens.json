@@ -2080,7 +2080,8 @@
         {
           "await": {
             "text": "1"
-          }
+          },
+          "exact": true
         },
         {
           "tap": {
@@ -2146,7 +2147,8 @@
         {
           "await": {
             "text": "1"
-          }
+          },
+          "exact": true
         },
         {
           "tap": {
@@ -2294,7 +2296,8 @@
         {
           "await": {
             "text": "1"
-          }
+          },
+          "exact": true
         },
         {
           "tap": {

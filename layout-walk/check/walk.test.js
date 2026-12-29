@@ -106,9 +106,9 @@ for (const { name } of screens) {
   run(name, async () => {
     jest.resetModules()
     const tree = await open(name)
-    const until = async (text, seconds = 12) => {
+    const until = async (text, says = within, seconds = 12) => {
       for (let i = 0; i < seconds * 10; i++) {
-        if (drawn(tree).some(s => within(s, text))) {
+        if (drawn(tree).some(s => says(s, text))) {
           return true
         }
         await wait(100)
@@ -117,7 +117,7 @@ for (const { name } of screens) {
     }
     const missing = []
     for (const step of byName[name].steps) {
-      if (step.waitFor && !(await until(step.waitFor))) {
+      if (step.waitFor && !(await until(step.waitFor, step.exact ? exactly : within))) {
         missing.push(`waited for "${step.waitFor}"`)
       }
       if (step.tap) {
