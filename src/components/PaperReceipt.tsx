@@ -94,23 +94,40 @@ function wrap(text: string, size: number, piecesOf = (word: string): string[] =>
 const ADDRESS_PIECE = /[^@.]*[@.][@.\p{M}]*|[^@.]+/gu
 const addressPieces = (word: string): string[] => word.match(ADDRESS_PIECE) ?? [word]
 
+type Wrapped = { lines: string[]; size: number }
+
+const fewestLines = (tries: Wrapped[]): Wrapped =>
+  tries.reduce((best, next) => (next.lines.length < best.lines.length ? next : best))
+
+// The least size of a figure or a sentence that shrinks to keep to its lines, two millimetres of paper.
+const LINE_MIN = font.size.base
+
+// A sentence at the largest size at which it takes no more than `most` lines. textWidth is wider than what is
+// drawn, so one it finds a little too wide has room at a smaller size. One that takes more at every size stays
+// whole, in the fewest lines and at the largest size that takes so few.
+function wrapWithin(text: string, own: number, most: number): Wrapped {
+  const tries: Wrapped[] = []
+  for (let size = own; size >= LINE_MIN; size -= 1) {
+    tries.push({ lines: wrap(text, size), size })
+  }
+  return tries.find(({ lines }) => lines.length <= most) ?? fewestLines(tries)
+}
+
 // The least size of a row's value, that of the identifiers, so no value is smaller than the rest of the paper.
 const VALUE_MIN = PARTS.id.size
 
 // A row's value, and one of a single word in the fewest lines, at the largest size that takes so few. textWidth
 // is wider than what is drawn, so an address it finds a little too wide has room at a smaller size. A size at
 // which every piece of an address fits comes before one that breaks a piece.
-function wrapValue(value: string): { lines: string[]; size: number } {
+function wrapValue(value: string): Wrapped {
   const own = PARTS.value.size
   const least = value.includes(' ') ? own : VALUE_MIN
-  const tries: { lines: string[]; size: number }[] = []
+  const tries: Wrapped[] = []
   for (let size = own; size >= least; size -= 1) {
     tries.push({ lines: wrap(value, size, addressPieces), size })
   }
   const whole = tries.filter(({ size }) => addressPieces(value).every(piece => fits(piece, size)))
-  return (whole.length > 0 ? whole : tries).reduce((best, next) =>
-    next.lines.length < best.lines.length ? next : best,
-  )
+  return fewestLines(whole.length > 0 ? whole : tries)
 }
 
 function monoLines(value: string): string[] {
@@ -143,7 +160,7 @@ export function paperReceiptLayout(view: ReceiptCardView) {
     head('shop', wrap(view.shop, PARTS.shop.size))
   }
   head('title', wrap(view.title, PARTS.title.size))
-  const amount = fitRowValue(view.amount, INNER, PARTS.amount.size, font.size.base)
+  const amount = fitRowValue(view.amount, INNER, PARTS.amount.size, LINE_MIN)
   head('amount', [amount.text], amount.size)
 
   cursor += PAPER_GAPS.headToRows
@@ -167,7 +184,8 @@ export function paperReceiptLayout(view: ReceiptCardView) {
     const side = modules * Math.min(QR_MODULE_MAX, Math.max(1, Math.floor(INNER / modules)))
     qr = { left: Math.floor(CENTRE - side / 2), top: cursor + PAPER_GAPS.rowsToQr, side }
     cursor = qr.top + side + PAPER_GAPS.qrToNote
-    add('note', wrap(view.qr.note, PARTS.note.size))
+    const note = wrapWithin(view.qr.note, PARTS.note.size, 1)
+    add('note', note.lines, note.size)
   }
   if (view.compare) {
     cursor += view.qr ? PAPER_GAPS.noteToNote : PAPER_GAPS.rowsToQr

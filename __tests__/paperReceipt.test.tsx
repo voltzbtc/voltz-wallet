@@ -5,6 +5,7 @@ import Svg, { G, Path, Text as SvgText } from 'react-native-svg'
 import { PAPER_DOTS, PAPER_GAPS, PAPER_WIDTH, PaperReceipt, paperReceiptLayout } from '../src/components/PaperReceipt'
 import type { ReceiptCardView } from '../src/components/ReceiptCard'
 import { BOLT_D, LETTERS_D } from '../src/components/wordmark'
+import { LANGUAGES } from '../src/i18n/languages'
 import { font, palettes, rhythm, space } from '../src/theme'
 import { textWidth } from '../src/wallet/receipt'
 import { LINK } from './support/receiptProof'
@@ -231,6 +232,27 @@ describe('how it is laid out', () => {
     expect(note.top).toBe(layout.qr!.top + layout.qr!.side + space.xl)
     expect(draw({ view: { ...VIEW, qr } }).findAllByProps({ testID: 'paper-receipt-qr' }).length).toBeGreaterThan(0)
     expect(draw().findAllByProps({ testID: 'paper-receipt-qr' })).toEqual([])
+  })
+
+  // The width a sentence is taken to have is over what is drawn, so at its full size its last word can fall alone
+  // on a second line.
+  test.each(LANGUAGES.map(({ code }) => code))('%s keeps the line under the QR to one line where a size allows it', code => {
+    const note: string = require(`../src/i18n/locales/${code}.json`).receipt.qrProof
+    const view = { ...VIEW, qr: { payload: LINK, level: 'L' as const, note } }
+    const lines = paperReceiptLayout(view).lines.filter(line => line.part === 'note')
+    expect(lines.map(line => line.text).join(' ')).toBe(note)
+    const [{ size }] = lines
+    if (textWidth(note, font.size.base) > INNER) {
+      // In two lines at every size, so it keeps the size of the lines around it.
+      expect([code, lines.length, size]).toEqual(['ru', 2, font.size.xl])
+      return
+    }
+    expect(lines).toHaveLength(1)
+    // The largest size at which it fits.
+    expect(textWidth(note, size)).toBeLessThanOrEqual(INNER)
+    expect(size === font.size.xl || textWidth(note, size + 1) > INNER).toBe(true)
+    const [drawn] = draw({ view }).findAll(node => node.type === SvgText && node.props.testID === 'paper-receipt-note')
+    expect(drawn!.props.fontSize).toBe(size)
   })
 
   test('what the customer compares stands under the QR’s line, and where the QR would be without one', () => {

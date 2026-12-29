@@ -126,7 +126,8 @@ address, and between letters only where one part is wider than the paper. A hash
 such mark and fills as many lines as it needs.
 
 A QR takes whole dots for each module and starts on a whole dot. One of 65 modules, as an invoice of about 400
-characters makes, takes five a module, with four modules of white or more on every side.
+characters makes, takes five a module, with four modules of white or more on every side. The line under it
+shrinks to stay on one line, from 20 dots to no less than 16, and one too long for that takes two at 20.
 
 The spaces of the paper come from `space` and `rhythm` (`PAPER_GAPS`), and `__tests__/paperReceipt.test.tsx`
 holds them. The caller picks the wordmark's colour: the brand orange for an image and a PDF, black for printed
