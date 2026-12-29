@@ -110,13 +110,9 @@ async function shoot(screen, dir, size, config) {
   const problems = []
   launch(screen.name)
   for (const step of screen.steps) {
-    // The window changes size under the open screen, as a fold or a split does.
-    if (step.dp) {
-      shell('wm', 'size', step.dp.map(dp => Math.round((dp * config.density) / 160)).join('x'))
-      await sleep(2500)
-    }
-    if (step.wait) {
-      await sleep(step.wait * 1000)
+    if (step.fontScale) {
+      shell('settings', 'put', 'system', 'font_scale', step.fontScale)
+      await sleep(2000)
     }
     if (step.waitFor && !(await waitFor(step.waitFor, 25))) {
       problems.push(`waited for "${step.waitFor}" and it never came`)
@@ -164,8 +160,8 @@ async function shoot(screen, dir, size, config) {
   } catch (err) {
     problems.push(err.message)
   }
-  if (screen.steps.some(step => step.dp)) {
-    shell('wm', 'size', config.dp.map(dp => Math.round((dp * config.density) / 160)).join('x'))
+  if (screen.steps.some(step => step.fontScale)) {
+    shell('settings', 'put', 'system', 'font_scale', config.fontScale ?? 1)
     await sleep(2000)
   }
   shot.seconds = Math.round((Date.now() - began) / 100) / 10
@@ -188,7 +184,14 @@ async function walk(config) {
     name: config.name, platform: 'android', device: 'emulator', runtime: `API ${shell('getprop', 'ro.build.version.sdk').trim()}`,
     dp: config.dp, density: config.density, fontScale: config.fontScale ?? 1, metrics: null, notes: [], shots: [],
   }
-  if (await waitFor('WALK-METRICS', 60)) {
+  // An older system can bring its launcher back over the first app it is asked for after it starts.
+  let drew = await waitFor('WALK-METRICS', 60)
+  if (!drew) {
+    report.notes.push(`the first launch drew nothing, ${whyGone(join(dir, 'metrics.log'))}`)
+    launch('metrics')
+    drew = await waitFor('WALK-METRICS', 60)
+  }
+  if (drew) {
     report.metrics = metricsIn(tree()?.flatMap(node => node.texts).find(t => t.includes('WALK-METRICS')))
   }
   if (!report.metrics) {

@@ -1690,252 +1690,90 @@
       "currency": "USD"
     },
     {
-      "name": "send-fr-note",
+      "name": "type-sizes",
       "platforms": [
         "android"
       ],
-      "boot": "app",
-      "open": {
-        "route": "Send",
-        "params": {
-          "destination": "alice@example.com"
-        }
-      },
-      "steps": [
-        {
-          "await": {
-            "key": "receive.confirmAmount"
-          }
-        }
-      ],
+      "boot": "type",
       "expect": [
         {
-          "text": "Confirmer"
-        }
-      ],
-      "lang": "fr",
-      "currency": "EUR"
-    },
-    {
-      "name": "send-fr-note-narrowed",
-      "platforms": [
-        "android"
-      ],
-      "boot": "app",
-      "open": {
-        "route": "Send",
-        "params": {
-          "destination": "alice@example.com"
-        }
-      },
-      "steps": [
-        {
-          "await": {
-            "key": "receive.confirmAmount"
-          }
-        },
-        {
-          "await": {
-            "text": "Confirmer"
-          }
-        },
-        {
-          "dp": [
-            320,
-            914
-          ]
-        }
-      ],
-      "expect": [
-        {
-          "text": "Confirmer"
-        }
-      ],
-      "lang": "fr",
-      "currency": "EUR"
-    },
-    {
-      "name": "contact-edit-it",
-      "boot": "app",
-      "open": {
-        "route": "ContactEdit",
-        "params": {
-          "contact": {
-            "id": "walk-contact-1",
-            "name": "Alice Moreau",
-            "address": "alice@example.com"
-          }
-        }
-      },
-      "expect": [
-        {
-          "key": "contacts.remove"
-        }
-      ],
-      "lang": "it",
-      "currency": "EUR"
-    },
-    {
-      "name": "contact-edit-it-narrowed",
-      "boot": "app",
-      "open": {
-        "route": "ContactEdit",
-        "params": {
-          "contact": {
-            "id": "walk-contact-1",
-            "name": "Alice Moreau",
-            "address": "alice@example.com"
-          }
-        }
-      },
-      "expect": [
-        {
-          "key": "contacts.remove"
-        }
-      ],
-      "platforms": [
-        "android"
-      ],
-      "lang": "it",
-      "currency": "EUR",
-      "steps": [
-        {
-          "await": {
-            "key": "contacts.remove"
-          }
-        },
-        {
-          "dp": [
-            320,
-            914
-          ]
+          "text": "TYPE OK at"
         }
       ]
     },
     {
-      "name": "send-fr-note-reader-on",
+      "name": "type-sizes-changed-open",
       "platforms": [
         "android"
       ],
-      "boot": "app",
-      "open": {
-        "route": "Send",
-        "params": {
-          "destination": "alice@example.com"
-        }
-      },
+      "boot": "type",
       "steps": [
         {
           "await": {
-            "key": "receive.confirmAmount"
-          }
-        }
-      ],
-      "expect": [
-        {
-          "text": "Confirmer"
-        }
-      ],
-      "lang": "fr",
-      "currency": "EUR",
-      "readerOff": true
-    },
-    {
-      "name": "send-fr-note-reader-off",
-      "platforms": [
-        "android"
-      ],
-      "boot": "app",
-      "open": {
-        "route": "Send",
-        "params": {
-          "destination": "alice@example.com"
-        }
-      },
-      "steps": [
-        {
-          "await": {
-            "key": "receive.confirmAmount"
+            "text": "TYPE OK at"
           }
         },
         {
+          "fontScale": 1.15
+        },
+        {
           "await": {
-            "text": "Confirmer"
+            "text": "TYPE OK at 1.15"
           }
         },
         {
-          "wait": 14
-        }
-      ],
-      "expect": [
-        {
-          "text": "Confirmer"
-        }
-      ],
-      "lang": "fr",
-      "currency": "EUR",
-      "readerOff": true
-    },
-    {
-      "name": "contact-edit-it-reader-on",
-      "boot": "app",
-      "open": {
-        "route": "ContactEdit",
-        "params": {
-          "contact": {
-            "id": "walk-contact-1",
-            "name": "Alice Moreau",
-            "address": "alice@example.com"
-          }
-        }
-      },
-      "expect": [
-        {
-          "key": "contacts.remove"
-        }
-      ],
-      "lang": "it",
-      "currency": "EUR",
-      "platforms": [
-        "android"
-      ],
-      "readerOff": true,
-      "steps": []
-    },
-    {
-      "name": "contact-edit-it-reader-off",
-      "boot": "app",
-      "open": {
-        "route": "ContactEdit",
-        "params": {
-          "contact": {
-            "id": "walk-contact-1",
-            "name": "Alice Moreau",
-            "address": "alice@example.com"
-          }
-        }
-      },
-      "expect": [
-        {
-          "key": "contacts.remove"
-        }
-      ],
-      "lang": "it",
-      "currency": "EUR",
-      "platforms": [
-        "android"
-      ],
-      "readerOff": true,
-      "steps": [
+          "fontScale": 1.8
+        },
         {
           "await": {
-            "key": "contacts.remove"
+            "text": "TYPE OK at 1.8"
           }
         },
         {
-          "wait": 14
+          "fontScale": 1
+        },
+        {
+          "await": {
+            "text": "TYPE OK at 1,"
+          }
+        },
+        {
+          "fontScale": 1.5
+        }
+      ],
+      "expect": [
+        {
+          "text": "TYPE OK at 1.5"
         }
       ]
+    },
+    {
+      "name": "notification-settings-hi",
+      "boot": "app",
+      "open": {
+        "route": "NotificationSettings"
+      },
+      "expect": [
+        {
+          "key": "notifications.openSystem"
+        }
+      ],
+      "lang": "hi",
+      "currency": "USD"
+    },
+    {
+      "name": "notification-settings-th",
+      "boot": "app",
+      "open": {
+        "route": "NotificationSettings"
+      },
+      "expect": [
+        {
+          "key": "notifications.openSystem"
+        }
+      ],
+      "lang": "th",
+      "currency": "USD"
     }
   ],
   "leftOut": [

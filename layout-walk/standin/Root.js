@@ -8,6 +8,7 @@ import App from '../../App'
 import { OrdinaryScreen } from '../../src/components/SecretScreen'
 import { sparkSyncState } from '../../src/wallet/spark'
 import { Metrics } from './Metrics'
+import { TypeSizes } from './TypeSizes'
 import { seedState } from './seed'
 import { readScreen, walk } from './walk'
 
@@ -45,7 +46,7 @@ export default function Root() {
     readScreen()
       .then(async screen => {
         await seedState(screen)
-        setStep({ kind: screen.boot === 'metrics' ? 'metrics' : 'app' })
+        setStep({ kind: ['metrics', 'type'].includes(screen.boot) ? screen.boot : 'app' })
         await open(screen)
       })
       .catch(err => setStep({ kind: 'failed', why: String(err?.stack ?? err) }))
@@ -56,6 +57,13 @@ export default function Root() {
       return (
         <>
           <Metrics />
+          <OrdinaryScreen />
+        </>
+      )
+    case 'type':
+      return (
+        <>
+          <TypeSizes />
           <OrdinaryScreen />
         </>
       )

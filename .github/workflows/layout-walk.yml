@@ -218,7 +218,8 @@ jobs:
         timeout-minutes: 95
         with:
           # The first versions that draw every app edge to edge are 35 and 36, and only there are the insets real.
-          api-level: 36
+          # The table of text sizes begins at 34 and changed by 36, and 33 has none.
+          api-level: ${{ endsWith(matrix.job, '-33') && 33 || endsWith(matrix.job, '-34') && 34 || 36 }}
           arch: x86_64
           ram-size: 4096M
           disable-animations: true
