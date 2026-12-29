@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react'
 import { Platform, View, type StyleProp, type TextLayoutLine, type ViewStyle } from 'react-native'
-import { Text, TextInput, useFontScale, type TextInputRef } from './Text'
+import { Text, TextInput, useProvidedSizes, type TextInputRef } from './Text'
 import { useAccent } from '../wallet/dollarMode'
 import { Skeleton } from './Skeleton'
 import { Txt } from './Txt'
@@ -92,16 +92,16 @@ export function Field({
   const below = error || hint
   // The alert role on the line says nothing by itself, so the error is announced; a hint is not.
   useAnnounced(error)
-  const fontScale = useFontScale()
+  const sizes = useProvidedSizes()
   // The size the input draws at, which a caller's cap holds under the system's.
   const cap = rest.maxFontSizeMultiplier
-  const typeScale = cap ? Math.min(fontScale, cap) : fontScale
+  const em = sizes.drawn(font.size.base, cap)
   const group = useRef<View>(null)
   const multiline = rest.multiline === true
   // The box holds three lines at the size it draws, which touch.multiline is at the default size. Left
   // at that height at the largest sizes it shows a placeholder as its first word and no more.
   const sideBySide = useSideBySide()
-  const multilineHeight = 2 * space.md + 3 * font.leading.base * typeScale
+  const multilineHeight = 2 * space.md + 3 * sizes.line(font.size.base, font.leading.base, cap)
   const { placeholder } = rest
   const oneLine = Platform.OS === 'android' && !multiline && Boolean(placeholder)
   const readAloud = useScreenReader(oneLine)
@@ -110,7 +110,7 @@ export function Field({
   // Each width, size and wording is measured by a text of its own, since one that breaks alike at a new width
   // is not answered again. Until then the placeholder is withheld. Android scrolls an input to the first line
   // of one it had to break and leaves it there, so a shorter one after it would stand too high in the box.
-  const asked = `${room} ${typeScale} ${placeholder}`
+  const asked = `${room} ${em} ${placeholder}`
   const [fitted, setFitted] = useState({ asked: '', text: '' })
 
   return (
@@ -143,7 +143,7 @@ export function Field({
               onTextLayout={({ nativeEvent }) =>
                 setFitted({
                   asked,
-                  text: placeholderIn(placeholder!, nativeEvent.lines, room, font.size.base * typeScale),
+                  text: placeholderIn(placeholder!, nativeEvent.lines, room, em),
                 })
               }>
               {placeholder}
@@ -159,7 +159,7 @@ export function Field({
             styles.input,
             multiline && (sideBySide ? styles.inputMultiline : [styles.inputMultiline, { height: multilineHeight }]),
             {
-              minWidth: font.size.base * typeScale * INPUT_MIN_EMS,
+              minWidth: em * INPUT_MIN_EMS,
               ...(oneLine && { paddingHorizontal: INPUT_PADDING }),
             },
             leadingInput(),

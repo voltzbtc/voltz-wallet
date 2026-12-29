@@ -1,6 +1,6 @@
 import React from 'react'
 import { I18nManager, Platform, StyleSheet, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native'
-import { Text, useFontScale } from './Text'
+import { Text, useProvidedSizes } from './Text'
 import { Txt, roles, useTones, type Role, type Tone } from './Txt'
 import { useAccent } from '../wallet/dollarMode'
 import { holdDirection } from '../i18n/direction'
@@ -95,16 +95,16 @@ function heldRuns(node: React.ReactNode): React.ReactNode {
     : node
 }
 
-function lineWithSlack(line: number, scale: number): TextStyle {
-  return { lineHeight: line - LINE_SLACK, minHeight: line * scale }
+function lineWithSlack(line: number, growth: number): TextStyle {
+  return { lineHeight: line - LINE_SLACK, minHeight: line * growth }
 }
 
 export function Figure({ style, children, ...rest }: FigureProps): React.JSX.Element {
-  const fontScale = useFontScale()
-  const { role = 'body', maxFontSizeMultiplier } = rest
+  const sizes = useProvidedSizes()
+  const { role = 'body', maxFontSizeMultiplier, leadingOf = roles[role].fontSize } = rest
   const line = StyleSheet.flatten<TextStyle>([roles[role], style]).lineHeight
-  const scale = maxFontSizeMultiplier ? Math.min(fontScale, maxFontSizeMultiplier) : fontScale
-  const slack = Platform.OS === 'ios' && line != null && lineWithSlack(line, scale)
+  const slack =
+    Platform.OS === 'ios' && line != null && lineWithSlack(line, sizes.growth(leadingOf, maxFontSizeMultiplier))
   return (
     <Txt {...rest} lines={1} adjustsFontSizeToFit style={[styles.figure, style, slack]}>
       {I18nManager.isRTL ? heldRuns(children) : children}

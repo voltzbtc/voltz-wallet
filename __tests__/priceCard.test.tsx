@@ -6,6 +6,7 @@ import { FigureRow } from '../src/components/FigureRow'
 import { Path } from 'react-native-svg'
 import '../src/i18n'
 import { PriceCard, priceCardHeight } from '../src/components/PriceCard'
+import { textSizes } from '../src/textSize'
 import { SegmentedControl } from '../src/components/SegmentedControl'
 import { Skeleton } from '../src/components/Skeleton'
 import { FontScaleProvider } from '../src/components/Text'
@@ -428,11 +429,11 @@ describe('the label across the stacking width', () => {
     const chart = 132
     // The padding, the gap over the price and the gaps over the chart and the track.
     const air = 2 * 16 + 4 + 8 + 8
-    expect(priceCardHeight(1, true)).toBe(air + 20 + 28 + chart + 48)
-    expect(priceCardHeight(1.353, false)).toBe(air + 2 * 28 + 38 + (4 + 33) + chart + 48)
+    expect(priceCardHeight(textSizes(1, null), true)).toBe(air + 20 + 28 + chart + 48)
+    expect(priceCardHeight(textSizes(1.353, null), false)).toBe(air + 2 * 28 + 38 + (4 + 33) + chart + 48)
     // The track's labels stop at twice their size: 34 for the line and 24 around it.
-    expect(priceCardHeight(3.571, false)).toBe(air + 2 * 72 + 100 + (4 + 86) + chart + 58)
-    expect([priceCardHeight(1, true), priceCardHeight(1.353, false), priceCardHeight(3.571, false)]).toEqual([
+    expect(priceCardHeight(textSizes(3.571, null), false)).toBe(air + 2 * 72 + 100 + (4 + 86) + chart + 58)
+    expect([priceCardHeight(textSizes(1, null), true), priceCardHeight(textSizes(1.353, null), false), priceCardHeight(textSizes(3.571, null), false)]).toEqual([
       280, 363, 576,
     ])
   })

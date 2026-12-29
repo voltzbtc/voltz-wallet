@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { Platform, useWindowDimensions, View } from 'react-native'
-import { type TextInputRef } from '../components/Text'
+import { Platform, View } from 'react-native'
+import { useTextSizes, type TextInputRef } from '../components/Text'
 import { useTranslation } from 'react-i18next'
 import Clipboard from '@react-native-clipboard/clipboard'
 import { validateMnemonic, type MnemonicLength } from '../wallet/seed'
@@ -11,7 +11,7 @@ import { SegmentedControl } from '../components/SegmentedControl'
 import { revealedKeyboard } from '../components/PassphraseField'
 import { GradientButton } from '../components/GradientButton'
 import { TabIcon } from '../components/TabIcon'
-import { radius, space, stackedFooter, textScale } from '../theme'
+import { font, radius, space, stackedFooter, textScale } from '../theme'
 import { Txt } from '../components/Txt'
 import { FooterAnswer, Screen } from '../components/Screen'
 import { SecretScreen } from '../components/SecretScreen'
@@ -57,13 +57,13 @@ export function ImportScreen({ onImported, onBack, initial, above, headerTitled 
   // Green under the dollar wallet when Add wallet opens this step, orange in the first run.
   // The number column takes the word grid's floor, which grows with the type, so the inputs still
   // line up down the columns at one digit or two at a large text size.
-  const { fontScale } = useWindowDimensions()
+  const sizes = useTextSizes()
   // A word that outgrows its cell scrolls inside the input, where a wrong letter cannot be checked
   // against the paper. Below the width for two columns each word has the whole grid, and past the cap
   // it and its number stop growing, which leaves the longest word room on the narrowest phone.
   const sideBySide = useSideBySide()
-  const wordCap = fontScale > textScale.crowdedMax ? textScale.crowdedMax : undefined
-  const numberFloor = indexFloor(Math.min(fontScale, textScale.crowdedMax))
+  const wordCap = sizes.growth(font.size.sm) > textScale.crowdedMax ? textScale.crowdedMax : undefined
+  const numberFloor = indexFloor(sizes, textScale.crowdedMax)
   // A locale with its own digits numbers the cells in them, as the word grid numbers its cells.
   const number = useMemo(() => new Intl.NumberFormat(i18n.language), [i18n.language])
   const [words, setWords] = useState<string[]>(() => initialWords(initial?.phrase))

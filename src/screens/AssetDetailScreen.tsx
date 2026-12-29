@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { View, useWindowDimensions } from 'react-native'
+import { View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
@@ -55,6 +55,7 @@ import { PriceCard, priceCardHeight } from '../components/PriceCard'
 import { Skeleton } from '../components/Skeleton'
 import { SectionLabel } from '../components/SectionLabel'
 import { TabIcon } from '../components/TabIcon'
+import { useTextSizes } from '../components/Text'
 import { TransactionDetailSheet } from '../components/TransactionDetailSheet'
 import type { RootStackParamList } from '../navigation/RootNavigator'
 import { dividerTop, font, radius, rhythm, space, touch } from '../theme'
@@ -123,7 +124,7 @@ function hasBatchInDoubt(walletId: string | null, assetId: string): Promise<bool
 export function AssetDetailScreen(): React.JSX.Element {
   const styles = useStyles()
   const colors = useColors()
-  const { fontScale } = useWindowDimensions()
+  const sizes = useTextSizes()
   const sideBySide = useSideBySide()
   const { t, i18n } = useTranslation()
   const names = useContactNames()
@@ -343,7 +344,7 @@ export function AssetDetailScreen(): React.JSX.Element {
         {/* The skeleton must match the shape of what arrives or the layout jumps. */}
         {isBitcoin && (
           <View style={styles.block}>
-            <Skeleton height={priceCardHeight(fontScale, sideBySide)} borderRadius={radius.lg} />
+            <Skeleton height={priceCardHeight(sizes, sideBySide)} borderRadius={radius.lg} />
           </View>
         )}
 

@@ -1,22 +1,28 @@
 import React from 'react'
-import { View, useWindowDimensions } from 'react-native'
+import { View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { useBtcDayChange } from '../hooks/useBtcDayChange'
 import { useBtcPrice } from '../hooks/useBtcPrice'
 import { useSideBySide } from '../hooks/useSideBySide'
 import { formatFiat } from '../wallet/fiat'
 import { shownPercent, signedPercent } from '../wallet/price'
+import type { TextSizes } from '../textSize'
 import { font, space, touch } from '../theme'
 import { Figure } from './Amount'
 import { FigureRow } from './FigureRow'
 import { Reenter } from './Reenter'
 import { Row } from './Row'
 import { Skeleton } from './Skeleton'
-import { Text } from './Text'
+import { Text, useTextSizes } from './Text'
 import { Touch } from './Touch'
 import { Txt, useTones } from './Txt'
 import { makeStyles } from '../hooks/useTheme'
 import { useColumnSides } from '../hooks/useWindowLayout'
+
+// A line of the band, on the leading of the text whose size it is named by. The smaller texts on it take that
+// one's (`leadingOf`).
+const lineOf = (size: 'lg' | 'base', sizes: TextSizes): number =>
+  Math.ceil(sizes.line(font.size[size], font.leading[size]))
 
 // The band's height for the text size: its lines and the air above and below them, at the touch
 // floor or above. Side by side each column holds two lines on the same two leadings, the name over
@@ -24,10 +30,9 @@ import { useColumnSides } from '../hooks/useWindowLayout'
 // fits both, the right column goes under the price, `space.xs` apart as in every stacked FigureRow,
 // as one line on the change's leading, holding the change with its period beside it or the out of
 // date word.
-export function priceStripHeight(fontScale: number, sideBySide: boolean): number {
-  const line = (leading: number) => Math.ceil(leading * fontScale)
-  const column = line(font.leading.lg) + line(font.leading.base)
-  const content = sideBySide ? column : column + space.xs + line(font.leading.lg)
+export function priceStripHeight(sizes: TextSizes, sideBySide: boolean): number {
+  const column = lineOf('lg', sizes) + lineOf('base', sizes)
+  const content = sideBySide ? column : column + space.xs + lineOf('lg', sizes)
   return Math.max(touch.min, content + 2 * space.sm)
 }
 
@@ -52,7 +57,7 @@ export function PriceStrip({ onOpen, focused, beat, stale }: Props): React.JSX.E
   const styles = useStyles()
   const tones = useTones()
   const { t, i18n } = useTranslation()
-  const { fontScale } = useWindowDimensions()
+  const sizes = useTextSizes()
   const sideBySide = useSideBySide()
   const line = useBtcPrice(focused)
   const current = line.status === 'price' && line.current && !stale
@@ -62,13 +67,13 @@ export function PriceStrip({ onOpen, focused, beat, stale }: Props): React.JSX.E
   )
   // As drawn, so the sign and colour follow the digits and a fall that rounds away is never red.
   const change = measured === null ? null : shownPercent(measured)
-  const height = priceStripHeight(fontScale, sideBySide)
+  const height = priceStripHeight(sizes, sideBySide)
   const sides = useColumnSides(styles.band)
 
   if (line.status === 'first') {
     return (
       <View style={[styles.band, { height }, sides]}>
-        <BandSkeleton fontScale={fontScale} sideBySide={sideBySide} />
+        <BandSkeleton sizes={sizes} sideBySide={sideBySide} />
       </View>
     )
   }
@@ -163,35 +168,35 @@ export function PriceStrip({ onOpen, focused, beat, stale }: Props): React.JSX.E
 // line on its leading at the text size with a bar the height of its type, so the lines read apart
 // and the figures land where the bars stood. Under the price the change and period share a line.
 function BandSkeleton({
-  fontScale,
+  sizes,
   sideBySide,
 }: {
-  fontScale: number
+  sizes: TextSizes
   sideBySide: boolean
 }): React.JSX.Element {
   const styles = useStyles()
-  const bar = (leading: number, size: number, width: number) => (
-    <View style={[styles.skeletonLine, { height: Math.ceil(leading * fontScale) }]}>
-      <Skeleton width={width} height={Math.round(size * fontScale)} />
+  const bar = (on: 'lg' | 'base', size: number, width: number) => (
+    <View style={[styles.skeletonLine, { height: lineOf(on, sizes) }]}>
+      <Skeleton width={width} height={Math.round(sizes.drawn(size))} />
     </View>
   )
   return (
     <FigureRow
       label={
         <>
-          {bar(font.leading.lg, font.size.lg, 72)}
-          {bar(font.leading.base, font.size.base, 144)}
+          {bar('lg', font.size.lg, 72)}
+          {bar('base', font.size.base, 144)}
         </>
       }>
       {sideBySide ? (
         <>
-          {bar(font.leading.lg, font.size.lg, 64)}
-          {bar(font.leading.base, font.size.sm, 32)}
+          {bar('lg', font.size.lg, 64)}
+          {bar('base', font.size.sm, 32)}
         </>
       ) : (
         <Row>
-          {bar(font.leading.lg, font.size.lg, 64)}
-          {bar(font.leading.lg, font.size.sm, 32)}
+          {bar('lg', font.size.lg, 64)}
+          {bar('lg', font.size.sm, 32)}
         </Row>
       )}
     </FigureRow>
