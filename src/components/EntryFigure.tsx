@@ -1,5 +1,5 @@
 import React from 'react'
-import { PixelRatio, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
+import { PixelRatio, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
 import { Figure } from './Amount'
 import { Text, useProvidedSizes } from './Text'
 import { makeStyles } from '../hooks/useTheme'
@@ -33,14 +33,14 @@ export function EntryFigure({
   style,
 }: Props): React.JSX.Element {
   const styles = useStyles()
-  const { even } = useProvidedSizes()
+  const sizes = useProvidedSizes()
   return (
     <View style={[box.row, style]}>
       <Figure
         role="display"
         tone={empty ? 'muted' : 'default'}
         maxFontSizeMultiplier={maxFontSizeMultiplier}
-        style={heldLine && [box.line, !even && underItsBox()]}>
+        style={heldLine && (Platform.OS === 'android' ? underItsBox(sizes.growth(font.size.display, maxFontSizeMultiplier)) : box.line)}>
         {money?.before ? <Text style={styles.unit}>{money.before}</Text> : null}
         {figure}
         {money ? (
@@ -61,10 +61,14 @@ const box = StyleSheet.create({
   line: { lineHeight: font.leading.display },
 })
 
-// React Native rounds a line up to a whole pixel on Android, and shrinks a figure whose line passes its box until
-// it fits. The line keeps its height at any type size, so one a fraction of a pixel too tall takes the figure to
-// the platform's 4pt. By the table a box is seldom a whole number of pixels, so the line is asked for a pixel short.
-const underItsBox = () => ({ lineHeight: font.leading.display - 1 / PixelRatio.get() })
+// On Android React Native shrinks a figure whose line passes its box until it fits. The line keeps its height at any
+// type size, so one that is a pixel too tall takes the figure down to the platform's 4pt. Line and box are each
+// rounded to whole pixels, the line up and in single precision, and at some text and display sizes (120% at 450 dpi)
+// it lands a pixel over a box of the same height. The line is asked for a pixel short and the place is held whole.
+const underItsBox = (grown: number) => ({
+  lineHeight: font.leading.display - 1 / PixelRatio.get(),
+  minHeight: font.leading.display * grown,
+})
 
 const useStyles = makeStyles(colors => ({
   // A run inside the paragraph, on its baseline, so it takes no margin of its own.
