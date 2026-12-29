@@ -38,7 +38,8 @@ export const PAPER_GAPS = {
   rowToRow: space.md,
   labelToValue: space.xs,
   rowsToQr: rhythm.titleToContent,
-  qrToNote: space.sm,
+  // A scanner needs four modules of white on every side of a code, 20 dots at five a module.
+  qrToNote: space.xl,
   toFootnote: rhythm.titleToContent,
 } as const
 
@@ -157,12 +158,13 @@ export function paperReceiptLayout(view: ReceiptCardView) {
   })
   view.ids.forEach((line, at) => row(view.rows.length + at, line.label, 'id', monoLines(line.value)))
 
-  let qr: { top: number; side: number } | null = null
+  let qr: { left: number; top: number; side: number } | null = null
   if (view.qr) {
-    // Whole dots for each module, since a head prints no part of one.
+    // Whole dots for each module and for where the code starts, since a head prints no part of one. An odd side
+    // stands half a dot off the middle.
     const modules = qrModuleCount(view.qr.payload, view.qr.level)
     const side = modules * Math.min(QR_MODULE_MAX, Math.max(1, Math.floor(INNER / modules)))
-    qr = { top: cursor + PAPER_GAPS.rowsToQr, side }
+    qr = { left: Math.floor(CENTRE - side / 2), top: cursor + PAPER_GAPS.rowsToQr, side }
     cursor = qr.top + side + PAPER_GAPS.qrToNote
     add('note', wrap(view.qr.note, PARTS.note.size))
   }
@@ -237,7 +239,7 @@ export const PaperReceipt = forwardRef<Svg, Props>(function DrawnPaper({ view, w
         )
       })}
       {view.qr && layout.qr ? (
-        <G transform={`translate(${CENTRE - layout.qr.side / 2} ${layout.qr.top})`}>
+        <G transform={`translate(${layout.qr.left} ${layout.qr.top})`}>
           <Path
             d={cardQrPath(view.qr.payload, layout.qr.side, view.qr.level)}
             fill={colors.text}

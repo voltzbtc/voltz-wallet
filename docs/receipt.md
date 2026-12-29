@@ -104,6 +104,9 @@ a lightning address breaks after its `@` or a dot, since a line that ends inside
 address, and between letters only where one part is wider than the paper. A hash or an on-chain address has no
 such mark and fills as many lines as it needs.
 
+A QR takes whole dots for each module and starts on a whole dot. One of 65 modules, as an invoice of about 400
+characters makes, takes five a module, with four modules of white or more on every side.
+
 The spaces of the paper come from `space` and `rhythm` (`PAPER_GAPS`), and `__tests__/paperReceipt.test.tsx`
 holds them. The caller picks the wordmark's colour: the brand orange for an image and a PDF, black for printed
 paper alone. The counter shows the paper at 0.6 of its width, in the middle of a card as wide as the content, as

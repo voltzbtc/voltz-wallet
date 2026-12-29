@@ -1,12 +1,13 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
 import { I18nManager } from 'react-native'
-import Svg, { Path, Text as SvgText } from 'react-native-svg'
+import Svg, { G, Path, Text as SvgText } from 'react-native-svg'
 import { PAPER_DOTS, PAPER_GAPS, PAPER_WIDTH, PaperReceipt, paperReceiptLayout } from '../src/components/PaperReceipt'
 import type { ReceiptCardView } from '../src/components/ReceiptCard'
 import { BOLT_D, LETTERS_D } from '../src/components/wordmark'
 import { font, palettes, rhythm, space } from '../src/theme'
 import { textWidth } from '../src/wallet/receipt'
+import { LINK } from './support/receiptProof'
 
 // The receipt drawn for paper: one column on white, in black, with everything it states whole.
 
@@ -222,15 +223,32 @@ describe('how it is laid out', () => {
   })
 
   test('a QR takes whole dots for each module, over the line that says what it holds', () => {
-    const qr = { payload: `Invoice: lnbc21${'0'.repeat(300)}`, level: 'L' as const, note: 'The QR holds the invoice.' }
+    const qr = { payload: LINK, level: 'L' as const, note: 'Scan to check the proof.' }
     const layout = paperReceiptLayout({ ...VIEW, qr })
-    expect(layout.qr!.side).toBeLessThanOrEqual(INNER)
-    expect(layout.qr!.side).toBeGreaterThan(INNER / 2)
-    expect(Number.isInteger(layout.qr!.side)).toBe(true)
+    // 65 modules of five dots.
+    expect(layout.qr!.side).toBe(325)
     const note = layout.lines.find(line => line.part === 'note')!
-    expect(note.top).toBe(layout.qr!.top + layout.qr!.side + space.sm)
+    expect(note.top).toBe(layout.qr!.top + layout.qr!.side + space.xl)
     expect(draw({ view: { ...VIEW, qr } }).findAllByProps({ testID: 'paper-receipt-qr' }).length).toBeGreaterThan(0)
     expect(draw().findAllByProps({ testID: 'paper-receipt-qr' })).toEqual([])
+  })
+
+  // An odd side has no whole middle, and a code that starts on half a dot prints with its edges uneven.
+  test('a QR starts on a whole dot, with four modules of white on every side', () => {
+    const qr = { payload: LINK, level: 'L' as const, note: 'Scan to check the proof.' }
+    const view = { ...VIEW, qr }
+    const { lines, qr: at } = paperReceiptLayout(view)
+    const root = draw({ view })
+    const code = root.findAllByProps({ testID: 'paper-receipt-qr' })[0]!
+    const box = root.findAll(node => node.type === G && node.findAll(inner => inner === code).length > 0).at(-1)!
+    expect(box.props.transform).toBe(`translate(29 ${at!.top})`)
+    expect(Number.isInteger(at!.top)).toBe(true)
+    const quiet = 4 * (at!.side / 65)
+    const above = lines.filter(line => line.part === 'id').at(-1)!
+    const note = lines.find(line => line.part === 'note')!
+    for (const white of [29, PAPER_WIDTH - 29 - at!.side, at!.top - above.top - font.leading.xxl, note.top - at!.top - at!.side]) {
+      expect(white).toBeGreaterThanOrEqual(quiet)
+    }
   })
 })
 
