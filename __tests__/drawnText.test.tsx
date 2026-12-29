@@ -47,6 +47,7 @@ function viewIn(shop: string | null = null): ReceiptCardView {
     rows: ROWS.map(key => ({ label: receiptRowLabel(key, t), value: 'seunome@usevoltz.app' })),
     ids: IDS.map(key => ({ label: receiptIdLabel(key, t), value: HASH })),
     qr: { payload: 'https://mempool.space/tx/21', level: 'M', note: receiptQrNote('proof', t) },
+    compare: t('receipt.compare'),
     footnote: t('receipt.notTax'),
   }
 }
@@ -129,7 +130,7 @@ describe('the three cards, in every language', () => {
         const said = (part: string): string => lines.filter(line => line.part === part).map(line => line.text).join(' ')
         expect(said('title')).toBe(t('receipt.counterTitle'))
         expect(said('label')).toBe([...ROWS.map(key => receiptRowLabel(key, t)), ...IDS.map(key => receiptIdLabel(key, t))].join(' '))
-        expect(said('note')).toBe(receiptQrNote(kind, t))
+        expect(said('note')).toBe(`${receiptQrNote(kind, t)} ${t('receipt.compare')}`)
         expect(said('footnote')).toBe(t('receipt.notTax'))
       }
     },
@@ -298,7 +299,7 @@ describe('a symbol that mixes letters and signs, on a charge’s receipt', () =>
     configureFiatFormats(COINS, code)
     const charge = newCharge('lnbc21', 7852, { typed: '21.00', currency, rate: 267449 }, 0)
     const paid = { direction: 'receive', completed: true, invoice: 'lnbc21', amountSat: 7853, paymentHash: HASH, preimage: null, madeAt: null } as const
-    const receipt = chargeReceiptFor(charge, paid, { shopName: null }, t, { locale: code, use24Hour: true })!
+    const receipt = chargeReceiptFor(charge, paid, { shopName: null }, t, { locale: code, use24Hour: true, language: code })!
     const view = { ...viewIn(), amount: receipt.amount, rows: receipt.rows.map(({ key, value }) => ({ label: receiptRowLabel(key, t), value })) }
     const drawn = linesOf(<PaperReceipt view={view} width={384} mark="brand" label="receipt" />).map(line => line.text)
     const price = receipt.rows.find(row => row.key === 'priceUsed')!.value

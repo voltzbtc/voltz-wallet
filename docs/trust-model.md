@@ -396,15 +396,17 @@ server twice, and the project runs nothing on the path.
 
 Not active in any released build yet.
 
-The QR on the receipt of a Lightning payment, and the link in its text, open a page of the site that checks the
-preimage against the invoice ([receipt.md](receipt.md#the-page-that-checks-a-proof)). The app only writes the
-link. Nothing is sent when a receipt is made.
+The QR on the receipt of a Lightning send or of a charge, and the link in its text, open a page of the site that
+checks the preimage against the invoice ([receipt.md](receipt.md#the-page-that-checks-a-proof)). The app only
+writes the link. Nothing is sent when a receipt is made.
 
 - **What the site's host learns.** That an IP address and a browser asked for the page, in which language and
   when. The invoice and the preimage stand after the `#`, which a browser keeps to itself.
 - **What whoever holds the receipt learns.** The invoice, with the amount, the payment hash, its description,
   when it was made and the node that signed it, and the preimage. The preimage moves no money, since the payment
-  it belongs to is already settled.
+  it belongs to is already settled. A charge's invoice names nothing of the shop's wallet
+  ([receipt.md](receipt.md#why-a-charge-states-its-invoice)). A send's names whoever was paid, as far as their
+  own invoice does.
 - **What is out of both hands.** The link stays in the history of the browser that opened it, which some browsers
   sync, and an app used to scan the code can send what it reads to its maker.
 

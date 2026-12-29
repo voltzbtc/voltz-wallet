@@ -1569,6 +1569,7 @@
     "qrProof": "掃描以核對證明。",
     "qrMempool": "QR 碼會在 mempool.space 開啟這筆交易。",
     "qrSparkscan": "QR 碼會在 Sparkscan 開啟這筆交易。",
+    "compare": "請在你的錢包裡核對 preimage 和金額（sats）。",
     "notTax": "不是稅務憑證。"
   },
   "street": {

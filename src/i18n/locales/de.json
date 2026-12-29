@@ -1589,6 +1589,7 @@
     "qrProof": "Scanne, um den Nachweis zu prüfen.",
     "qrMempool": "Der QR-Code öffnet die Transaktion auf mempool.space.",
     "qrSparkscan": "Der QR-Code öffnet die Transaktion auf Sparkscan.",
+    "compare": "Prüfe in deiner Wallet das Preimage und den Betrag in sats.",
     "notTax": "Kein Steuerbeleg."
   },
   "street": {

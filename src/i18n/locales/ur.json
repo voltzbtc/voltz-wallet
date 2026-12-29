@@ -1589,6 +1589,7 @@
     "qrProof": "ثبوت چیک کرنے کے لیے اسکین کریں۔",
     "qrMempool": "QR سے mempool.space پر ٹرانزیکشن کھلتی ہے۔",
     "qrSparkscan": "QR سے Sparkscan پر ٹرانزیکشن کھلتی ہے۔",
+    "compare": "اپنے والٹ میں preimage اور sats کی رقم چیک کریں۔",
     "notTax": "یہ ٹیکس دستاویز نہیں ہے۔"
   },
   "street": {

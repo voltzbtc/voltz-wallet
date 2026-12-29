@@ -39,7 +39,8 @@ the person's own. The app prints the links and never opens or fetches them.
 - **A receive** names nothing that leads to the receiving wallet: no invoice of its own, no Spark
   transfer id, no token transaction and no deposit txid, which an explorer resolves to the wallet's
   Spark or static deposit address. Only a Lightning payment hash stays, which no explorer resolves,
-  and there is no QR.
+  and there is no QR. The one receive that states more is
+  [a charge's](#why-a-charge-states-its-invoice).
 - **The date** is `Payment.timestamp`, which the binding documents as when the payment was created.
   It reads "Made on", never as a confirmation.
 - **On-chain sends** read "Payment sent". In the SDK (0.29.0, `models/adaptors.rs`) a withdrawal is
@@ -90,10 +91,30 @@ completed receive of the charge's own invoice. It is titled Payment receipt and 
   This is why it can state a currency and the history's receipt cannot;
 - when the payment was made, the network and the payment hash. A time or a hash the record lacks drops
   its line;
+- the proof, over the hash, with [the link that checks it](#the-page-that-checks-a-proof) in the QR and in the
+  text, and a line that asks the customer to compare the preimage and the amount in sats in the wallet that
+  paid;
 - the shop's name over it, when the owner set one, and at its foot that it is not a tax document.
 
-Being a receive, it follows the rule above: no invoice, no transfer id, no QR, and nothing of the wallet,
-its name and its balance included.
+The proof, the QR and the customer's line stand together or not at all. They need a preimage that hashes to the
+record's payment hash and a BOLT11 invoice, and without either the receipt keeps the hash alone. The record hands
+on a preimage only when the payment is complete, since on a receive the SDK can hold it before that. No
+receipt waits for one.
+
+The customer's line names both because a preimage ties a hash and never an amount. Whoever has a preimage can
+sign a second invoice for the same hash and any amount, and the page would find that pair good. Only the wallet
+that paid knows how much left it.
+
+### Why a charge states its invoice
+
+A receive's own invoice stays off its receipt because it can lead to the wallet. An invoice made for a lightning
+address can commit to that address, and one with a Spark route hint names the wallet's Spark address. An invoice
+of charge mode is made for one amount, from no address and with no Spark hint (`preferSparkOverLightning` stays
+false, [merchant-mode.md](merchant-mode.md)), and the customer already had it, in the code that was paid. It
+names the provider's node, the same for every wallet, the hash, the amount, the time and the description. Its
+preimage is what the paying wallet got back.
+
+Nothing else of the wallet goes on it: no transfer id, no name and no balance.
 
 `PaperReceipt` draws it for paper: one column 384 units wide, one for each dot of a 58 mm head, scaled
 to 576 for 80 mm, in black on white with no grey and no divider, since a thermal head has one ink. Each

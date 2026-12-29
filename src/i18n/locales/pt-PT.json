@@ -1609,6 +1609,7 @@
     "qrProof": "Digitalize para verificar a prova.",
     "qrMempool": "O QR abre a transação no mempool.space.",
     "qrSparkscan": "O QR abre a transação no Sparkscan.",
+    "compare": "Verifique na sua carteira a preimage e o valor em sats.",
     "notTax": "Não é um documento fiscal."
   },
   "street": {

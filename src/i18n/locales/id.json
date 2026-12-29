@@ -1569,6 +1569,7 @@
     "qrProof": "Pindai untuk memeriksa bukti.",
     "qrMempool": "QR membuka transaksi di mempool.space.",
     "qrSparkscan": "QR membuka transaksi di Sparkscan.",
+    "compare": "Periksa preimage dan jumlah dalam sats di dompet Anda.",
     "notTax": "Bukan dokumen pajak."
   },
   "street": {

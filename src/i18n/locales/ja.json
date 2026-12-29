@@ -1569,6 +1569,7 @@
     "qrProof": "スキャンして証明を確認してください。",
     "qrMempool": "QRコードで mempool.space の取引を開きます。",
     "qrSparkscan": "QRコードで Sparkscan の取引を開きます。",
+    "compare": "ウォレットで preimage と sats の金額を確認してください。",
     "notTax": "税務書類ではありません。"
   },
   "street": {

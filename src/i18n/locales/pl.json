@@ -1629,6 +1629,7 @@
     "qrProof": "Zeskanuj, aby sprawdzić dowód.",
     "qrMempool": "Kod QR otwiera transakcję na mempool.space.",
     "qrSparkscan": "Kod QR otwiera transakcję na Sparkscan.",
+    "compare": "Sprawdź w swoim portfelu preimage i kwotę w sats.",
     "notTax": "To nie jest dokument podatkowy."
   },
   "street": {

@@ -1569,6 +1569,7 @@
     "qrProof": "스캔하여 증명을 확인하세요.",
     "qrMempool": "QR 코드는 mempool.space에서 거래를 엽니다.",
     "qrSparkscan": "QR 코드는 Sparkscan에서 거래를 엽니다.",
+    "compare": "지갑에서 preimage와 sats 금액을 확인하세요.",
     "notTax": "세금 증빙 서류가 아닙니다."
   },
   "street": {

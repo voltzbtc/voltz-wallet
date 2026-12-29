@@ -19,7 +19,9 @@ import { knownToken } from './tokens'
 // that wallet's address.
 //
 // A charge of charge mode has a receipt of its own (chargeReceiptFor), under the same rule for a
-// receive. It does state the currency and the price, since the charge kept the rate it was made at.
+// receive but for one thing: once paid it states the charge's own invoice and its preimage. That invoice
+// names nothing of the wallet, unlike one made for its address (docs/receipt.md). It also states the
+// currency and the price, since the charge kept the rate it was made at.
 
 type Translate = (key: string, opts?: Record<string, unknown>) => string
 
@@ -139,7 +141,7 @@ const NO_PROOF: Proof = { ids: [], link: null }
 // A Lightning payment's hash, and over it the preimage that hashes to it, with the page that checks that
 // preimage against the invoice. One that proves nothing is not stated, nor is the invoice then.
 function lightningProof(
-  { paymentHash, preimage, invoice }: { paymentHash?: string; preimage?: string; invoice?: string },
+  { paymentHash, preimage, invoice }: { paymentHash?: string | null; preimage?: string | null; invoice?: string },
   language: string,
 ): Proof {
   if (!paymentHash) {
@@ -262,13 +264,14 @@ export function receiptFor(item: HistoryItem, t: Translate, prefs: ReceiptLocale
 // The receipt of a charge, from the charge and the record that paid it, or null when that record does
 // not pay that charge: the payment of another code, for the same amount or not, and one still pending.
 // Every figure is the charge's own or the record's. What arrived is stated beside the amount asked only
-// when the two differ, and a hash or a time the record lacks drops its line.
+// when the two differ, and a hash or a time the record lacks drops its line. The proof goes on it whole, with
+// the invoice to check it against, or not at all.
 export function chargeReceiptFor(
   charge: Charge,
   paid: ChargeRecord,
   prefs: Pick<ReceiptPrefs, 'shopName'>,
   t: Translate,
-  datePrefs: DateTimePrefs,
+  locale: ReceiptLocale,
 ): Receipt | null {
   if (chargePaidBy([charge], paid) === null) {
     return null
@@ -288,16 +291,17 @@ export function chargeReceiptFor(
     rows.push({ key: 'priceUsed', value: t('home.priceOfOneBitcoin', { price }) })
   }
   if (paid.madeAt !== null) {
-    rows.push(madeOnRow(paid.madeAt, datePrefs))
+    rows.push(madeOnRow(paid.madeAt, locale))
   }
   rows.push({ key: 'network', value: t('history.network.lightning') })
+  const proof = lightningProof({ ...paid, invoice: charge.invoice }, locale.language)
   return {
     direction: 'received',
     amount: holdFigure(chargedFigure(charge, t)),
     rows,
-    ids: paid.paymentHash !== null ? [{ key: 'paymentHash', value: paid.paymentHash }] : [],
-    link: null,
-    qr: null,
+    ids: proof.link === null ? proof.ids.filter(id => id.key === 'paymentHash') : proof.ids,
+    link: proof.link,
+    qr: qrOf(proof),
     counter: { shop: prefs.shopName },
   }
 }
@@ -343,6 +347,12 @@ export function receiptFootnote(receipt: Receipt, t: Translate): string | null {
   return receipt.counter ? t('receipt.notTax') : null
 }
 
+// What the customer compares in the wallet that paid, on the receipt of a charge that holds its proof. A preimage
+// ties a hash and never an amount, so the line names both.
+export function receiptCompareNote(receipt: Receipt, t: Translate): string | null {
+  return receipt.counter && receipt.link ? t('receipt.compare') : null
+}
+
 export function receiptRowLabel(key: ReceiptRowKey, t: Translate): string {
   return t(ROW_LABEL[key])
 }
@@ -367,6 +377,10 @@ export function receiptText(receipt: Receipt, t: Translate): string {
   }
   for (const id of receipt.ids) {
     lines.push(line(receiptIdLabel(id.key, t), id.value, t))
+  }
+  const compare = receiptCompareNote(receipt, t)
+  if (compare !== null) {
+    lines.push(compare)
   }
   if (receipt.link) {
     lines.push(line(t('receipt.checkAt'), receipt.link, t))

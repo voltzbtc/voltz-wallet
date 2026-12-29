@@ -40,6 +40,7 @@ export const PAPER_GAPS = {
   rowsToQr: rhythm.titleToContent,
   // A scanner needs four modules of white on every side of a code, 20 dots at five a module.
   qrToNote: space.xl,
+  noteToNote: space.md,
   toFootnote: rhythm.titleToContent,
 } as const
 
@@ -167,6 +168,10 @@ export function paperReceiptLayout(view: ReceiptCardView) {
     qr = { left: Math.floor(CENTRE - side / 2), top: cursor + PAPER_GAPS.rowsToQr, side }
     cursor = qr.top + side + PAPER_GAPS.qrToNote
     add('note', wrap(view.qr.note, PARTS.note.size))
+  }
+  if (view.compare) {
+    cursor += view.qr ? PAPER_GAPS.noteToNote : PAPER_GAPS.rowsToQr
+    add('note', wrap(view.compare, PARTS.note.size))
   }
   if (view.footnote) {
     cursor += PAPER_GAPS.toFootnote

@@ -978,7 +978,7 @@ const PAID: Record<string, RegExp> = {
   hi: /भुगतान (?:हो|किया|हुआ)|चुका/u,
   ur: /ادا (?:ہو|شدہ|کر|کی)|ادائیگی (?:ہو|مکمل)/u,
 }
-const BESIDE_QR = ['receipt.proof', 'receipt.qrProof']
+const BESIDE_QR = ['receipt.proof', 'receipt.qrProof', 'receipt.compare']
 
 test.each(codes)('%s says nothing was paid beside a receipt’s QR', code => {
   const strings = load(code)
@@ -992,4 +992,18 @@ test.each(codes)('%s says nothing was paid beside a receipt’s QR', code => {
 // The one name for the proof that wallets have in common, in Latin letters in every language.
 test.each(codes)('%s names the proof of a receipt by the word preimage too', code => {
   expect(load(code)['receipt.proof']).toMatch(/[(（]preimage[)）]$/i)
+})
+
+// Two invoices can share one hash and ask for different amounts, so a customer who finds the preimage alone in
+// the wallet that paid knows nothing of how much was paid. The line asks for both, and the word between them is
+// "and", never "or".
+const AND: Record<string, string> = {
+  en: ' and ', pt: ' e ', es: ' y ', fr: ' et ', de: ' und ', it: ' e ', pl: ' i ', ru: ' и ', tr: ' ve ', id: ' dan ',
+  vi: ' và ', ja: ' と ', ko: '와 ', zh: '和', th: ' และ', ar: ' و', he: ' ו', hi: ' और ', ur: ' اور ',
+}
+
+test.each(codes)('%s has a customer compare the preimage and the amount in sats', code => {
+  const line = load(code)['receipt.compare']
+  const [, between] = line.match(/preimage(.*)sats/i) ?? []
+  expect([line, between]).toEqual([line, expect.stringContaining(AND[language(code)]!)])
 })

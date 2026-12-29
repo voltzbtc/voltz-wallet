@@ -1669,6 +1669,7 @@
     "qrProof": "امسح الرمز للتحقق من الإثبات.",
     "qrMempool": "يفتح رمز QR المعاملة على mempool.space.",
     "qrSparkscan": "يفتح رمز QR المعاملة على Sparkscan.",
+    "compare": "تحقق من preimage والمبلغ بـ sats في محفظتك.",
     "notTax": "ليس مستندًا ضريبيًا."
   },
   "street": {

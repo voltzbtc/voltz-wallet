@@ -1609,6 +1609,7 @@
     "qrProof": "Scannez pour vérifier la preuve.",
     "qrMempool": "Le QR ouvre la transaction sur mempool.space.",
     "qrSparkscan": "Le QR ouvre la transaction sur Sparkscan.",
+    "compare": "Vérifiez dans votre portefeuille la preimage et le montant en sats.",
     "notTax": "Ce n'est pas un document fiscal."
   },
   "street": {

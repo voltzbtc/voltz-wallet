@@ -38,6 +38,7 @@ import type { ChargeRecord, LockState } from '../src/wallet/merchant'
 import * as receiptOut from '../src/wallet/receiptOut'
 import * as settings from '../src/wallet/settings'
 import { entryFigures } from './support/entryFigure'
+import * as lab from './support/receiptProof'
 import { pastSwapGuard } from './support/swapGuard'
 
 // The receipt at the counter of charge mode. It is offered only while the phone's own screens may open,
@@ -187,6 +188,9 @@ const paidRecord = (invoice: string, over: Partial<ChargeRecord> = {}): ChargeRe
   madeAt: NOW / 1000,
   ...over,
 })
+
+// What the record of the lab invoice's own payment adds.
+const PROVEN = { paymentHash: lab.HASH, preimage: lab.PREIMAGE }
 
 async function mount(): Promise<void> {
   await ReactTestRenderer.act(async () => {
@@ -694,7 +698,7 @@ describe('the receipt', () => {
     expect(JSON.stringify(view())).not.toContain(formatSats(7999))
   })
 
-  test('carries neither the invoice nor the wallet', async () => {
+  test('carries neither the invoice nor the wallet when the record has no proof', async () => {
     await allow()
     await mount()
     await toPaid()
@@ -703,6 +707,25 @@ describe('the receipt', () => {
     const shared = JSON.stringify([view(), iosShares.mock.calls, shareSheet.shared()])
     expect(shared).not.toContain('lnbc')
     expect(shared).not.toContain(WALLET)
+  })
+
+  // One link, in the QR of the photo and in the text beside it.
+  test('carries the proof and the page to check it, and nothing of the wallet', async () => {
+    Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true })
+    await allow()
+    await mount()
+    await toPaid(PROVEN, lab.INVOICE)
+    await toReceipt()
+    expect(view().ids).toEqual([
+      { label: 'Prova (preimage)', value: lab.PREIMAGE },
+      { label: t('history.detail.paymentHash'), value: lab.HASH },
+    ])
+    expect(view().qr).toEqual({ payload: lab.LINK, level: 'L', note: 'Escaneie para conferir a prova.' })
+    expect(view().compare).toBe('Confira na sua carteira a preimage e o valor em sats.')
+    await press('merchant.sendPhoto')
+    const [shared] = shareSheet.shared()
+    expect(shared!.text.split('\n')).toContain(`Conferir em: ${lab.LINK}`)
+    expect(JSON.stringify([view(), shared])).not.toContain(WALLET)
   })
 
   test('leaves as a photo in the brand’s orange, drawn at 768 pixels, with its text beside it', async () => {
@@ -1130,7 +1153,19 @@ describe('the print', () => {
     expect(tree!.root.findAllByType(PaperReceipt).length).toBe(0)
   })
 
-  test('carries neither the invoice nor the wallet', async () => {
+  test('prints the proof and the page to check it, in the language in front', async () => {
+    await allow()
+    await mount()
+    await toPaid(PROVEN, lab.INVOICE)
+    await press('merchant.printReceipt')
+    const { view } = tree!.root.findByType(PaperReceipt).props
+    expect(view.ids.map((id: { value: string }) => id.value)).toEqual([lab.PREIMAGE, lab.HASH])
+    expect(view.qr.payload).toBe(lab.LINK)
+    await drawsPaper()
+    expect(JSON.stringify([view, printer.jobs()])).not.toContain(WALLET)
+  })
+
+  test('carries neither the invoice nor the wallet when the record has no proof', async () => {
     await allow()
     await mount()
     await toPaid()

@@ -1609,6 +1609,7 @@
     "qrProof": "סרוק כדי לבדוק את ההוכחה.",
     "qrMempool": "קוד ה-QR פותח את העסקה ב-mempool.space.",
     "qrSparkscan": "קוד ה-QR פותח את העסקה ב-Sparkscan.",
+    "compare": "בדוק בארנק שלך את ה-preimage ואת הסכום ב-sats.",
     "notTax": "אינו מסמך מס."
   },
   "street": {

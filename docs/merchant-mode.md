@@ -179,8 +179,10 @@ print screen, or to the printer the owner chose. Send draws it in Paid's place, 
 [receipt.md](receipt.md)), with Send as PDF and Send as photo under it. The way back to Paid is the arrow in the
 header, or Android's back, so nothing that leaves the receipt stands where New charge was. What the receipt
 states comes from the charge that was paid and the record that paid it, both kept with Paid, so neither the
-code of a later charge nor the payment of an earlier one reaches it. The photo and the PDF carry the orange
-wordmark and the print the black one.
+code of a later charge nor the payment of an earlier one reaches it. When that record brings the payment's
+preimage, the receipt states it as the proof, with a QR that opens the page that checks it, in the app's
+language ([receipt.md](receipt.md#the-page-that-checks-a-proof)). Paid never waits for it, and a receipt without
+it states the hash alone. The photo and the PDF carry the orange wordmark and the print the black one.
 
 The print screen and the share sheet show the owner's apps, files, printers and contacts to whoever holds
 the phone, so either opens only while both of these hold (`counterOffers` in `src/wallet/merchant.ts`):

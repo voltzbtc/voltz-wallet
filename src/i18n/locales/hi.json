@@ -1589,6 +1589,7 @@
     "qrProof": "प्रमाण जाँचने के लिए स्कैन करें।",
     "qrMempool": "QR से mempool.space पर ट्रांज़ैक्शन खुलता है।",
     "qrSparkscan": "QR से Sparkscan पर ट्रांज़ैक्शन खुलता है।",
+    "compare": "अपने वॉलेट में preimage और sats की रकम जाँचें।",
     "notTax": "यह टैक्स दस्तावेज़ नहीं है।"
   },
   "street": {

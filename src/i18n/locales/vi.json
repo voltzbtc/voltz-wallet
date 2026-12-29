@@ -1569,6 +1569,7 @@
     "qrProof": "Quét để kiểm tra bằng chứng.",
     "qrMempool": "Mã QR mở giao dịch trên mempool.space.",
     "qrSparkscan": "Mã QR mở giao dịch trên Sparkscan.",
+    "compare": "Kiểm tra preimage và số tiền tính bằng sats trong ví của bạn.",
     "notTax": "Không phải chứng từ thuế."
   },
   "street": {

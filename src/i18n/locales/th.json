@@ -1569,6 +1569,7 @@
     "qrProof": "สแกนเพื่อตรวจสอบหลักฐาน",
     "qrMempool": "QR จะเปิดธุรกรรมบน mempool.space",
     "qrSparkscan": "QR จะเปิดธุรกรรมบน Sparkscan",
+    "compare": "ตรวจสอบ preimage และจำนวนเป็น sats ในกระเป๋าเงินของคุณ",
     "notTax": "ไม่ใช่เอกสารภาษี"
   },
   "street": {

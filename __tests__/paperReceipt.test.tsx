@@ -233,6 +233,21 @@ describe('how it is laid out', () => {
     expect(draw().findAllByProps({ testID: 'paper-receipt-qr' })).toEqual([])
   })
 
+  test('what the customer compares stands under the QR’s line, and where the QR would be without one', () => {
+    const qr = { payload: LINK, level: 'L' as const, note: 'Scan to check the proof.' }
+    const compare = 'Check the preimage and the amount in sats in your wallet.'
+    const layout = paperReceiptLayout({ ...VIEW, qr, compare })
+    const [scan, ...asked] = layout.lines.filter(line => line.part === 'note')
+    expect(scan!.text).toBe(qr.note)
+    expect(asked.map(line => line.text).join(' ')).toBe(compare)
+    expect(asked[0]!.top - scan!.top).toBe(font.leading.xxl + space.md)
+    expect(layout.lines.at(-1)!.top - asked.at(-1)!.top).toBe(font.leading.xxl + rhythm.titleToContent)
+    const bare = paperReceiptLayout({ ...VIEW, compare }).lines
+    const [first] = bare.filter(line => line.part === 'note')
+    const above = bare.filter(line => line.part === 'id').at(-1)!
+    expect(first!.top - above.top).toBe(font.leading.xxl + rhythm.titleToContent)
+  })
+
   // An odd side has no whole middle, and a code that starts on half a dot prints with its edges uneven.
   test('a QR starts on a whole dot, with four modules of white on every side', () => {
     const qr = { payload: LINK, level: 'L' as const, note: 'Scan to check the proof.' }
