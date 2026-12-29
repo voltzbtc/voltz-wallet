@@ -8,6 +8,7 @@ import { FigureRow } from '../src/components/FigureRow'
 import i18n from '../src/i18n'
 import { AssetDetailScreen } from '../src/screens/AssetDetailScreen'
 import { PriceCard, priceCardHeight } from '../src/components/PriceCard'
+import { textSizes } from '../src/textSize'
 import { BITCOIN_ASSET_ID } from '../src/wallet/assets'
 import RNFS from 'react-native-fs'
 import { RecoveryMethod } from '@breeztech/breez-sdk-spark-react-native'
@@ -531,7 +532,7 @@ describe('loading', () => {
     })
 
     const heights = tree.root.findAllByType(Skeleton).map(node => node.props.height)
-    expect(heights).toContain(priceCardHeight(fontScale, sideBySide))
+    expect(heights).toContain(priceCardHeight(textSizes(fontScale, null), sideBySide))
   })
 
   it('does not promise a chart to an asset that will never have one', async () => {
@@ -546,7 +547,7 @@ describe('loading', () => {
     })
 
     const heights = tree.root.findAllByType(Skeleton).map(node => node.props.height)
-    expect(heights).not.toContain(priceCardHeight(1, true))
+    expect(heights).not.toContain(priceCardHeight(textSizes(1, null), true))
     // Actions and movement rows are still promised, since they exist for any asset.
     expect(heights.filter(h => h === 52)).toHaveLength(3)
   })

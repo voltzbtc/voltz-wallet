@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react'
-import { AccessibilityInfo, useWindowDimensions, View, type AccessibilityActionEvent } from 'react-native'
+import { AccessibilityInfo, View, type AccessibilityActionEvent } from 'react-native'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import Animated, {
   runOnJS,
@@ -16,6 +16,7 @@ import { walletCardHeight } from './walletCardHeight'
 import { motion, radius, space } from '../theme'
 import { useAccent } from '../wallet/dollarMode'
 import { useTranslation } from 'react-i18next'
+import { useTextSizes } from './Text'
 import { Touch } from './Touch'
 import { Txt } from './Txt'
 import { motionFor, useReduceMotion } from '../hooks/useReduceMotion'
@@ -69,8 +70,7 @@ export function WalletList({
   const progress = useSharedValue(0) // 0 = idle, 1 = editing
   const reduced = useReduceMotion()
   const { t } = useTranslation()
-  const { fontScale } = useWindowDimensions()
-  const cardHeight = walletCardHeight(fontScale)
+  const cardHeight = walletCardHeight(useTextSizes())
 
   useEffect(() => {
     positions.value = Object.fromEntries(rows.map((row, index) => [row.id, index]))

@@ -13,6 +13,7 @@ import {
 } from '../src/hooks/useChargeLayout'
 import { confirm, line, selector } from '../src/hooks/useAmountLayout'
 import { windowLayout } from '../src/hooks/useWindowLayout'
+import { textSizes } from '../src/textSize'
 import { font, space, textScale, touch } from '../src/theme'
 
 type Given = Record<'width' | 'height', number> & Partial<Record<'top' | 'bottom' | 'side' | 'text', number>>
@@ -20,7 +21,7 @@ const roomOf = ({ width, height, top = 24, bottom = 48, side = 0, text = 1 }: Gi
   page: windowLayout({ width, height }, { left: 0, right: side }, false),
   top,
   bottom,
-  fontScale: text,
+  sizes: textSizes(text, null),
   // What useSideBySide answers for a column.
   large: Math.min(width - side, 600) / text < textScale.sideBySideFrom,
 })
@@ -144,7 +145,7 @@ describe('two columns', () => {
     expect(switchScrolls).toBe(true)
     expect(figure).toBeGreaterThanOrEqual(font.leading.display)
     expect(figure).toBeLessThan(font.leading.display * 1.36)
-    expect(height - figure - space.lg - 200 - space.xl - confirm(1.36)).toBeCloseTo(touch.min)
+    expect(height - figure - space.lg - 200 - space.xl - confirm(textSizes(1.36, null))).toBeCloseTo(touch.min)
     expect(at({ width: 840, height: 560, top: 60, bottom: 48 })?.form).toBe('halves')
   })
 
@@ -234,7 +235,8 @@ describe('two halves', () => {
 
 describe('the least', () => {
   test('at 320 by 480 the figure is whole over a scroll of 44', () => {
-    expect(at({ width: 320, height: 480 })).toEqual({
+    const { sizes, ...least } = at({ width: 320, height: 480 }) as ChargeLeast
+    expect({ ...least, text: sizes.growth(font.size.sm) }).toEqual({
       form: 'least',
       text: 1,
       height: 400,
@@ -278,12 +280,12 @@ test('in every window a form keeps its keys, its figure, its code and its last b
           if (found === null) {
             continue
           }
-          const { usable } = roomOf(given).page
+          const { page: { usable }, sizes } = roomOf(given)
           const between = height - bar.top - bar.bottom
-          const button = confirm(text)
+          const button = confirm(sizes)
           if (found.form === 'wide') {
             const { height: tall, air, figure, said, keyHeight, switchScrolls, plate, end } = found
-            const block = (switchScrolls ? 0 : selector(text) + space.lg) + 4 * keyHeight + 3 * space.sm + space.xl + button
+            const block = (switchScrolls ? 0 : selector(sizes) + space.lg) + 4 * keyHeight + 3 * space.sm + space.xl + button
             const typing = tall - air - figure - space.lg - block
             const paid = tall - air - figure - space.md - 3 * button - 2 * space.md
             const code = plate - 2 * WIDE_MARGIN
@@ -293,8 +295,8 @@ test('in every window a form keeps its keys, its figure, its code and its last b
               tall: tall > between - touch.min - 2 * space.xl + 1e-6 || tall > 600,
               keys: keyHeight < touch.min,
               figure: figure < font.leading.display,
-              line: typing < Math.min(touch.min, space.sm + line(text)) - 1e-6 || (switchScrolls && typing < touch.min - 1e-6),
-              said: said < space.sm + line(text) + space.lg,
+              line: typing < Math.min(touch.min, space.sm + line(sizes)) - 1e-6 || (switchScrolls && typing < touch.min - 1e-6),
+              said: said < space.sm + line(sizes) + space.lg,
               paid: paid < touch.min,
               code: code < 180 || plate > Math.min(end.width, tall) - 2 * space.md || WIDE_MARGIN < (4 * code) / MODULES,
             }
@@ -336,9 +338,9 @@ test('in every window a form keeps its keys, its figure, its code and its last b
             code: code.size < 180 || code.margin < (4 * code.size) / MODULES,
           }
           const steps = [
-            [amountStart(found), space.xs + line(text), 1, selector(text), space.sm] as const,
+            [amountStart(found), space.xs + line(sizes), 1, selector(sizes), space.sm] as const,
             ...[1, 2, 3].flatMap(count =>
-              [0, space.xs + line(text), 400].map(
+              [0, space.xs + line(sizes), 400].map(
                 words => [stepStart(found, words, count), words, count, button, space.md] as const,
               ),
             ),

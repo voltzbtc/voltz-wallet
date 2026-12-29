@@ -1,8 +1,9 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { AppState, Dimensions, StyleSheet, Text } from 'react-native'
+import { AppState, Dimensions, Platform, StyleSheet, Text } from 'react-native'
 import i18n from '../src/i18n'
 import { PriceStrip, priceStripHeight } from '../src/components/PriceStrip'
+import { textSizes } from '../src/textSize'
 import { PRICE_MAX_AGE_MS, PRICE_READ_EVERY_MS, priceIsOld, rateFor } from '../src/wallet/priceLine'
 import { Skeleton } from '../src/components/Skeleton'
 import { formatFiat } from '../src/wallet/fiat'
@@ -12,12 +13,23 @@ import { font, palettes, space } from '../src/theme'
 import { Txt, roles, type Role } from '../src/components/Txt'
 import { Figure } from '../src/components/Amount'
 import { FigureRow } from '../src/components/FigureRow'
+import { FontScaleProvider } from '../src/components/Text'
 import { Row } from '../src/components/Row'
 import { Touch } from '../src/components/Touch'
 import { figuresHeldOut, hostParent } from './support/figureFit'
+import { tableAt } from './support/textSizeTables'
+import { restoreWindow, setWindow } from './support/window'
 import { announceDisplayCurrencyChanged } from '../src/wallet/displayCurrencyNotice'
 import { resolveDisplayCurrency } from '../src/wallet/fiatDisplay'
 import { sparkGetFiatRates, sparkConnectedWalletId, SYNC_WAIT_MS } from '../src/wallet/spark'
+
+let mockDrawn: (() => number[]) | null = null
+jest.mock('../specs/NativeVoltzTextSize', () => ({
+  __esModule: true,
+  get default() {
+    return mockDrawn && { drawnSizes: mockDrawn }
+  },
+}))
 
 // The suite reads the dark palette, which every install opens in.
 const colors = palettes.dark
@@ -213,7 +225,7 @@ describe('the change over 24 hours', () => {
     // Nothing on the right, and the band keeps the height it has with a change.
     const { fontScale } = Dimensions.get('window')
     const band = StyleSheet.flatten((root.toJSON() as ReactTestRenderer.ReactTestRendererJSON).props.style)
-    expect(band.height).toBe(priceStripHeight(fontScale, true))
+    expect(band.height).toBe(priceStripHeight(textSizes(fontScale, null), true))
   })
 
   test('a series that failed to read leaves the price alone too', async () => {
@@ -969,7 +981,7 @@ describe('the band', () => {
 
     const { fontScale } = Dimensions.get('window')
     expect(band(root).backgroundColor).toBe(colors.surface)
-    expect(band(root).height).toBe(priceStripHeight(fontScale, true))
+    expect(band(root).height).toBe(priceStripHeight(textSizes(fontScale, null), true))
     expect(shownTexts(root)).toEqual([])
     expect(root.root.findAllByType(Skeleton)).toHaveLength(0)
     expect(targets(root)).toHaveLength(0)
@@ -1095,7 +1107,7 @@ describe('the band', () => {
       // Two lines on the left, the gap the stacked row draws, and the one line under them.
       const line = (pt: number) => Math.ceil(pt * fontScale)
       const column = line(font.leading.lg) + line(font.leading.base)
-      expect(band(root).height).toBe(priceStripHeight(fontScale, false))
+      expect(band(root).height).toBe(priceStripHeight(textSizes(fontScale, null), false))
       const under = Number(stack.gap) + line(font.leading.lg)
       expect(band(root).height).toBe(column + under + 2 * space.sm)
       expect(figuresHeldOut(root.root)).toEqual([])
@@ -1118,7 +1130,7 @@ describe('the band', () => {
       })
       const stack = hostParent(hostParent(word)!)!
       expect(StyleSheet.flatten(stack.props.style).flexDirection).toBe('column')
-      expect(band(root).height).toBe(priceStripHeight(fontScale, false))
+      expect(band(root).height).toBe(priceStripHeight(textSizes(fontScale, null), false))
       expect(figuresHeldOut(root.root)).toEqual([])
     })
   })
@@ -1128,8 +1140,45 @@ describe('the band', () => {
   test('with no change, puts nothing under the price at a large text size', async () => {
     await atLargestText((root, fontScale) => {
       expect(shownTexts(root)).toEqual(['Bitcoin', price(600_000)])
-      expect(band(root).height).toBe(priceStripHeight(fontScale, false))
+      expect(band(root).height).toBe(priceStripHeight(textSizes(fontScale, null), false))
     })
+  })
+
+  // From Android 14 small type grows more than large type, so a caption on its own leading would stand taller
+  // than the line the band counts for it, and off the line of the text across from it.
+  test.each([
+    ['the period beside the price', 750, false, i18n.t('home.changePeriod'), 42],
+    ['the word beside the name', 750, true, i18n.t('home.priceNotCurrent'), 40],
+    ['the word under the price', 411, true, i18n.t('home.priceNotCurrent'), 40],
+  ])('%s takes the line of the text it stands with at 200%% from Android 14', async (_, width, stale, said, line) => {
+    series.mockResolvedValue(day(100, 102))
+    mockStale = stale
+    mockDrawn = () => tableAt(2)
+    const os = Platform.OS
+    // The platform that has the table. A figure on iOS sits half a point under its line.
+    Platform.OS = 'android'
+    setWindow(width, 900, 2)
+    try {
+      await ReactTestRenderer.act(async () => {
+        tree = ReactTestRenderer.create(
+          <FontScaleProvider>
+            <PriceStrip onOpen={opened} focused beat={0} stale={stale} />
+          </FontScaleProvider>,
+        )
+      })
+      await flush()
+      const sizes = textSizes(2, tableAt(2))
+      const drawnLine = (text: string) =>
+        sizes.drawn(Number(StyleSheet.flatten(textOf(tree!, text).props.style).lineHeight))
+      expect(drawnLine(said)).toBeCloseTo(line, 6)
+      // 18 on 24 is drawn at 30 on 40, and 16 on 24 at 28 on 42.
+      expect(drawnLine('Bitcoin')).toBeCloseTo(40, 6)
+      expect(drawnLine(price(600_000))).toBeCloseTo(42, 6)
+    } finally {
+      Platform.OS = os
+      mockDrawn = null
+      restoreWindow()
+    }
   })
 
   // Side by side the word may wrap, since the band counts two lines for its column there.
@@ -1147,18 +1196,18 @@ describe('the band', () => {
 })
 
 test('the strip grows with the text, stacks with it, and never drops below the touch floor', () => {
-  expect(priceStripHeight(1, true)).toBeGreaterThanOrEqual(44)
-  expect(priceStripHeight(2, true)).toBeGreaterThan(priceStripHeight(1, true))
-  expect(priceStripHeight(2, false)).toBeGreaterThan(priceStripHeight(2, true))
+  expect(priceStripHeight(textSizes(1, null), true)).toBeGreaterThanOrEqual(44)
+  expect(priceStripHeight(textSizes(2, null), true)).toBeGreaterThan(priceStripHeight(textSizes(1, null), true))
+  expect(priceStripHeight(textSizes(2, null), false)).toBeGreaterThan(priceStripHeight(textSizes(2, null), true))
   // Two lines a column: the 18pt name or change on its 24pt leading over a 24pt line, with the band's
   // air above and below; stacked, the change and its period on one line under the first column.
-  expect(priceStripHeight(1, true)).toBe(font.leading.lg + font.leading.base + 2 * space.sm)
-  expect(priceStripHeight(1, false)).toBe(
+  expect(priceStripHeight(textSizes(1, null), true)).toBe(font.leading.lg + font.leading.base + 2 * space.sm)
+  expect(priceStripHeight(textSizes(1, null), false)).toBe(
     font.leading.lg + font.leading.base + space.xs + font.leading.lg + 2 * space.sm,
   )
   // At the largest iOS size the stacked band is three lines, not four.
   const line = (pt: number) => Math.ceil(pt * 3.12)
-  expect(priceStripHeight(3.12, false)).toBe(
+  expect(priceStripHeight(textSizes(3.12, null), false)).toBe(
     line(font.leading.lg) + line(font.leading.base) + space.xs + line(font.leading.lg) +
       2 * space.sm,
   )

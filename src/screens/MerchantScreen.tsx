@@ -32,7 +32,7 @@ import { receiptCardView } from '../components/ReceiptCard'
 import { Regroup } from '../components/Regroup'
 import { Row } from '../components/Row'
 import { TabIcon } from '../components/TabIcon'
-import { useFontScale } from '../components/Text'
+import { useProvidedSizes } from '../components/Text'
 import { useUnderLock } from '../components/UnderLock'
 import { RECEIVE_QR_SIZE } from '../components/receiveStyles'
 import { useAnnounced } from '../hooks/useAnnounced'
@@ -49,6 +49,7 @@ import {
   type ChargeHalves as Halves,
   type ChargeWide as Wide,
 } from '../hooks/useChargeLayout'
+import { figureCap, selector } from '../hooks/useAmountLayout'
 import { useRevealAnswer } from '../hooks/useRevealAnswer'
 import { printLine, useCanPrint, useReceiptJobs } from '../hooks/useReceiptJobs'
 import { useSideBySide } from '../hooks/useSideBySide'
@@ -217,8 +218,8 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   const wide = form?.form === 'wide' ? form : null
   // The merchant's side and the counter's, in either of the two forms that split the window.
   const sides = half ?? wide
-  const fontScale = useFontScale()
-  const figureCap = large ? textScale.aboveKeypadMax : undefined
+  const sizes = useProvidedSizes()
+  const typedCap = large ? textScale.aboveKeypadMax : undefined
   const figures = useRef<ScrollView>(null)
   const areaHeight = useRef(0)
   // The content height last flashed for, so each height that passes the area flashes once.
@@ -842,7 +843,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   const titled = (
     <Row style={styles.titled}>
       {phase.kind === 'receipt' && <BackButton onBack={closeReceipt} />}
-      <HeaderTitle maxFontSizeMultiplier={half?.stacked ? textScale.aboveKeypadMax : figureCap}>
+      <HeaderTitle maxFontSizeMultiplier={half?.stacked ? textScale.aboveKeypadMax : typedCap}>
         {t('merchant.title')}
       </HeaderTitle>
     </Row>
@@ -1048,7 +1049,13 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
         <View style={styles.root}>
           {inSides(sides, {
             shares,
-            figure: <EntryFigure {...chargedParts(open.charge, t)} heldLine maxFontSizeMultiplier={growth(shares)} />,
+            figure: (
+              <EntryFigure
+                {...chargedParts(open.charge, t)}
+                heldLine
+                maxFontSizeMultiplier={figureCap(shares.figure, sizes)}
+              />
+            ),
             words: beside && answerInBody && <View style={styles.underFigure}>{answerInBody}</View>,
             answer: wide !== null && answerInBody,
             controls: [sendPdf, sendPhoto],
@@ -1162,7 +1169,13 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
           {inSides(sides, {
             width: sides.end.start,
             shares,
-            figure: <EntryFigure {...chargedParts(paid.charge, t)} heldLine maxFontSizeMultiplier={growth(shares)} />,
+            figure: (
+              <EntryFigure
+                {...chargedParts(paid.charge, t)}
+                heldLine
+                maxFontSizeMultiplier={figureCap(shares.figure, sizes)}
+              />
+            ),
             words:
               wide === null ? (
                 <View style={styles.underFigure}>{received}</View>
@@ -1244,7 +1257,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
     )
   }
 
-  const lineHeight = font.leading.sm * fontScale
+  const lineHeight = sizes.line(font.size.sm, font.leading.sm)
 
   // The press goes straight to the code's own layout, with a card that is still to come, so the figure moves
   // once and the code lands under a figure that stays.
@@ -1384,7 +1397,13 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
           {inSides(sides, {
             width: sides.end.start,
             shares,
-            figure: <EntryFigure {...chargedParts(made, t)} heldLine maxFontSizeMultiplier={growth(shares)} />,
+            figure: (
+              <EntryFigure
+                {...chargedParts(made, t)}
+                heldLine
+                maxFontSizeMultiplier={figureCap(shares.figure, sizes)}
+              />
+            ),
             words: saidUnder(half !== null && half.stacked),
             controls: buttonsIn(shares),
             over: space.md,
@@ -1454,7 +1473,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
                 <EntryFigure
                   {...chargedParts({ sats: charged.sats ?? 0, fiat: charged.fiat }, t)}
                   heldLine
-                  maxFontSizeMultiplier={growth(shares)}
+                  maxFontSizeMultiplier={figureCap(shares.figure, sizes)}
                 />
               }
               words={
@@ -1500,7 +1519,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
             <EntryFigure
               {...chargedParts({ sats: charged.sats ?? 0, fiat: charged.fiat }, t)}
               heldLine
-              maxFontSizeMultiplier={figureCap}
+              maxFontSizeMultiplier={typedCap}
             />
             {!large && inSats}
           </View>
@@ -1545,12 +1564,9 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
     unit !== null &&
     (unit.kind === 'fiat' && knownRate === null ? typedValue(typed) > 0 : chargeSats(typed, unit, knownRate) !== null)
 
-  const figureHeight = font.leading.display * Math.min(fontScale, figureCap ?? fontScale)
+  const figureHeight = sizes.line(font.size.display, font.leading.display, typedCap)
   // The switch's own height with labels on one line, so nothing moves when it takes its place.
-  const switchHeight = Math.max(
-    touch.selector,
-    2 * (space.xs + space.sm) + font.size.sm * font.naturalLine * fontScale,
-  )
+  const switchHeight = selector(sizes)
 
   // The one line under the figure. Where the keys share their height with it, it stays on one line and shrinks
   // to it, or a longer sentence would move them. At the largest text sizes the keys are at their floor and a
@@ -1654,7 +1670,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
       <View style={styles.root}>
         {inSides(wide, {
           shares: stepStart(wide, 0, 1),
-          figure: figureTyped(growth(wide), wide.figure),
+          figure: figureTyped(figureCap(wide.figure, sizes), wide.figure),
           words: (
             <>
               <View style={[styles.close, { minHeight: lineHeight }]}>{underFigure()}</View>
@@ -1700,7 +1716,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
       <View style={styles.root}>
         {inSides(half, {
           shares,
-          figure: figureTyped(growth(shares), shares.figure),
+          figure: figureTyped(figureCap(shares.figure, sizes), shares.figure),
           words: <View style={styles.underFigure}>{underFigure()}</View>,
           controls: [unitSwitch],
           over: space.sm,
@@ -1729,7 +1745,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
           style={[styles.least, { paddingBottom: form.under }, sidePadding(page, 'step', styles.least)]}
           onStartShouldSetResponderCapture={guard.early}>
           <View testID="charge-figure" style={{ height: form.figure, marginTop: form.air }}>
-            {figureTyped(growth(form), form.figure)}
+            {figureTyped(figureCap(form.figure, sizes), form.figure)}
           </View>
           <ChargeWords list={figures} spread>
             <View style={[styles.underFigure, { minHeight: lineHeight }]}>{underFigure()}</View>
@@ -1781,7 +1797,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
           alwaysBounceVertical={false}
           persistentScrollbar>
           <View testID="charge-figure" style={styles.figurePlace}>
-            {figureTyped(figureCap, figureHeight)}
+            {figureTyped(typedCap, figureHeight)}
             <View
               testID="charge-line"
               style={{ minHeight: lineHeight }}
@@ -1813,9 +1829,6 @@ function asksFor(
     fiat: as.kind === 'fiat' ? { typed: amount, currency: as.currency } : null,
   }
 }
-
-// How far a figure grows with the text size in the box that is held for it.
-const growth = ({ figure }: { figure: number }): number => figure / font.leading.display
 
 // The sheet's confirm says what the press that opened it does.
 const LEAVE_LABEL = {

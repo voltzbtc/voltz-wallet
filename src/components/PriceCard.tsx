@@ -5,7 +5,7 @@ import Svg, { Circle, Defs, LinearGradient, Line, Path, Stop } from 'react-nativ
 import { GlassCard } from './GlassCard'
 import { SegmentedControl } from './SegmentedControl'
 import { Skeleton } from './Skeleton'
-import { useFontScale } from './Text'
+import { useProvidedSizes } from './Text'
 import { Txt } from './Txt'
 import { Figure } from './Amount'
 import { FigureRow } from './FigureRow'
@@ -21,6 +21,7 @@ import {
 } from '../wallet/price'
 import { formatFiat, type FiatCurrency } from '../wallet/fiat'
 import { formatDate, formatTime, type DateTimePrefs } from '../wallet/history'
+import type { TextSizes } from '../textSize'
 import { font, radius, space, textScale, touch } from '../theme'
 import { useSideBySide } from '../hooks/useSideBySide'
 import { useColors } from '../hooks/useTheme'
@@ -32,12 +33,12 @@ const CHART_HEIGHT = 132
 // each with its gap. Below the width that fits the price beside its change, the label takes two lines
 // and the change goes under the price, a gap apart as in every stacked FigureRow. The lines scale with
 // the type, the track's only up to its cap, and the chart and the air around it do not.
-export function priceCardHeight(fontScale: number, sideBySide: boolean): number {
-  const line = (points: number, scale = fontScale) => Math.ceil(points * scale)
-  const label = line(font.leading.sm) * (sideBySide ? 1 : 2)
-  const price = space.xs + line(font.leading.xxl)
-  const change = sideBySide ? 0 : space.xs + line(font.leading.base)
-  const periodLine = line(font.size.sm * font.naturalLine, Math.min(fontScale, textScale.crowdedMax))
+export function priceCardHeight(sizes: TextSizes, sideBySide: boolean): number {
+  const line = (size: 'sm' | 'base' | 'xxl') => Math.ceil(sizes.line(font.size[size], font.leading[size]))
+  const label = line('sm') * (sideBySide ? 1 : 2)
+  const price = space.xs + line('xxl')
+  const change = sideBySide ? 0 : space.xs + line('base')
+  const periodLine = Math.ceil(sizes.drawn(font.size.sm, textScale.crowdedMax) * font.naturalLine)
   const track = Math.max(touch.selector, periodLine + 2 * (space.sm + space.xs))
   return 2 * space.lg + label + price + change + space.sm + CHART_HEIGHT + space.sm + track
 }
@@ -92,7 +93,7 @@ export function PriceCard({
   const lineColor = rising ? colors.success : colors.danger
   // periodChange answers 0 below two points, rendering a green "+0.00%" beside "chart unavailable".
   const hasChange = !loading && points.length >= 2
-  const fontScale = useFontScale()
+  const sizes = useProvidedSizes()
 
   const responder = useMemo(
     () => {
@@ -170,7 +171,7 @@ export function PriceCard({
             </Figure>
           ) : loading && !sideBySide ? (
             // The stacked change holds its line while the chart loads, as the card's height counts it.
-            <Skeleton width="40%" height={Math.ceil(font.leading.base * fontScale)} />
+            <Skeleton width="40%" height={Math.ceil(sizes.line(font.size.base, font.leading.base))} />
           ) : null
         }>
         {/* One line cuts the currency or the time off the end once the halves no longer fit side by

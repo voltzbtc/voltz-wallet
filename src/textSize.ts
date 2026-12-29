@@ -2,7 +2,8 @@ import NativeVoltzTextSize from '../specs/NativeVoltzTextSize'
 
 // How large the system draws a text size. iOS and Android before 14 multiply every size by one scale. From
 // Android 14 small type grows more than large type, so 200% takes 14 to 26 and 40 to 47, and a room worked
-// out with the multiplier is not the room the text takes.
+// out with the multiplier is not the room the text takes. Nor is it a room that is always enough, since from
+// 105% to 150% type of 14 grows more than the scale itself, to 22 at 150%.
 export type TextSizes = {
   // Whether one multiplier says it all.
   even: boolean
@@ -12,6 +13,9 @@ export type TextSizes = {
   drawn(size: number, cap?: number | null): number
   // The size a style asks for when the text has to be drawn at these points.
   asking(points: number, cap?: number | null): number
+  // The height one line takes, for a text of this size on this leading, since a leading keeps its ratio to
+  // its type (components/Text.tsx).
+  line(size: number, leading: number, cap?: number | null): number
 }
 
 // As many sizes as the native side answers, from 1 up.
@@ -29,6 +33,7 @@ export function textSizes(fontScale: number, drawnAt: readonly number[] | null):
       growth,
       drawn: (size, cap) => size * growth(size, cap),
       asking: (points, cap) => points / growth(points, cap),
+      line: (size, leading, cap) => leading * growth(size, cap),
     }
   }
   const last = drawnAt[ANSWERED - 1]!
@@ -50,12 +55,20 @@ export function textSizes(fontScale: number, drawnAt: readonly number[] | null):
   }
   // The system's own size or the cap's, whichever is smaller, as React Native draws it.
   const drawn = (size: number, cap?: number | null): number => Math.min(at(size), size * capOf(cap))
+  const growth = (size: number, cap?: number | null): number => drawn(size, cap) / size
   return {
     even: false,
-    growth: (size, cap) => drawn(size, cap) / size,
+    growth,
     drawn,
     asking: (points, cap) => Math.max(sizeAt(points), points / capOf(cap)),
+    line: (size, leading, cap) => leading * growth(size, cap),
   }
+}
+
+// The sizes a room is worked out from where it never goes under the default text size's. Android has no table
+// under that size, and none of its tables draws a size smaller than it is, so only a multiplier can.
+export function atLeastDefault(sizes: TextSizes): TextSizes {
+  return sizes.even && sizes.growth(1) < 1 ? textSizes(1, null) : sizes
 }
 
 // What the system answers for each size, or null when it answers nothing that can be used, and the

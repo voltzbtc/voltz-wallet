@@ -16,15 +16,19 @@ import {
 import i18n from '../src/i18n'
 import { getCurrencies } from 'react-native-localize'
 import { AmountSheet, type TokenBounds } from '../src/components/AmountSheet'
+import { EntryFigure } from '../src/components/EntryFigure'
 import { GradientButton } from '../src/components/GradientButton'
 import { Txt, roles } from '../src/components/Txt'
 import { FontScaleProvider } from '../src/components/Text'
 import { Touch } from '../src/components/Touch'
 import { formatSats, parseAmountSat, parseConvertAmount } from '../src/wallet/amount'
 import { configureFiatFormats, fiatSymbol, formatFiat, formatFiatGeneric, setLocalCurrency, type FiatCurrency } from '../src/wallet/fiat'
+import { textSizes } from '../src/textSize'
 import { font, palettes, radius, space, textScale, touch } from '../src/theme'
 import { SegmentedControl } from '../src/components/SegmentedControl'
 import { figuresHeldOut, figuresIn, textOf } from './support/figureFit'
+import { tableAt } from './support/textSizeTables'
+import { restoreWindow, setWindow } from './support/window'
 
 // The suite reads the dark palette, which every install opens in.
 const colors = palettes.dark
@@ -35,6 +39,14 @@ type SheetProps = Extract<React.ComponentProps<typeof AmountSheet>, { tokenBound
 jest.mock('react-native-safe-area-context', () => ({
   // A device with a home indicator. With zero, a sheet that forgot the inset would pass.
   useSafeAreaInsets: () => ({ top: 47, bottom: 34, left: 0, right: 0 }),
+}))
+
+let mockDrawn: (() => number[]) | null = null
+jest.mock('../specs/NativeVoltzTextSize', () => ({
+  __esModule: true,
+  get default() {
+    return mockDrawn && { drawnSizes: mockDrawn }
+  },
 }))
 
 function texts(tree: ReactTestRenderer.ReactTestRenderer): string[] {
@@ -845,6 +857,80 @@ describe('built on the shared pieces', () => {
       expect(error).toHaveLength(1)
       expect(error[0]!.props.role).toBe('caption')
       expect(flat(error[0]!.parent!.props.style).minHeight).toBe(line)
+    })
+  })
+
+  // From Android 14 a caption of 14 grows more than the scale up to 150%, and less past it.
+  describe('from Android 14', () => {
+    const os = Platform.OS
+    beforeEach(() => {
+      Platform.OS = 'android'
+    })
+    afterEach(() => {
+      Platform.OS = os
+      mockDrawn = null
+      restoreWindow()
+    })
+    const drawAt = (scale: 1.15 | 1.3 | 1.5 | 2, width: number, height: number) => {
+      mockDrawn = () => tableAt(scale)
+      setWindow(width, height, scale)
+      let tree!: ReactTestRenderer.ReactTestRenderer
+      ReactTestRenderer.act(() => {
+        tree = ReactTestRenderer.create(
+          <FontScaleProvider>
+            <AmountSheet
+              visible
+              unit="sats"
+              allowDecimal={false}
+              satsBtcToggle
+              fiatRate={FIAT.rate}
+              fiatCurrency={FIAT.currency}
+              available={5000}
+              initial=""
+              parse={parseAmountSat}
+              onConfirm={jest.fn()}
+              onClose={jest.fn()}
+            />
+          </FontScaleProvider>,
+        )
+      })
+      return tree
+    }
+
+    // The line a caption takes, 20 for every 14 of the points it is drawn at.
+    test.each([
+      [1.15, 16.4],
+      [1.3, 18.8],
+      [1.5, 22],
+      [2, 26],
+    ] as const)('each place held at %s is the height of the line that comes to it', async (scale, points) => {
+      const tree = drawAt(scale, 750, 1334)
+      const line = (20 * points) / 14
+      const heights = tree.root.findAllByType(View).map(n => Number(flat(n.props.style).height))
+      expect(heights.filter(height => Math.abs(height - line - space.sm) < 1e-6)).not.toHaveLength(0)
+
+      await keypad(tree, '5001')
+      const error = tree.root.findAll(n => n.type === Txt && n.props.tone === 'danger')
+      expect(error).toHaveLength(1)
+      expect(flat(error[0]!.parent!.props.style).minHeight).toBeCloseTo(line, 6)
+      const sizes = textSizes(scale, tableAt(scale))
+      const lineOf = (node: ReactTestRenderer.ReactTestInstance) =>
+        sizes.drawn(Number(StyleSheet.flatten(node.findByType(Text).props.style).lineHeight))
+      expect(lineOf(error[0]!)).toBeCloseTo(line, 6)
+      const conversion = tree.root.findAllByType(Txt).find(n => String([n.props.children].flat().join('')).includes('≈'))!
+      expect(lineOf(conversion)).toBeCloseTo(line, 6)
+    })
+
+    // Left to the engine the line of the figure would pass the box held for it, and the figure shrink.
+    test('the figure held over the scroll at the largest sizes stands in its box', () => {
+      const tree = drawAt(2, 411, 914)
+      const figure = tree.root.findByType(EntryFigure)
+      const box = Number(flat(figure.props.style).height)
+      // 40 is drawn at 46.86, on 48 for every 40.
+      expect(box).toBeCloseTo(56.23, 2)
+      expect(figure.props.heldLine).toBe(true)
+      const { lineHeight } = StyleSheet.flatten(figure.findAllByType(Text)[0]!.props.style)
+      expect(textSizes(2, tableAt(2)).drawn(Number(lineHeight))).toBeLessThan(box)
     })
   })
 

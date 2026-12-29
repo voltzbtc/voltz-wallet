@@ -1,15 +1,11 @@
 import React, { useState } from 'react'
-import {
-  useWindowDimensions,
-  View,
-  type LayoutChangeEvent,
-  type StyleProp,
-  type ViewStyle,
-} from 'react-native'
+import { View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { Row } from './Row'
 import { Txt } from './Txt'
 import { Skeleton } from './Skeleton'
+import { useTextSizes } from './Text'
+import type { TextSizes } from '../textSize'
 import { font, radius, space } from '../theme'
 import { makeStyles } from '../hooks/useTheme'
 import { boxWidth, useWindowLayout, type Measure } from '../hooks/useWindowLayout'
@@ -23,9 +19,9 @@ type Props = {
   style?: StyleProp<ViewStyle>
 }
 
-// Three columns need about 380pt of the screen's column, its gutters included, per unit of font scale.
-// Below that an eight-letter word has less room than its own width, so the grid draws two columns rather
-// than squeezing the word.
+// Three columns need about 380pt of the screen's column, its gutters included, times the growth of body text,
+// which the words are. Below that an eight-letter word has less room than its own width, so the grid draws two
+// columns rather than squeezing the word.
 const THREE_COLUMNS_FROM = 380
 
 // The least a word shrinks to fit its cell, short of the last column. Below its floor the platform
@@ -43,9 +39,9 @@ const INDEX_GAP = 'xs'
 
 // The number's floor grows with the type, so the words still line up down a column at one digit or
 // two, and a gap follows it, so a number that outgrows the floor pushes the word along rather than
-// touching it. Two digits of the caption measure under 18pt per unit of font scale in SF Pro and
+// touching it. Two digits of the caption measure under 18pt at its own size in SF Pro and
 // Roboto, Latin, Arabic and Devanagari alike, so the floor is the width the number takes.
-export const indexFloor = (fontScale: number): number => space.xl * fontScale
+export const indexFloor = (sizes: TextSizes, cap?: number): number => space.xl * sizes.growth(font.size.sm, cap)
 
 type Columns = 1 | 2 | 3
 type CellWidth = '100%' | '50%' | '33.33%'
@@ -62,17 +58,17 @@ const SHARE: Record<Columns, { width: CellWidth; fraction: number }> = {
 function layoutFor(
   gridWidth: number,
   columnWidth: number,
-  fontScale: number,
+  sizes: TextSizes,
 ): { columns: Columns; floor: number } {
-  const widest = WIDEST_WORD_EM * font.size.base * fontScale
+  const widest = WIDEST_WORD_EM * sizes.drawn(font.size.base)
   const room = (columns: Columns): number =>
     gridWidth * SHARE[columns].fraction -
     2 * CELL_PAD -
     2 * BOX_PAD -
-    indexFloor(fontScale) -
+    indexFloor(sizes) -
     space[INDEX_GAP]
   const holds = (columns: Columns): boolean => room(columns) >= widest * WORD_FLOOR
-  if (columnWidth / fontScale >= THREE_COLUMNS_FROM && holds(3)) {
+  if (columnWidth / sizes.growth(font.size.base) >= THREE_COLUMNS_FROM && holds(3)) {
     return { columns: 3, floor: WORD_FLOOR }
   }
   if (holds(2)) {
@@ -93,16 +89,16 @@ export function SeedWordGrid({ words, length = 12, measure = 'column', style }: 
   const { i18n } = useTranslation()
   // Read on every render, so a text size changed in the system settings, or a window that changes size,
   // regroups the grid without leaving the screen.
-  const { fontScale } = useWindowDimensions()
+  const sizes = useTextSizes()
   const width = boxWidth(useWindowLayout(), measure)
   // The padded screen's content width, widened by the grid's outset, until the grid has a layout of
   // its own, which then decides, so a caller that insets the grid further still gets columns its
   // words fit.
   const [laidOut, setLaidOut] = useState<number | null>(null)
   const gridWidth = laidOut ?? width - 2 * space.xl + 2 * CELL_PAD
-  const { columns, floor } = layoutFor(gridWidth, width, fontScale)
+  const { columns, floor } = layoutFor(gridWidth, width, sizes)
   const cellWidth = SHARE[columns].width
-  const indexWidth = indexFloor(fontScale)
+  const indexWidth = indexFloor(sizes)
   // Formatted here, once, so a locale with its own digits (such as ar-EG) numbers the cells in them.
   const number = new Intl.NumberFormat(i18n.language)
 

@@ -7,7 +7,7 @@ import { holdName } from '../i18n/direction'
 import { font, space } from '../theme'
 import { formatSats } from '../wallet/amount'
 import { Notice } from './Notice'
-import { useFontScale } from './Text'
+import { useProvidedSizes } from './Text'
 import { Txt } from './Txt'
 
 /** What became of a card, in the words the screen draws and says. */
@@ -82,12 +82,12 @@ export function ChargeCardLine({
   onAnswer,
 }: Props): React.JSX.Element | null {
   const { t } = useTranslation()
-  const fontScale = useFontScale()
+  const sizes = useProvidedSizes()
   const answer = cardWords(line, t)
   if (answer === null && expired) {
     return null
   }
-  const minHeight = space.lg * 2 + font.leading.sm * fontScale * 2
+  const minHeight = space.lg * 2 + sizes.line(font.size.sm, font.leading.sm) * 2
   return (
     <View testID="card-line" style={loose ? styles.line : [styles.line, { minHeight }]} onLayout={onPlace}>
       <View key={answer?.words ?? 'waiting'} style={styles.said} onLayout={onAnswer}>

@@ -1,5 +1,5 @@
 import { font } from '../src/theme'
-import { textSizes } from '../src/textSize'
+import { atLeastDefault, textSizes } from '../src/textSize'
 import { TABLE_SCALES, tableAt } from './support/textSizeTables'
 
 const mockModule: { drawnSizes: jest.Mock | undefined } = { drawnSizes: undefined }
@@ -28,7 +28,9 @@ describe('one multiplier, as on iOS and before Android 14', () => {
       expect(sizes.growth(size)).toBe(scale)
       expect(sizes.drawn(size)).toBe(size * scale)
       expect(sizes.asking(sizes.drawn(size))).toBeCloseTo(size, 10)
+      expect(sizes.line(size, 20)).toBe(20 * scale)
     }
+    expect(sizes.line(font.size.sm, font.leading.sm, 2)).toBe(font.leading.sm * Math.min(scale, 2))
   })
 
   test('a cap holds the size, and one under 1 is none, as React Native reads it', () => {
@@ -60,6 +62,25 @@ describe('the table of Android 14 and later', () => {
     expect(sizes.drawn(120)).toBeCloseTo(120)
   })
 
+  // 14 grows more than the scale from 105% to 150%, so a room held by the scale is not even enough.
+  test.each([
+    [1.15, 16.4, 23.43, 23],
+    [1.3, 18.8, 26.86, 26],
+    [1.5, 22, 31.43, 30],
+    [2, 26, 37.14, 40],
+  ] as const)('at %s a line of 14 on 20 is drawn at %s and takes %s, where the scale says %s', (scale, points, takes, says) => {
+    const sizes = textSizes(scale, tableAt(scale))
+    expect(sizes.drawn(font.size.sm)).toBeCloseTo(points, 6)
+    expect(sizes.line(font.size.sm, font.leading.sm)).toBeCloseTo(takes, 2)
+    expect(font.leading.sm * scale).toBeCloseTo(says, 6)
+  })
+
+  test('a line follows its type past a cap too', () => {
+    const sizes = textSizes(2, tableAt(2))
+    expect(sizes.line(font.size.sm, font.leading.sm, 1.4)).toBeCloseTo(28)
+    expect(sizes.line(font.size.display, font.leading.display, 1.4)).toBeCloseTo(56.23, 2)
+  })
+
   test('a cap is the smaller of the two', () => {
     const sizes = textSizes(2, tableAt(2))
     expect(sizes.drawn(14, 1.4)).toBeCloseTo(19.6)
@@ -74,6 +95,22 @@ describe('the table of Android 14 and later', () => {
         expect(sizes.drawn(sizes.asking(points, cap), cap)).toBeCloseTo(points, 6)
       }
     }
+  })
+})
+
+describe('a room that never goes under the default size', () => {
+  test('a multiplier under 1 counts as 1, and one over it stands', () => {
+    expect(atLeastDefault(textSizes(0.85, null)).line(font.size.sm, font.leading.sm)).toBe(font.leading.sm)
+    const larger = textSizes(1.3, null)
+    expect(atLeastDefault(larger)).toBe(larger)
+  })
+
+  test.each(TABLE_SCALES)('at %s the table draws nothing under its own size, so it stands', scale => {
+    const sizes = textSizes(scale, tableAt(scale))
+    for (let size = 1; size <= 100; size++) {
+      expect(sizes.drawn(size)).toBeGreaterThanOrEqual(size)
+    }
+    expect(atLeastDefault(sizes)).toBe(sizes)
   })
 })
 

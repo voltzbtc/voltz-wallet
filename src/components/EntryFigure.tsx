@@ -1,7 +1,7 @@
 import React from 'react'
 import { PixelRatio, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
 import { Figure } from './Amount'
-import { Text, useTextSizes } from './Text'
+import { Text, useProvidedSizes } from './Text'
 import { makeStyles } from '../hooks/useTheme'
 import { font } from '../theme'
 
@@ -33,7 +33,7 @@ export function EntryFigure({
   style,
 }: Props): React.JSX.Element {
   const styles = useStyles()
-  const sizes = useTextSizes()
+  const sizes = useProvidedSizes()
   return (
     <View style={[box.row, style]}>
       <Figure

@@ -7,7 +7,8 @@ import type { NativeSyntheticEvent, StyleProp, TextLayoutEventData, TextStyle } 
 import { readDrawnSizes, textSizes, type TextSizes } from '../textSize'
 
 const FontScaleContext = createContext(1)
-const TextSizesContext = createContext<TextSizes>(textSizes(1, null))
+const TextSizesContext = createContext<TextSizes | null>(null)
+const DEFAULT_SIZES = textSizes(1, null)
 const FitRoundContext = createContext(0)
 
 // How long after a window changes width every view has its new one. The window, a Modal's own window and
@@ -46,10 +47,19 @@ export function useFontScale(): number {
   return useContext(FontScaleContext)
 }
 
+// The sizes Text itself draws by, with no listener for each text. Outside the provider that is the default
+// size, so a piece that holds room for the texts in it reads this one and agrees with them there too.
+export function useProvidedSizes(): TextSizes {
+  return useContext(TextSizesContext) ?? DEFAULT_SIZES
+}
+
 // How large each size is drawn at the system text size. A room held for a text is worked out from this and
-// never from the scale, since from Android 14 no one multiplier gives it.
+// never from the scale, since from Android 14 no one multiplier gives it. Outside the provider it answers for
+// the window's own text size, as a layout worked out from the window needs.
 export function useTextSizes(): TextSizes {
-  return useContext(TextSizesContext)
+  const provided = useContext(TextSizesContext)
+  const { fontScale } = useWindowDimensions()
+  return useMemo(() => provided ?? textSizes(fontScale, readDrawnSizes()), [provided, fontScale])
 }
 
 // Counts the times a text that came down in size to fit has to start over: when the window changes width,
@@ -129,7 +139,7 @@ export function Text({
   ...props
 }: TextProps): React.JSX.Element {
   const fontScale = useFontScale()
-  const sizes = useTextSizes()
+  const sizes = useProvidedSizes()
   return wholeWords ? (
     <WholeWordsText
       key={fontScale}

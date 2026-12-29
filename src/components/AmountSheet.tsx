@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { I18nManager, Keyboard, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { useFontScale } from './Text'
+import { useProvidedSizes } from './Text'
 import { useTranslation } from 'react-i18next'
 import { entryText, pressAmountKey, stripZeros, type KeypadKey } from '../wallet/amountEntry'
 import { withUnit, formatSats, formatBtcTrim, groupDigits, parseConvertAmount } from '../wallet/amount'
@@ -32,7 +32,14 @@ import { Figure } from './Amount'
 import { Row } from './Row'
 import { Touch } from './Touch'
 import { useAnnounced } from '../hooks/useAnnounced'
-import { type AmountLines, UNDER_KEYPAD, availablePads, largeShares, useAmountLayout } from '../hooks/useAmountLayout'
+import {
+  type AmountLines,
+  UNDER_KEYPAD,
+  availablePads,
+  figureCap,
+  largeShares,
+  useAmountLayout,
+} from '../hooks/useAmountLayout'
 import { useSideBySide } from '../hooks/useSideBySide'
 import { useColors } from '../hooks/useTheme'
 import { sheetSides, useWindowLayout } from '../hooks/useWindowLayout'
@@ -270,12 +277,13 @@ export function AmountSheet(props: Props): React.JSX.Element {
   const [comment, setComment] = useState('')
   const [typingNote, setTypingNote] = useState(false)
   const [shown, setShown] = useState(false)
+  const sizes = useProvidedSizes()
   // A caption's line at the system text size. The text's leading grows with that size, so a place
   // held at the unscaled 20 would grow the sheet when its line comes, by 2pt at 110%.
-  const captionLine = font.leading.sm * useFontScale()
+  const captionLine = sizes.line(font.size.sm, font.leading.sm)
   const large = !useSideBySide()
   const bottomInset = useSafeAreaInsets().bottom
-  const shares = largeShares(useWindowDimensions(), bottomInset)
+  const shares = largeShares(useWindowDimensions(), sizes, bottomInset)
   const showComment = commentMax !== undefined && commentMax > 0
   const said = {
     units: Boolean(satsBtcToggle),
@@ -623,15 +631,16 @@ export function AmountSheet(props: Props): React.JSX.Element {
   )
 
   // Held, the box keeps the line's height when a long entry shrinks, or what is under it would move with
-  // each digit.
+  // each digit. At large text the sheet's own form leaves the line to the engine where one multiplier says it
+  // all, and on Android the figure shrinks by what that line passes the box. By the table it is held there too.
   const figure = (
     <EntryFigure
       figure={digits}
       money={money}
       unit={effUnit}
       empty={entry.length === 0}
-      heldLine={held !== null}
-      maxFontSizeMultiplier={held ? held.figure / font.leading.display : large ? textScale.aboveKeypadMax : undefined}
+      heldLine={held !== null || (pins && !sizes.even)}
+      maxFontSizeMultiplier={held ? figureCap(held.figure, sizes) : large ? textScale.aboveKeypadMax : undefined}
       style={[
         styles.display,
         pins && styles.displayHeld,

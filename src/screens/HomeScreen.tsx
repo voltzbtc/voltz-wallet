@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { View, useWindowDimensions } from 'react-native'
+import { View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { useFocusEffect, useNavigation } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
@@ -63,6 +63,7 @@ import { StableConfirmSheet } from '../components/StableConfirmSheet'
 import { Card } from '../components/Card'
 import { GradientButton } from '../components/GradientButton'
 import { TabIcon } from '../components/TabIcon'
+import { useTextSizes } from '../components/Text'
 import { Txt } from '../components/Txt'
 import { GlassCard } from '../components/GlassCard'
 import { AssetList } from '../components/AssetList'
@@ -77,6 +78,7 @@ import { SectionLabel } from '../components/SectionLabel'
 import { AddRow } from '../components/AddRow'
 import { ErrorBox } from '../components/ErrorBox'
 import type { RootStackParamList } from '../navigation/RootNavigator'
+import type { TextSizes } from '../textSize'
 import { dividerTop, font, gradients, radius, space, touch } from '../theme'
 import { Amount, Figure } from '../components/Amount'
 import { CrossFade } from '../components/CrossFade'
@@ -156,8 +158,8 @@ const SKELETON_ROWS = 4
 const ON_PROOF: ReadonlySet<RecoveryStatus> = new Set<RecoveryStatus>(['settling', 'waiting', 'blocked'])
 
 // What the not updated mark needs beyond the section gap it sits in, at this text size.
-function staleMarkRoom(fontScale: number): number {
-  return Math.max(0, Math.ceil(font.leading.sm * (fontScale - 1)))
+function staleMarkRoom(sizes: TextSizes): number {
+  return Math.max(0, Math.ceil(font.leading.sm * (sizes.growth(font.size.sm) - 1)))
 }
 
 export function HomeScreen(): React.JSX.Element {
@@ -945,7 +947,7 @@ export function HomeScreen(): React.JSX.Element {
 
   // Read on every render, so a text size chosen with the app open regroups the actions at once.
   const sideBySide = useSideBySide()
-  const { fontScale } = useWindowDimensions()
+  const sizes = useTextSizes()
   const { accent } = useAccent()
   const hero = state.status === 'ready' && chosenUnit !== undefined ? heroFor(state, chosenUnit) : null
   const heroWaiting = state.status === 'loading' || (state.status === 'ready' && hero === null)
@@ -988,12 +990,12 @@ export function HomeScreen(): React.JSX.Element {
       refreshControl={refreshControl}
       onTouchStart={update.noteTouch}
       scrollGesture={feedback.scroll}>
-      <View style={[styles.balanceBlock, { marginBottom: staleMarkRoom(fontScale) }]}>
+      <View style={[styles.balanceBlock, { marginBottom: staleMarkRoom(sizes) }]}>
         {/* The label names the figure, so it waits with it. Until the hero's kind is known nothing
             says whether the figure will be the available balance, and "Available Balance" over a
             skeleton that turns out to be the bitcoin balance states something false. A failed
             connect has no figure to name. */}
-        {heroWaiting && <Skeleton width={LABEL_SKELETON} height={font.leading.base * fontScale} />}
+        {heroWaiting && <Skeleton width={LABEL_SKELETON} height={sizes.line(font.size.base, font.leading.base)} />}
         {hero && (
           <Row gap="sm" style={styles.labelRow}>
             <Txt role="bodyStrong" tone="muted" wholeWords unspacedWraps style={styles.heroLabel}>
@@ -1015,8 +1017,12 @@ export function HomeScreen(): React.JSX.Element {
 
         {heroWaiting && (
           <>
-            <Skeleton width={200} height={styles.balance.lineHeight * fontScale} borderRadius={radius.md} />
-            <Skeleton width={96} height={styles.balanceFiat.lineHeight * fontScale} />
+            <Skeleton
+              width={200}
+              height={sizes.line(font.size.display, styles.balance.lineHeight)}
+              borderRadius={radius.md}
+            />
+            <Skeleton width={96} height={sizes.line(font.size.lg, styles.balanceFiat.lineHeight)} />
           </>
         )}
 
@@ -1058,7 +1064,7 @@ export function HomeScreen(): React.JSX.Element {
               {/* Held with no line in it, and the mark takes it then, so what is under the hero stays
                   where it is whichever figures the wallet can state. */}
               {hero.kind !== 'dollar' && (
-                <View style={[styles.heroLine, { minHeight: font.leading.lg * fontScale }]}>
+                <View style={[styles.heroLine, { minHeight: sizes.line(font.size.lg, font.leading.lg) }]}>
                   {hero.line !== null ? (
                     <Figure role="subheading" tone="muted" tabular style={styles.balanceFiat}>
                       {hidden ? '••••' : hero.line}
@@ -1069,7 +1075,7 @@ export function HomeScreen(): React.JSX.Element {
                 </View>
               )}
               {stableOn && (
-                <View style={[styles.heroLine, { minHeight: font.leading.lg * fontScale }]}>
+                <View style={[styles.heroLine, { minHeight: sizes.line(font.size.lg, font.leading.lg) }]}>
                   {renderDollarLine(state)}
                 </View>
               )}
@@ -1232,7 +1238,7 @@ export function HomeScreen(): React.JSX.Element {
                   key={index}
                   style={[
                     styles.skeletonRow,
-                    { height: assetRowHeight(sideBySide, fontScale) },
+                    { height: assetRowHeight(sideBySide, sizes) },
                     index > 0 && styles.skeletonRowDivider,
                   ]}>
                   <Skeleton width={28} height={28} borderRadius={radius.full} />
