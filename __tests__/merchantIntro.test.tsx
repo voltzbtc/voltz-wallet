@@ -279,7 +279,7 @@ describe('the Receipts card', () => {
 
   test('is not there on a build that cannot hand over a receipt, and Start still starts and writes none of it', async () => {
     jest.mocked(counterHasReceipts).mockReturnValue(false)
-    const kept = { shopName: 'Padaria 21', phoneScreens: true, printer: null }
+    const kept = { ...settings.NO_RECEIPT_PREFS, shopName: 'Padaria 21', phoneScreens: true }
     await settings.saveReceiptPrefs('w2', kept)
     const saved = jest.spyOn(settings, 'saveReceiptPrefs')
     try {
@@ -334,12 +334,16 @@ describe('the Receipts card', () => {
   test('keeps the switch at once, and the name when its field is left', async () => {
     await mount()
     await flip(true)
-    expect(await settings.loadReceiptPrefs('w2')).toEqual({ shopName: null, phoneScreens: true, printer: null })
+    expect(await settings.loadReceiptPrefs('w2')).toEqual({ ...settings.NO_RECEIPT_PREFS, phoneScreens: true })
     await type('Padaria 21')
     expect((await settings.loadReceiptPrefs('w2')).shopName).toBeNull()
     await ReactTestRenderer.act(async () => field().props.onBlur())
     await settle()
-    expect(await settings.loadReceiptPrefs('w2')).toEqual({ shopName: 'Padaria 21', phoneScreens: true, printer: null })
+    expect(await settings.loadReceiptPrefs('w2')).toEqual({
+      ...settings.NO_RECEIPT_PREFS,
+      shopName: 'Padaria 21',
+      phoneScreens: true,
+    })
     expect(await settings.loadReceiptPrefs('w1')).toEqual(settings.NO_RECEIPT_PREFS)
   })
 

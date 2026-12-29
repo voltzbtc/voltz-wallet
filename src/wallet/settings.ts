@@ -65,16 +65,21 @@ export type PickedPrinter = { url: string; name: string }
 export type ReceiptPrefs = {
   /** Printed at the top of the receipt and nowhere else; null for none. */
   shopName: string | null
+  /** Its address, phone or tax number, printed under the name or where the name would go; null for none. */
+  shopLine: string | null
   /** Whether the counter may open the phone's own print and share screens, which show the owner's apps and files. */
   phoneScreens: boolean
   /** The printer the counter prints on with no screen of the phone's; null for none. Set on an iPhone alone. */
   printer: PickedPrinter | null
 }
 
-export const NO_RECEIPT_PREFS: ReceiptPrefs = { shopName: null, phoneScreens: false, printer: null }
+export const NO_RECEIPT_PREFS: ReceiptPrefs = { shopName: null, shopLine: null, phoneScreens: false, printer: null }
 
 /** Characters a shop's name takes, two lines of a 58 mm receipt. */
 export const SHOP_NAME_MAX = 40
+
+/** Characters the line under it takes, two lines of the same receipt in its smaller type. */
+export const SHOP_LINE_MAX = 60
 
 // Every read and write of the file waits its turn in this one queue, so a patch always merges onto the
 // last one written, and a read never lands in the gap a write leaves between its copy and the file.
@@ -187,13 +192,13 @@ export async function forgetDollarMode(walletId: string): Promise<void> {
   })
 }
 
-// A line break in the name would read as a line of the receipt, so every run of space becomes one.
-function shopNameOf(value: unknown): string | null {
+// A line break in what the owner typed would read as a line of the receipt, so every run of space becomes one.
+function typedLineOf(value: unknown, max: number): string | null {
   if (typeof value !== 'string') {
     return null
   }
-  const name = Array.from(value.replace(/\s+/g, ' ').trim()).slice(0, SHOP_NAME_MAX).join('').trim()
-  return name === '' ? null : name
+  const line = Array.from(value.replace(/\s+/g, ' ').trim()).slice(0, max).join('').trim()
+  return line === '' ? null : line
 }
 
 // A printer with no URL cannot be printed on, and one with no name cannot be told apart from another.
@@ -213,7 +218,8 @@ export async function loadReceiptPrefs(
   const all = refused === 'rejects' ? await serial(readNow) : await read()
   const stored = all.receiptPrefs?.[walletId]
   return {
-    shopName: shopNameOf(stored?.shopName),
+    shopName: typedLineOf(stored?.shopName, SHOP_NAME_MAX),
+    shopLine: typedLineOf(stored?.shopLine, SHOP_LINE_MAX),
     phoneScreens: stored?.phoneScreens === true,
     printer: printerOf(stored?.printer),
   }
@@ -222,7 +228,11 @@ export async function loadReceiptPrefs(
 // Rejects when the file cannot be written, since a switch turned off that stays on in the file would
 // open those screens at the counter.
 export async function saveReceiptPrefs(walletId: string, change: Partial<ReceiptPrefs>): Promise<void> {
-  const patch = 'shopName' in change ? { ...change, shopName: shopNameOf(change.shopName) } : change
+  const patch = {
+    ...change,
+    ...('shopName' in change && { shopName: typedLineOf(change.shopName, SHOP_NAME_MAX) }),
+    ...('shopLine' in change && { shopLine: typedLineOf(change.shopLine, SHOP_LINE_MAX) }),
+  }
   await update(current => ({
     receiptPrefs: {
       ...current.receiptPrefs,

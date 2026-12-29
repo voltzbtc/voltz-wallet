@@ -530,8 +530,8 @@ spend. They are the following, grouped by what they hold.
   build removes it, at the first connect, whether notifications are allowed or off, or at a data
   deletion (`dropLegacyPushRecord` in `src/wallet/push.ts`); no build writes it any more.
 - **Preferences.** `settings.json` (currency, language, explorer, the dollar wallet, the shop's name and
-  the printer charge mode prints with, and similar choices), `token-prefs.json` (the tokens each wallet
-  added or hid), `biometric-offer.json`,
+  the line under it that charge mode prints, the printer it prints on, and similar choices),
+  `token-prefs.json` (the tokens each wallet added or hid), `biometric-offer.json`,
   `store-review.json` (the wallet ids the store's review card was asked for) and `price-cache.json`
   (the bitcoin price series).
 

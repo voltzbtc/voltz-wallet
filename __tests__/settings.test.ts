@@ -29,6 +29,7 @@ import {
   saveReceiptPrefs,
   forgetReceiptPrefs,
   NO_RECEIPT_PREFS,
+  SHOP_LINE_MAX,
   SHOP_NAME_MAX,
 } from '../src/wallet/settings'
 
@@ -192,17 +193,28 @@ test('the invitation value is kept per wallet and forgotten with the wallet', as
 })
 
 describe('the receipts of charge mode', () => {
-  test('start with no shop name and the phone screens shut to the counter', async () => {
-    expect(await loadReceiptPrefs('w1')).toEqual({ shopName: null, phoneScreens: false, printer: null })
-    expect(NO_RECEIPT_PREFS).toEqual({ shopName: null, phoneScreens: false, printer: null })
+  test('start with no shop name or line and the phone screens shut to the counter', async () => {
+    const none = { shopName: null, shopLine: null, phoneScreens: false, printer: null }
+    expect(await loadReceiptPrefs('w1')).toEqual(none)
+    expect(NO_RECEIPT_PREFS).toEqual(none)
   })
 
   test('are kept per wallet, so one shop never prints another one’s name', async () => {
     await saveReceiptPrefs('w1', { shopName: 'Mercearia 21', phoneScreens: true })
     await saveReceiptPrefs('w2', { shopName: 'Padaria' })
 
-    expect(await loadReceiptPrefs('w1')).toEqual({ shopName: 'Mercearia 21', phoneScreens: true, printer: null })
-    expect(await loadReceiptPrefs('w2')).toEqual({ shopName: 'Padaria', phoneScreens: false, printer: null })
+    expect(await loadReceiptPrefs('w1')).toEqual({ ...NO_RECEIPT_PREFS, shopName: 'Mercearia 21', phoneScreens: true })
+    expect(await loadReceiptPrefs('w2')).toEqual({ ...NO_RECEIPT_PREFS, shopName: 'Padaria' })
+    expect(await loadReceiptPrefs('w3')).toEqual(NO_RECEIPT_PREFS)
+  })
+
+  test('the shop’s line is kept per wallet, with a name or without one', async () => {
+    const shop = { shopName: 'Mercearia 21', shopLine: 'Rua das Laranjeiras, 21' }
+    await saveReceiptPrefs('w1', shop)
+    await saveReceiptPrefs('w2', { shopLine: '(21) 2121-2121' })
+
+    expect(await loadReceiptPrefs('w1')).toMatchObject(shop)
+    expect(await loadReceiptPrefs('w2')).toMatchObject({ shopName: null, shopLine: '(21) 2121-2121' })
     expect(await loadReceiptPrefs('w3')).toEqual(NO_RECEIPT_PREFS)
   })
 
@@ -211,23 +223,45 @@ describe('the receipts of charge mode', () => {
       saveReceiptPrefs('w1', { shopName: 'Mercearia 21' }),
       saveReceiptPrefs('w1', { phoneScreens: true }),
     ])
-    expect(await loadReceiptPrefs('w1')).toEqual({ shopName: 'Mercearia 21', phoneScreens: true, printer: null })
+    expect(await loadReceiptPrefs('w1')).toEqual({ ...NO_RECEIPT_PREFS, shopName: 'Mercearia 21', phoneScreens: true })
 
     await saveReceiptPrefs('w1', { phoneScreens: false })
-    expect(await loadReceiptPrefs('w1')).toEqual({ shopName: 'Mercearia 21', phoneScreens: false, printer: null })
+    expect(await loadReceiptPrefs('w1')).toEqual({ ...NO_RECEIPT_PREFS, shopName: 'Mercearia 21' })
+    await saveReceiptPrefs('w1', { shopLine: '(21) 2121-2121' })
+    expect((await loadReceiptPrefs('w1')).shopName).toBe('Mercearia 21')
     await saveReceiptPrefs('w1', { shopName: null })
+    expect((await loadReceiptPrefs('w1')).shopLine).toBe('(21) 2121-2121')
+    await saveReceiptPrefs('w1', { shopLine: null })
     expect(await loadReceiptPrefs('w1')).toEqual(NO_RECEIPT_PREFS)
   })
 
-  test('hold a name as one line of at most SHOP_NAME_MAX characters, and a blank one as none', async () => {
-    await saveReceiptPrefs('w1', { shopName: '  Mercearia\n 21\t' })
-    expect((await loadReceiptPrefs('w1')).shopName).toBe('Mercearia 21')
+  test.each([
+    ['shopName', SHOP_NAME_MAX, 40],
+    ['shopLine', SHOP_LINE_MAX, 60],
+  ] as const)('hold %s as one line of at most %i characters, and a blank one as none', async (key, max, characters) => {
+    expect(max).toBe(characters)
+    const kept = async () => (await loadReceiptPrefs('w1'))[key]
+    await saveReceiptPrefs('w1', { [key]: '  Mercearia\n 21\t' })
+    expect(await kept()).toBe('Mercearia 21')
 
-    await saveReceiptPrefs('w1', { shopName: '\u{1F34E}'.repeat(SHOP_NAME_MAX + 5) })
-    expect((await loadReceiptPrefs('w1')).shopName).toBe('\u{1F34E}'.repeat(SHOP_NAME_MAX))
+    await saveReceiptPrefs('w1', { [key]: '\u{1F34E}'.repeat(max + 5) })
+    expect(await kept()).toBe('\u{1F34E}'.repeat(max))
 
-    await saveReceiptPrefs('w1', { shopName: ' \n ' })
-    expect((await loadReceiptPrefs('w1')).shopName).toBeNull()
+    await saveReceiptPrefs('w1', { [key]: ' \n ' })
+    expect(await kept()).toBeNull()
+  })
+
+  // A file another version wrote, or a damaged one.
+  test('read a line that breaks, is too long or is no text as one that is none of them', async () => {
+    const stored = async (shopLine: unknown) => {
+      await RNFS.writeFile(FILE, JSON.stringify({ receiptPrefs: { w1: { shopLine } } }), 'utf8')
+      return (await loadReceiptPrefs('w1')).shopLine
+    }
+    expect(await stored('Rua das Laranjeiras,\n21')).toBe('Rua das Laranjeiras, 21')
+    expect(await stored('2'.repeat(SHOP_LINE_MAX + 1))).toBe('2'.repeat(SHOP_LINE_MAX))
+    for (const odd of [21, null, {}, ['x'], '']) {
+      expect(await stored(odd)).toBeNull()
+    }
   })
 
   test.each([['yes'], [1], [null], [{}]])('a stored %p never opens the phone screens', async phoneScreens => {
@@ -240,11 +274,11 @@ describe('the receipts of charge mode', () => {
     const printer = { url: 'ipps://counter.local.:631/ipp/print', name: 'Counter' }
     await saveReceiptPrefs('w1', { shopName: 'Mercearia 21' })
     await saveReceiptPrefs('w1', { printer })
-    expect(await loadReceiptPrefs('w1')).toEqual({ shopName: 'Mercearia 21', phoneScreens: false, printer })
+    expect(await loadReceiptPrefs('w1')).toEqual({ ...NO_RECEIPT_PREFS, shopName: 'Mercearia 21', printer })
     expect((await loadReceiptPrefs('w2')).printer).toBeNull()
 
     await saveReceiptPrefs('w1', { printer: null })
-    expect(await loadReceiptPrefs('w1')).toEqual({ shopName: 'Mercearia 21', phoneScreens: false, printer: null })
+    expect(await loadReceiptPrefs('w1')).toEqual({ ...NO_RECEIPT_PREFS, shopName: 'Mercearia 21' })
   })
 
   test.each([['ipp://x'], [1], [null], [{}], [{ url: 'ipp://x' }], [{ url: '', name: 'x' }], [{ url: 'ipp://x', name: '' }], [{ url: 21, name: 'x' }]])(
@@ -285,7 +319,7 @@ describe('the receipts of charge mode', () => {
     await forgetReceiptPrefs('w1')
 
     expect(await loadReceiptPrefs('w1')).toEqual(NO_RECEIPT_PREFS)
-    expect(await loadReceiptPrefs('w2')).toEqual({ shopName: 'Padaria', phoneScreens: true, printer: null })
+    expect(await loadReceiptPrefs('w2')).toEqual({ ...NO_RECEIPT_PREFS, shopName: 'Padaria', phoneScreens: true })
   })
 })
 
