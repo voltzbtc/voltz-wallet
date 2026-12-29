@@ -79,6 +79,13 @@ describe('what it states', () => {
     }
   })
 
+  test('a name of joined emoji wraps between them, none of them split', () => {
+    const couple = '👨\u200D👩'
+    const lines = texts({ ...VIEW, shop: couple.repeat(40) }, 'shop')
+    expect(lines.length).toBeGreaterThan(1)
+    expect(lines.map(line => line.replaceAll(couple, ''))).toEqual(lines.map(() => ''))
+  })
+
   test('a name written without spaces wraps between letters, each kept with its marks', () => {
     const japanese = '東京都渋谷区神南一丁目二十一番地珈琲焙煎所'
     const lines = texts({ ...VIEW, shop: japanese }, 'shop')

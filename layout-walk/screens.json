@@ -1542,6 +1542,152 @@
       "boot": "charge",
       "lang": "pt-BR",
       "currency": "BRL"
+    },
+    {
+      "name": "history-export",
+      "boot": "app",
+      "open": {
+        "route": "Main",
+        "params": {
+          "screen": "Tabs",
+          "params": {
+            "screen": "History"
+          }
+        }
+      },
+      "steps": [
+        {
+          "tap": {
+            "key": "history.export.title"
+          }
+        },
+        {
+          "await": {
+            "key": "history.export.action"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "key": "history.export.body"
+        }
+      ]
+    },
+    {
+      "name": "age-gate",
+      "boot": "welcome",
+      "minor": true,
+      "expect": [
+        {
+          "key": "ageGate.contest"
+        }
+      ]
+    },
+    {
+      "name": "allowance-move",
+      "boot": "app",
+      "open": {
+        "route": "Allowances"
+      },
+      "steps": [
+        {
+          "await": {
+            "key": "allowance.intro.body1"
+          }
+        },
+        {
+          "tap": {
+            "key": "allowance.intro.ok"
+          }
+        },
+        {
+          "await": {
+            "key": "allowance.tab.granted"
+          }
+        },
+        {
+          "tap": {
+            "key": "allowance.balance.add"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "key": "allowance.move.addTitle"
+        },
+        {
+          "text": "USDB"
+        }
+      ],
+      "lang": "pt-BR",
+      "currency": "BRL",
+      "allowances": true
+    },
+    {
+      "name": "send-th-note-scrolled",
+      "platforms": [
+        "android"
+      ],
+      "boot": "app",
+      "open": {
+        "route": "Send",
+        "params": {
+          "destination": "alice@example.com"
+        }
+      },
+      "steps": [
+        {
+          "await": {
+            "key": "receive.confirmAmount"
+          }
+        },
+        {
+          "scroll": "down",
+          "times": 3,
+          "from": 0.5,
+          "to": 0.34
+        }
+      ],
+      "expect": [
+        {
+          "text": "บันทึก"
+        }
+      ],
+      "lang": "th",
+      "currency": "USD"
+    },
+    {
+      "name": "send-hi-note-scrolled",
+      "platforms": [
+        "android"
+      ],
+      "boot": "app",
+      "open": {
+        "route": "Send",
+        "params": {
+          "destination": "alice@example.com"
+        }
+      },
+      "steps": [
+        {
+          "await": {
+            "key": "receive.confirmAmount"
+          }
+        },
+        {
+          "scroll": "down",
+          "times": 3,
+          "from": 0.5,
+          "to": 0.34
+        }
+      ],
+      "expect": [
+        {
+          "text": "प्राप्तकर्ता"
+        }
+      ],
+      "lang": "hi",
+      "currency": "USD"
     }
   ],
   "leftOut": [

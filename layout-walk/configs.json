@@ -25,20 +25,16 @@
   ],
   "only": {
     "configs": [
+      "android-phone",
       "android-phone-font-2.0",
       "iphone-large-portrait"
     ],
     "screens": [
-      "charge-pt-few-sats",
-      "charge-ru-few-sats",
-      "charge-pt-no-price",
-      "charge-pt-receipt-sats",
-      "charge-pt-receipt",
-      "charge-pt-amount",
-      "send-pt-amount-note",
-      "send-pt-note-scrolled",
-      "add-asset",
-      "receipt-share"
+      "history-export",
+      "age-gate",
+      "allowance-move",
+      "send-th-note-scrolled",
+      "send-hi-note-scrolled"
     ]
   },
   "devices": {

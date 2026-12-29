@@ -16,6 +16,8 @@ const PACKAGES = {
 // Named by the file each import resolves to, whichever relative path wrote it.
 const FILES = {
   [path.join(ROOT, 'src/components/SecretScreen')]: standin('SecretScreen.js'),
+  [path.join(ROOT, 'src/wallet/ageSignal')]: standin('ageSignal.js'),
+  [path.join(ROOT, 'src/wallet/allowance')]: standin('allowance.js'),
   [path.join(ROOT, 'src/wallet/receiptOut')]: standin('receiptOut.js'),
   [path.join(ROOT, 'src/wallet/lnaddress')]: standin('lnaddress.js'),
 }

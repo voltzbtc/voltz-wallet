@@ -11,6 +11,7 @@ const UNSEEN = {
   history: 'the tabs sit in the mocked drawer',
   'history-detail': 'the tabs sit in the mocked drawer',
   'receipt-share': 'the tabs sit in the mocked drawer',
+  'history-export': 'the tabs sit in the mocked drawer',
   buy: 'the tabs sit in the mocked drawer',
   wallets: 'the wallet list is mocked',
   scan: 'the camera is mocked',

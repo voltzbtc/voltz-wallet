@@ -746,16 +746,7 @@ export function BatchScreen(): React.JSX.Element {
             )}
             <GradientButton
               label={streetRetry ? t('common.retry') : t('batch.pay', { count: q.count })}
-              icon={
-                streetAsks ? (
-                  <TabIcon
-                    name={streetBiometry.icon}
-                    color={colors.onPrimary}
-                    size={20}
-                    strokeWidth={2.5}
-                  />
-                ) : undefined
-              }
+              icon={streetAsks ? <TabIcon name={streetBiometry.icon} color={colors.onPrimary} size={18} /> : undefined}
               onPress={pay}
               loading={paying}
               disabled={gate !== 'ok' || held}

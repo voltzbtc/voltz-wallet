@@ -201,8 +201,8 @@ function fitsQr(payload: string, kind: ReceiptQrKind): boolean {
 }
 
 // The QR carries what the image cannot print: a Lightning send's invoice, in the capitals every code of the
-// app draws one in (qrText), with its preimage, or the explorer page. Nothing that is not checkable gets one, and an invoice too long for a QR goes in the
-// text alone.
+// app draws one in (qrText), with its preimage, or the explorer page. Nothing that is not checkable gets one,
+// and an invoice too long for a QR goes in the text alone.
 function qrOf(proof: Proof, t: Translate): ReceiptQr | null {
   const preimage = proof.ids.find(id => id.key === 'preimage')
   if (preimage && proof.invoice) {
