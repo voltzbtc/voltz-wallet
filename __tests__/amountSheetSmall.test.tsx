@@ -10,7 +10,10 @@ import { FontScaleProvider } from '../src/components/Text'
 import { AMOUNT_CALLERS, type AmountCaller } from './support/amountCallers'
 import { framesOf, wordsOf, type Frame } from './support/frames'
 import { restoreWindow, setWindow } from './support/window'
-import { palettes } from '../src/theme'
+import { TABLE_SCALES, tableAt } from './support/textSizeTables'
+import { confirm as confirmHeight, smallerRefusal } from '../src/hooks/useAmountLayout'
+import { textSizes } from '../src/textSize'
+import { font, palettes, space } from '../src/theme'
 
 // The amount sheet in the windows its own form does not fit, drawn and added up. Which form a window gets
 // is amountLayout.test.ts.
@@ -571,7 +574,13 @@ test('the narrow halves stand 16 from each side with 16 between, and the keys st
 })
 
 const refused = (tree: Tree) => tree.root.findAll(node => node.type === Text && node.props.accessibilityRole === 'alert')[0]!
-const saidAt = (tree: Tree) => StyleSheet.flatten(refused(tree).props.style).fontSize
+// The points it is drawn at, its line, and the multiplier it stops at.
+const drawnAt = (tree: Tree, text = 1) => {
+  const { style, maxFontSizeMultiplier } = refused(tree).props
+  const { fontSize, lineHeight } = StyleSheet.flatten(style)
+  return [fontSize * text, lineHeight * text, maxFontSizeMultiplier]
+}
+const saidIn = (points: number) => [expect.closeTo(points, 6), expect.closeTo((points * 20) / 14, 6), undefined]
 const errorBox = (tree: Tree) =>
   tree.root.findAll(node => node.type === ScrollView && node.props.testID === 'amount-error')[0]!
 const lay = (tree: Tree, box: number, content: number) =>
@@ -595,23 +604,42 @@ test('the figure of a narrow half stands under its title, however much the lines
   }
 })
 
-test('a refusal that passes its place in a narrow half steps down once, and only there and at the default text', async () => {
-  for (const [window, stepped] of [
-    [NARROW, 11],
-    [{ ...NARROW, text: 2 }, 14],
-    [HALVES, 14],
-    [LEAST, 14],
-  ] as [Window, number][]) {
+test('a refusal that passes its place in a narrow half is drawn smaller, and only there', async () => {
+  for (const [window, passes, points] of [
+    [NARROW, 80, 14 * Math.sqrt(68 / 80) * 0.95],
+    [NARROW, 200, 11],
+    [{ ...NARROW, text: 2 }, 120, 28 * Math.sqrt(68 / 120) * 0.95],
+    [HALVES, 200, 14],
+    [LEAST, 200, 14],
+  ] as [Window, number, number][]) {
     const tree = mount(window)
     await type(tree, '999999')
     lay(tree, 68, 68)
-    expect(saidAt(tree)).toBe(14)
-    lay(tree, 68, 80)
-    expect(saidAt(tree)).toBe(stepped)
+    expect(drawnAt(tree, window.text)).toEqual(saidIn(14 * (window.text ?? 1)))
+    lay(tree, 68, passes)
+    // Asked for by size: the text measure cache answers for the larger text when only a multiplier changes.
+    expect(drawnAt(tree, window.text)).toEqual(saidIn(points))
+    // The height of the text it replaced is not taken for its own.
+    ReactTestRenderer.act(() => errorBox(tree).props.onLayout({ nativeEvent: { layout: { height: 60 } } }))
+    expect(drawnAt(tree, window.text)).toEqual(saidIn(points))
     // Shrunk to a number of lines, a text can fall to the platform's floor.
     expect(refused(tree).props.adjustsFontSizeToFit).toBeUndefined()
     ReactTestRenderer.act(() => tree.unmount())
   }
+})
+
+test('a refusal drawn smaller in a narrow half has its size back in every other window', async () => {
+  const tree = mount(NARROW)
+  await type(tree, '999999')
+  lay(tree, 68, 120)
+  expect(drawnAt(tree)).toEqual(saidIn(11))
+  // The keys' half is wider here, so it starts over.
+  for (const window of [HALVES, LEAST, CLOSE, PHONE, { ...NARROW, width: 400 }]) {
+    turn(window)
+    update(tree, {})
+    expect(drawnAt(tree)).toEqual(saidIn(14))
+  }
+  ReactTestRenderer.act(() => tree.unmount())
 })
 
 // How wide each kind of letter is drawn, in shares of the type's size. An average of each script, set so that no
@@ -644,7 +672,23 @@ function linesOf(text: string, size: number, room: number): number {
   return lines
 }
 
-test('every refusal of the sheet is read whole in the narrowest half, in every language', async () => {
+// Draws a refusal as its place does, smaller each time it passes it, and answers the points it ends at.
+function drawnWhole(text: string, scale: number, table: number[] | null, width: number): number {
+  const sizes = textSizes(scale, table)
+  // Confirm, and the gap on each side of it.
+  const place = confirmHeight(sizes) + 2 * space.sm
+  for (let points = sizes.drawn(font.size.sm), round = 0; round < 8; round++) {
+    const height = linesOf(text, points, width) * ((points * font.leading.sm) / font.size.sm)
+    if (height <= place) {
+      return points
+    }
+    points = smallerRefusal(points, place / height)
+  }
+  throw new Error(`never whole at ${scale}: ${text}`)
+}
+
+// One test for each language, since a slow runner draws all of them past the time of one.
+describe('every refusal of the sheet is read whole in the narrowest half, at every text size', () => {
   const limits = { min: 1, max: 1_000_000 }
   const free = { available: undefined, onUseAll: undefined }
   const cases: [object, AmountCaller, string][] = [
@@ -659,12 +703,15 @@ test('every refusal of the sheet is read whole in the narrowest half, in every l
     [{ tokenBounds: { decimals: 6, min: 1_000_000n } }, 'Convert', '0'],
     [{ tokenBounds: { decimals: 6, min: 12_345_678n } }, 'Convert', '1'],
   ]
-  const language = i18n.language
-  const told: string[] = []
-  for (const { code } of LANGUAGES) {
-    await ReactTestRenderer.act(async () => {
+  const spoken = i18n.language
+  const speak = (code: string) =>
+    ReactTestRenderer.act(async () => {
       await i18n.changeLanguage(code)
     })
+  afterAll(() => speak(spoken))
+
+  test.each(LANGUAGES.map(({ code }) => code))('in %s', async code => {
+    await speak(code)
     for (const [props, caller, entry] of cases) {
       const tree = mount(NARROWEST, props, caller)
       await type(tree, entry)
@@ -672,19 +719,15 @@ test('every refusal of the sheet is read whole in the narrowest half, in every l
       await ReactTestRenderer.act(async () => (button.props.disabled ? undefined : button.props.onPress()))
       const text = refusal(tree)!
       expect(typeof text).toBe('string')
-      told.push(text)
-      // Three lines of 20 in Confirm's 52 and the 8 on each side of it, or four of 16.
-      const room = 148
-      if (linesOf(text, 14, room) * 20 > 68 && linesOf(text, 11, room) * 16 > 68) {
-        throw new Error(`${code}: ${text}`)
+      for (const scale of [1, 1.15, 1.3, 1.5, 2, 3.1]) {
+        expect(drawnWhole(text, scale, null, 148)).toBeGreaterThanOrEqual(font.size.xs)
+      }
+      for (const scale of TABLE_SCALES) {
+        expect(drawnWhole(text, scale, tableAt(scale), 148)).toBeGreaterThanOrEqual(font.size.xs)
       }
       ReactTestRenderer.act(() => tree.unmount())
     }
-  }
-  await ReactTestRenderer.act(async () => {
-    await i18n.changeLanguage(language)
   })
-  expect(told).toHaveLength(LANGUAGES.length * cases.length)
 })
 
 test('the figure takes the line held for it in every form but the own one', () => {

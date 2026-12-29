@@ -95,6 +95,7 @@ export function GradientButton({
   concealed: concealedByCaller = false,
 }: Props): React.JSX.Element {
   const styles = useStyles()
+  const body = fills ? [styles.body, styles.fills] : styles.body
   const colors = useColors()
   const isSecondary = variant === 'secondary'
   const isDanger = variant === 'danger'
@@ -119,8 +120,7 @@ export function GradientButton({
       accessibilityLabel={accessibilityLabel ?? label}
       {...(concealed ? concealedProps : null)}
       style={({ pressed }) => [
-        fills ? [styles.body, styles.fills] : styles.body,
-        tight && styles.tight,
+        tight ? [body, styles.tight] : body,
         isSecondary && styles.secondary,
         isDanger && styles.danger,
         // The shrink is movement and goes with reduced motion; the dim stays as the press feedback.

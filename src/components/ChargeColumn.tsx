@@ -75,17 +75,19 @@ export function ChargeColumn({
   )
 }
 
-// The one line under the figure, whose height stands whether it says anything or not.
+// The one line under the figure, whose height stands whether it says anything or not. What it says is laid over the
+// box and measured by its width alone, since Android rounds a line up to a whole pixel, and one held to the box it
+// passes falls to the platform's floor.
 export function ChargeLine({ height, children }: { height: number; children: React.ReactNode }): React.JSX.Element {
   return (
-    <View testID="charge-line" style={[styles.line, { height }]}>
-      {children}
+    <View testID="charge-line" style={{ height }}>
+      <View style={styles.said}>{children}</View>
     </View>
   )
 }
 
 // The word that ends a sale beside its mark, on one line that shrinks to the row's width and height.
-export function PaidRow({ word, height }: { word: string; height: number }): React.JSX.Element {
+export function PaidRow({ label, height }: { label: string; height: number }): React.JSX.Element {
   return (
     <View testID="paid" style={[styles.paid, { height }]}>
       <SuccessMark size={40} />
@@ -95,8 +97,8 @@ export function PaidRow({ word, height }: { word: string; height: number }): Rea
         lines={1}
         adjustsFontSizeToFit
         maxFontSizeMultiplier={height / (font.size.xxl * font.naturalLine)}
-        style={styles.word}>
-        {word}
+        style={styles.label}>
+        {label}
       </Txt>
     </View>
   )
@@ -109,8 +111,10 @@ const styles = StyleSheet.create({
   figure: {
     marginTop: space.xs,
   },
-  line: {
-    justifyContent: 'center',
+  said: {
+    position: 'absolute',
+    start: 0,
+    end: 0,
   },
   paid: {
     flexDirection: 'row',
@@ -118,7 +122,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: space.sm,
   },
-  word: {
+  label: {
     flexShrink: 1,
   },
   spread: {
