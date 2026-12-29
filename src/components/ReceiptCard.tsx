@@ -31,9 +31,10 @@ export type ReceiptCardView = {
   ids: readonly ReceiptCardLine[]
   // The QR and the line under it that says what it holds. `level` L leaves room for a long invoice.
   qr: { payload: string; level: 'L' | 'M'; note: string } | null
-  // On the receipt of a charge alone, drawn on paper (PaperReceipt): the shop's name over the title, what the
-  // customer compares in the wallet that paid, and the line that closes it.
+  // On the receipt of a charge alone, drawn on paper (PaperReceipt): the shop's name and its line over the
+  // title, what the customer compares in the wallet that paid, and the line that closes it.
   shop?: string | null
+  shopLine?: string | null
   compare?: string | null
   footnote?: string | null
 }
@@ -43,6 +44,7 @@ export type ReceiptCardView = {
 export function receiptCardView(receipt: Receipt, t: (key: string) => string): ReceiptCardView {
   return {
     shop: receipt.counter?.shop,
+    shopLine: receipt.counter?.shopLine,
     title: receiptTitle(receipt, t),
     amount: receipt.amount,
     rows: receipt.rows.map(row => ({ label: receiptRowLabel(row.key, t), value: row.value })),

@@ -1,6 +1,6 @@
 import i18n from 'i18next'
 import '../src/i18n'
-import { holdAmountsInLine, holdDirection, opensRTL } from '../src/i18n/direction'
+import { holdAmountsInLine, holdDirection, holdNumbers, opensRTL } from '../src/i18n/direction'
 import { LANGUAGES, isRTL } from '../src/i18n/languages'
 import ar from '../src/i18n/locales/ar.json'
 import he from '../src/i18n/locales/he.json'
@@ -228,3 +228,25 @@ test.each(LANGUAGES.map(language => language.code).filter(code => !isRTL(code)))
     }
   },
 )
+
+// Measured with CoreText: loose, the last group comes first in a right-to-left line.
+describe('a number in groups, in a line the person typed', () => {
+  test.each([
+    ['רחוב הרצל 21, ', '03 123 4567'],
+    ['רחוב הרצל 21, ', '(03) 123-4567'],
+    ['رقم 21، ', '+966 11 212 3456'],
+    ['رقم 21، ', '+966(11)2123456'],
+    ['رقم 21، ', '011-212-3456'],
+    ['رقم 21، ', '+966112123456'],
+    ['ע.מ. ', '51-212121-0'],
+  ])('%s%s keeps its groups in order', (before, number) => {
+    expect(holdNumbers(before + number)).toBe(before + wholeLTR(number))
+    expect(holdNumbers(`${number}, ${before}`)).toBe(`${wholeLTR(number)}, ${before}`)
+  })
+
+  test('one with a single group, and groups that may be two numbers, stay as typed', () => {
+    for (const line of ['רחוב הרצל 21', 'רחוב הרצל 21 (קומה 2)', 'شارع 21 2121212', 'رقم ٠١١ ٢١٢ ٣٤٥٦', '21, 22', '']) {
+      expect(holdNumbers(line)).toBe(line)
+    }
+  })
+})

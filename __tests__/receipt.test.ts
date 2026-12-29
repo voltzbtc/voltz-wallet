@@ -22,6 +22,7 @@ import {
   textWidth,
   type Receipt,
 } from '../src/wallet/receipt'
+import type { ReceiptPrefs } from '../src/wallet/settings'
 import * as lab from './support/receiptProof'
 
 const t = i18n.t.bind(i18n)
@@ -374,7 +375,10 @@ describe('the text', () => {
 
 describe('the receipt of a charge', () => {
   const CHARGE_INVOICE = 'lnbc78520n1pthechargeinvoice'
-  const NO_SHOP = { shopName: null }
+  type Shop = Pick<ReceiptPrefs, 'shopName' | 'shopLine'>
+  const NO_SHOP: Shop = { shopName: null, shopLine: null }
+  const SHOP: Shop = { shopName: 'Mercearia 21', shopLine: null }
+  const SHOP_LINE = 'Rua das Laranjeiras, 21'
   const ONE_BTC = (price: string) => `1${NB}BTC = ${price}`
 
   const brl: Charge = newCharge(CHARGE_INVOICE, 3_449, { typed: '21.5', currency: 'BRL', rate: 623_456.78 }, TS * 1000)
@@ -389,13 +393,14 @@ describe('the receipt of a charge', () => {
     madeAt: TS,
     ...over,
   })
-  const receiptOf = (charge: Charge, over: Partial<ChargeRecord> = {}, shop: { shopName: string | null } = NO_SHOP) =>
+  const receiptOf = (charge: Charge, over: Partial<ChargeRecord> = {}, shop = NO_SHOP) =>
     chargeReceiptFor(charge, paidBy(charge, over), shop, t, prefs)
   const valueOf = (r: Receipt | null, key: string) => r?.rows.find(row => row.key === key)?.value
   // Every string the image draws, the labels included.
   const drawn = (r: Receipt): string =>
     [
       r.counter?.shop,
+      r.counter?.shopLine,
       receiptTitle(r, t),
       r.amount,
       ...r.rows.flatMap(row => [receiptRowLabel(row.key, t), row.value]),
@@ -465,7 +470,7 @@ describe('the receipt of a charge', () => {
       walletName: 'MARK-wallet',
       balanceSat: 'MARK-balance',
     }
-    const r = chargeReceiptFor(brl, marked, { shopName: 'Mercearia 21' }, t, prefs)!
+    const r = chargeReceiptFor(brl, marked, SHOP, t, prefs)!
     expect(r.ids).toEqual([{ key: 'paymentHash', value: HASH }])
     expect(r.link).toBeNull()
     expect(r.qr).toBeNull()
@@ -518,7 +523,7 @@ describe('the receipt of a charge', () => {
         balanceSat: 'MARK-balance',
         note: 'MARK-note',
       }
-      const r = chargeReceiptFor(charge, marked, { shopName: 'Mercearia 21' }, t, prefs)!
+      const r = chargeReceiptFor(charge, marked, SHOP, t, prefs)!
       for (const said of [text(r), drawn(r), JSON.stringify(r)]) {
         expect(said).toContain(lab.PREIMAGE)
         expect(said.toUpperCase()).not.toContain('MARK')
@@ -531,6 +536,7 @@ describe('the receipt of a charge', () => {
     // The receipt of a charge with no proof, whole, as its view and as its paper.
     const plain = (hash: string | null) => ({
       shop: 'Mercearia 21',
+      shopLine: null,
       title: 'Payment receipt',
       amount: 'R$21.00',
       rows: [
@@ -553,9 +559,12 @@ describe('the receipt of a charge', () => {
       ['the hash of another payment', { paymentHash: HASH }, HASH],
       ['no hash', { paymentHash: null }, null],
     ])('claims no proof with %s', (_, over, hash) => {
-      const r = chargeReceiptFor(charge, paidBy(charge, { ...proven, ...over }), { shopName: 'Mercearia 21' }, t, prefs)!
+      const r = chargeReceiptFor(charge, paidBy(charge, { ...proven, ...over }), SHOP, t, prefs)!
       const view = receiptCardView(r, t)
       expect(view).toEqual(plain(hash))
+      // The shop's line goes on it all the same, and changes nothing else.
+      const lined = receiptOf(charge, { ...proven, ...over }, { ...SHOP, shopLine: SHOP_LINE })!
+      expect(receiptCardView(lined, t)).toEqual({ ...plain(hash), shopLine: SHOP_LINE })
       expect(paperReceiptLayout(view).qr).toBeNull()
       expect(paperReceiptLayout(view).lines.filter(({ part }) => part === 'note')).toEqual([])
       expect(r.link).toBeNull()
@@ -564,7 +573,7 @@ describe('the receipt of a charge', () => {
 
     it('claims no proof with an invoice nothing checks', () => {
       const odd = newCharge('lni1notbolt11', charge.sats, charge.fiat, charge.createdAt)
-      const r = chargeReceiptFor(odd, paidBy(odd, proven), { shopName: 'Mercearia 21' }, t, prefs)!
+      const r = chargeReceiptFor(odd, paidBy(odd, proven), SHOP, t, prefs)!
       expect(receiptCardView(r, t)).toEqual(plain(lab.HASH))
       expect(text(r)).not.toMatch(/preimage|https?:|lni1/i)
     })
@@ -578,7 +587,7 @@ describe('the receipt of a charge', () => {
   })
 
   it('reads shop, title, amount, the lines, the hash and the footnote', () => {
-    expect(text(receiptOf(brl, { amountSat: 3_450 }, { shopName: 'Mercearia 21' })).split('\n')).toEqual([
+    expect(text(receiptOf(brl, { amountSat: 3_450 }, SHOP)).split('\n')).toEqual([
       'Mercearia 21',
       t('receipt.counterTitle'),
       'R$21.50',
@@ -594,6 +603,15 @@ describe('the receipt of a charge', () => {
 
   it('opens on the title when no shop is set', () => {
     expect(text(receiptOf(brl)).split('\n')[0]).toBe(t('receipt.counterTitle'))
+  })
+
+  it.each([
+    ['under its name', 'Mercearia 21', ['Mercearia 21', SHOP_LINE]],
+    ['alone when no name is set', null, [SHOP_LINE]],
+  ])('opens on the shop’s line %s', (_, shopName, over) => {
+    const r = receiptOf(brl, {}, { shopName, shopLine: SHOP_LINE })
+    expect(text(r)).toBe([...over, text(receiptOf(brl))].join('\n'))
+    expect(receiptCardView(r!, t)).toMatchObject({ shop: shopName, shopLine: SHOP_LINE })
   })
 
   it('asks nothing of whoever gets the receipt of a send, which comes from the wallet that paid', () => {

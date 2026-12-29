@@ -8,6 +8,7 @@ import { BOLT_D, LETTERS_D } from '../src/components/wordmark'
 import { LANGUAGES } from '../src/i18n/languages'
 import { font, palettes, rhythm, space } from '../src/theme'
 import { textWidth } from '../src/wallet/receipt'
+import { SHOP_LINE_MAX } from '../src/wallet/settings'
 import { LINK } from './support/receiptProof'
 
 // The receipt drawn for paper: one column on white, in black, with everything it states whole.
@@ -79,6 +80,52 @@ describe('what it states', () => {
     for (const line of lines) {
       expect(textWidth(line, font.size.xxl)).toBeLessThanOrEqual(INNER)
     }
+  })
+
+  test('the shop’s line stands close under its name, and where the name would be without one', () => {
+    const shopLine = 'Rua das Laranjeiras, 21'
+    const [name, line, title] = paperReceiptLayout({ ...VIEW, shopLine }).lines
+    expect(line).toMatchObject({ part: 'shopLine', text: shopLine, size: font.size.xl })
+    expect(line!.top - name!.top).toBe(font.leading.xxl + space.xs)
+    expect(title!.top - line!.top).toBe(font.leading.xxl + space.sm)
+    const [alone, next] = paperReceiptLayout({ ...VIEW, shop: null, shopLine }).lines
+    expect(alone).toMatchObject({ part: 'shopLine', text: shopLine, top: name!.top })
+    expect(next!.part).toBe('title')
+    const root = draw({ view: { ...VIEW, shopLine } })
+    const [drawn] = root.findAll(node => node.type === SvgText && node.props.testID === 'paper-receipt-shopLine')
+    expect(drawn!.props).toMatchObject({ x: PAPER_WIDTH / 2, textAnchor: 'middle', fontSize: font.size.xl })
+  })
+
+  test('no shop’s line leaves the paper as it is', () => {
+    expect(paperReceiptLayout({ ...VIEW, shopLine: null })).toEqual(paperReceiptLayout(VIEW))
+  })
+
+  // Each of SHOP_LINE_MAX characters or a few less, and too wide for two lines at the line's own size.
+  test.each([
+    'Rua das Laranjeiras, 2100, loja 21, Vila Madalena, São Paulo',
+    'AV. DAS NACOES UNIDAS, 21000, LOJA 21, VILA OLIMPIA, SP',
+    'улица Большая Никитская, дом 21, строение 2, офис 21, Москва',
+    'Friedrich-Wilhelm-Straße 21, 10117 Berlin, +49 30 2121212121',
+    '東京都渋谷区神南一丁目二十一番地二十一号珈琲焙煎所ビル二階二十一号室電話〇三',
+  ])('the shop’s line takes two lines and none of it is cut: %s', shopLine => {
+    expect(Array.from(shopLine).length).toBeLessThanOrEqual(SHOP_LINE_MAX)
+    const lines = paperReceiptLayout({ ...VIEW, shopLine }).lines.filter(line => line.part === 'shopLine')
+    expect(lines).toHaveLength(2)
+    expect(lines[0]!.size).toBeLessThan(font.size.xl)
+    expect(lines.map(line => line.text).join('').replaceAll(' ', '')).toBe(shopLine.replaceAll(' ', ''))
+    for (const { text, size } of lines) {
+      expect(size).toBeGreaterThanOrEqual(font.size.base)
+      expect(textWidth(text, size)).toBeLessThanOrEqual(INNER)
+    }
+  })
+
+  test('a shop’s line too wide for two lines at any size takes as many as it needs, whole', () => {
+    const shopLine = '京'.repeat(SHOP_LINE_MAX)
+    const lines = paperReceiptLayout({ ...VIEW, shopLine }).lines.filter(line => line.part === 'shopLine')
+    expect(lines.map(line => line.text).join('')).toBe(shopLine)
+    expect(lines).toHaveLength(3)
+    // Two lines of 22 at the least size, so three, and at the largest size that takes three.
+    expect(lines[0]!.size).toBe(18)
   })
 
   test('a name of joined emoji wraps between them, none of them split', () => {

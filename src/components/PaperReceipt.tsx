@@ -1,7 +1,7 @@
 import React, { forwardRef } from 'react'
 import { I18nManager } from 'react-native'
 import Svg, { G, Path, Rect } from 'react-native-svg'
-import { opensRTL } from '../i18n/direction'
+import { holdNumbers, opensRTL } from '../i18n/direction'
 import { lettersOf } from '../i18n/letters'
 import { font, palettes, rhythm, space } from '../theme'
 import { cardQrPath, exportSizeFor, qrModuleCount } from '../wallet/addressCard'
@@ -34,6 +34,7 @@ const QR_MODULE_MAX = space.sm
 export const PAPER_GAPS = {
   edge: space.xl,
   headLine: space.sm,
+  shopToLine: space.xs,
   headToRows: rhythm.titleToContent,
   rowToRow: space.md,
   labelToValue: space.xs,
@@ -44,15 +45,16 @@ export const PAPER_GAPS = {
   toFootnote: rhythm.titleToContent,
 } as const
 
-type Part = 'shop' | 'title' | 'amount' | 'label' | 'value' | 'id' | 'note' | 'footnote'
+type Part = 'shop' | 'shopLine' | 'title' | 'amount' | 'label' | 'value' | 'id' | 'note' | 'footnote'
 
-// `spoken` is what the app says, in its language's direction. A name, a figure or an identifier reads in
-// the direction of its own first letter.
+// `spoken` is what the app says, in its language's direction. What the owner typed, a figure or an identifier
+// reads in the direction of its own first letter.
 const PARTS: Record<
   Part,
   { size: number; line: number; weight: '400' | '700'; centred: boolean; mono?: true; spoken?: true }
 > = {
   shop: { size: font.size.xxl, line: font.leading.xxl, weight: font.weight.bold, centred: true },
+  shopLine: { size: font.size.xl, line: font.leading.xxl, weight: font.weight.regular, centred: true },
   title: { size: font.size.xxl, line: font.leading.xxl, weight: font.weight.regular, centred: true, spoken: true },
   amount: { size: font.size.display, line: font.leading.display, weight: font.weight.bold, centred: true },
   label: { size: font.size.xxl, line: font.leading.xxl, weight: font.weight.regular, centred: false, spoken: true },
@@ -152,12 +154,17 @@ export function paperReceiptLayout(view: ReceiptCardView) {
       cursor += PARTS[part].line
     }
   }
-  const head = (part: Part, texts: readonly string[], size?: number): void => {
-    cursor += PAPER_GAPS.headLine
+  const head = (part: Part, texts: readonly string[], size?: number, gap: number = PAPER_GAPS.headLine): void => {
+    cursor += gap
     add(part, texts, size)
   }
   if (view.shop) {
     head('shop', wrap(view.shop, PARTS.shop.size))
+  }
+  if (view.shopLine) {
+    const { lines: texts, size } = wrapWithin(view.shopLine, PARTS.shopLine.size, 2)
+    const held = opensRTL(view.shopLine) ? texts.map(holdNumbers) : texts
+    head('shopLine', held, size, view.shop ? PAPER_GAPS.shopToLine : PAPER_GAPS.headLine)
   }
   head('title', wrap(view.title, PARTS.title.size))
   const amount = fitRowValue(view.amount, INNER, PARTS.amount.size, LINE_MIN)

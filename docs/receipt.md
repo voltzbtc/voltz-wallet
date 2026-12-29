@@ -94,7 +94,8 @@ completed receive of the charge's own invoice. It is titled Payment receipt and 
 - the proof, over the hash, with [the link that checks it](#the-page-that-checks-a-proof) in the QR and in the
   text, and a line that asks the customer to compare the preimage and the amount in sats in the wallet that
   paid;
-- the shop's name over it, when the owner set one, and at its foot that it is not a tax document.
+- the shop's name over it and one line under the name, for an address, a phone or a tax number, each when the
+  owner set it and either without the other, and at its foot that it is not a tax document.
 
 The proof, the QR and the customer's line stand together or not at all. They need a preimage that hashes to the
 record's payment hash and a BOLT11 invoice, and without either the receipt keeps the hash alone. The record hands
@@ -124,6 +125,11 @@ to no less than the 20 of the identifiers, in as few lines as those sizes allow.
 a lightning address breaks after its `@` or a dot, since a line that ends inside the ending reads as another
 address, and between letters only where one part is wider than the paper. A hash or an on-chain address has no
 such mark and fills as many lines as it needs.
+
+The shop's line keeps to two lines of the paper, and shrinks from 20 dots to no less than 16 to stay in
+them. Only a text of wide letters throughout, as over 44 characters of Chinese are, takes a third, since nothing
+is cut. Where the line reads right to left, a phone or a tax number in it is held left to right (`holdNumbers` in
+`src/i18n/direction.ts`), or its groups come out from the last to the first.
 
 A QR takes whole dots for each module and starts on a whole dot. One of 65 modules, as an invoice of about 400
 characters makes, takes five a module, with four modules of white or more on every side. The line under it

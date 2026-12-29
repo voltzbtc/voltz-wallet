@@ -70,8 +70,8 @@ export type Receipt = {
   link: string | null
   qr: ReceiptQr | null
   // On a charge's receipt alone, the one handed to a customer: it takes a title and a footnote of its
-  // own, and the shop's name over them when the owner set one.
-  counter?: { shop: string | null }
+  // own, and over them the shop's name and the line under it, each when the owner set it.
+  counter?: { shop: string | null; shopLine: string | null }
 }
 
 const HEX_64 = /^[0-9a-f]{64}$/i
@@ -269,7 +269,7 @@ export function receiptFor(item: HistoryItem, t: Translate, prefs: ReceiptLocale
 export function chargeReceiptFor(
   charge: Charge,
   paid: ChargeRecord,
-  prefs: Pick<ReceiptPrefs, 'shopName'>,
+  prefs: Pick<ReceiptPrefs, 'shopName' | 'shopLine'>,
   t: Translate,
   locale: ReceiptLocale,
 ): Receipt | null {
@@ -302,7 +302,7 @@ export function chargeReceiptFor(
     ids: proof.link === null ? proof.ids.filter(id => id.key === 'paymentHash') : proof.ids,
     link: proof.link,
     qr: qrOf(proof),
-    counter: { shop: prefs.shopName },
+    counter: { shop: prefs.shopName, shopLine: prefs.shopLine },
   }
 }
 
@@ -369,6 +369,9 @@ export function receiptQrNote(kind: ReceiptQrKind, t: Translate): string {
 // receives it can verify the payment.
 export function receiptText(receipt: Receipt, t: Translate): string {
   const lines = [receiptTitle(receipt, t), receipt.amount]
+  if (receipt.counter?.shopLine) {
+    lines.unshift(receipt.counter.shopLine)
+  }
   if (receipt.counter?.shop) {
     lines.unshift(receipt.counter.shop)
   }

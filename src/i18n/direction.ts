@@ -167,3 +167,19 @@ export function holdAmountsInLine(line: string, values: Readonly<Record<string, 
 export function holdFigure(figure: string): string {
   return opensRTL(figure) ? holdDirection(figure) : figure
 }
+
+// Groups of digits, one in parentheses as an area code is, with what a phone or a tax number puts between them.
+const GROUPS = /\+?(?:\(\+?\d+\)|\d+)(?:[\s./-]*(?:\(\d+\)|\d+))*/g
+const OPENS_A_PHONE = /^[+(0]/
+const ONE_GROUP = /^\d+$/
+
+// A right-to-left line the person typed, with each number written in groups held left to right. The algorithm lays
+// the groups out from the last to the first, so `03 123 4567` reads `4567 123 03`, which is no phone or another
+// one. Groups with a space between them are one number only where they open as a phone does, with a plus, a
+// parenthesis or a zero, since a house number can stand before a phone. Arabic-Indic digits stay as typed, since
+// their groups run right to left inside an isolate too. Only for what is drawn, as holdName.
+export function holdNumbers(line: string): string {
+  return line.replace(GROUPS, run =>
+    !ONE_GROUP.test(run) && (OPENS_A_PHONE.test(run) || !/\s/.test(run)) ? `${LTR_ISOLATE}${run}${POP_ISOLATE}` : run,
+  )
+}
