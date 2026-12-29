@@ -109,6 +109,8 @@ src/
                         it shares at large text
     hooks/useChargeLayout.ts   how charge mode stands in the window it gets, how large its code is there, and
                         what gives way first in the half that holds the amount
+    hooks/useRefusalSize.ts   the size of a refusal in a place that may be too low for it, on the amount sheet and in
+                        charge mode
   assets/               bundled flags, asset and network marks, logos
 native/dnssec/          the Rust crate that proves a BIP-353 record on the device, behind a C interface and JNI
 __tests__/              the suite
