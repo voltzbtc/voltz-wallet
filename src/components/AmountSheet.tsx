@@ -35,14 +35,13 @@ import { useAnnounced } from '../hooks/useAnnounced'
 import {
   type AmountLines,
   NARROW_GAP,
-  LEAST_REFUSAL,
   UNDER_KEYPAD,
   availablePads,
   figureCap,
   largeShares,
-  smallerRefusal,
   useAmountLayout,
 } from '../hooks/useAmountLayout'
+import { useRefusalSize } from '../hooks/useRefusalSize'
 import { useSideBySide } from '../hooks/useSideBySide'
 import { useColors } from '../hooks/useTheme'
 import { sheetSides, useWindowLayout } from '../hooks/useWindowLayout'
@@ -166,8 +165,7 @@ function useOverflowFlash(up: boolean) {
 // place keeps its height. `centred` is for a place that is Confirm's box alone, where the line stands on
 // the label it takes the place of. `half` is the width of Confirm's half of a narrow window, and null in any
 // other. The place in that half takes the gaps around it too, and a text that passes it is drawn smaller until
-// it is whole, since it says why Confirm is off. It scrolls only past the least size. Shrunk to fit instead, a
-// text of several lines can fall to the platform's floor (Amount.tsx).
+// it is whole (useRefusalSize). It scrolls only past the least size.
 function ErrorOverConfirm({
   text,
   up,
@@ -180,28 +178,17 @@ function ErrorOverConfirm({
   half: number | null
 }): React.JSX.Element {
   const { scroll, measured } = useOverflowFlash(up)
-  const sizes = useProvidedSizes()
   const narrow = half !== null
-  // The points the text came down to, good for the half they were found in and for no other window.
-  const [smaller, setSmaller] = useState<{ half: number; points: number } | null>(null)
-  const full = sizes.drawn(font.size.sm)
-  const points = smaller?.half === half ? Math.min(full, smaller.points) : full
+  const { style: drawn, shrinks } = useRefusalSize(half)
   const place = useRef({ box: 0, content: 0 })
   const placed = (next: Partial<{ box: number; content: number }>) => {
     place.current = { ...place.current, ...next }
-    const { box, content } = place.current
-    if (half !== null && box > 0 && content > box && points > LEAST_REFUSAL) {
-      // The height of the text just replaced says nothing of the next one.
+    if (shrinks(place.current.box, place.current.content)) {
       place.current.content = 0
-      setSmaller({ half, points: smallerRefusal(points, box / content) })
       return
     }
     measured(place.current)
   }
-  // By its size and never by maxFontSizeMultiplier, which the text measure cache does not tell apart
-  // (TextMeasureCache.h): iOS would answer with the height of the larger text, and the text would stop there.
-  const share = sizes.asking(points) / font.size.sm
-  const drawn = points < full && { fontSize: font.size.sm * share, lineHeight: font.leading.sm * share }
   return (
     <ScrollView
       ref={scroll}

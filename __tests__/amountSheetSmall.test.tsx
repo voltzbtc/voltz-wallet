@@ -9,9 +9,10 @@ import { GradientButton } from '../src/components/GradientButton'
 import { FontScaleProvider } from '../src/components/Text'
 import { AMOUNT_CALLERS, type AmountCaller } from './support/amountCallers'
 import { framesOf, wordsOf, type Frame } from './support/frames'
+import { drawnWhole } from './support/refusalLines'
 import { restoreWindow, setWindow } from './support/window'
 import { TABLE_SCALES, tableAt } from './support/textSizeTables'
-import { confirm as confirmHeight, smallerRefusal } from '../src/hooks/useAmountLayout'
+import { confirm as confirmHeight } from '../src/hooks/useAmountLayout'
 import { textSizes } from '../src/textSize'
 import { font, palettes, space } from '../src/theme'
 
@@ -642,50 +643,17 @@ test('a refusal drawn smaller in a narrow half has its size back in every other 
   ReactTestRenderer.act(() => tree.unmount())
 })
 
-// How wide each kind of letter is drawn, in shares of the type's size. An average of each script, set so that no
-// refusal comes out narrower than San Francisco draws it, the wider of the two systems' faces.
-const WIDE: [RegExp, number][] = [
-  [/[\u200B-\u200F\u2066-\u2069\u0300-\u036F\u0591-\u05C7\u064B-\u0652\u0E31\u0E34-\u0E3A\u0E47-\u0E4E\u093C\u0941-\u094D]/, 0],
-  [/[\s.,:;!()'|\-~،।]/, 0.32],
-  [/[0-9]/, 0.68],
-  [/[\u3000-\u30FF\u3400-\u9FFF\uFF00-\uFFEF\uAC00-\uD7AF]/, 1.05],
-  [/[A-Z]/, 0.75],
-  [/[\u0400-\u04FF]/, 0.65],
-  [/./, 0.6],
-]
-const widthOf = (text: string, size: number) =>
-  [...text].reduce((sum, letter) => sum + WIDE.find(([kind]) => kind.test(letter))![1] * size, 0)
-// Lines as a paragraph breaks them: at spaces, and between any two letters of a script written without them.
-function linesOf(text: string, size: number, room: number): number {
-  const words = text.split(/(?<= )|(?<=[\u0E00-\u0E7F\u3000-\u30FF\u3400-\u9FFF\uFF00-\uFFEF])/u)
-  let lines = 1
-  let taken = 0
-  for (const word of words) {
-    const wide = widthOf(word.trimEnd(), size)
-    if (taken > 0 && taken + wide > room) {
-      lines += 1
-      taken = 0
-    }
-    lines += Math.max(0, Math.ceil(wide / room) - 1)
-    taken += widthOf(word, size)
-  }
-  return lines
-}
-
-// Draws a refusal as its place does, smaller each time it passes it, and answers the points it ends at.
-function drawnWhole(text: string, scale: number, table: number[] | null, width: number): number {
-  const sizes = textSizes(scale, table)
-  // Confirm, and the gap on each side of it.
-  const place = confirmHeight(sizes) + 2 * space.sm
-  for (let points = sizes.drawn(font.size.sm), round = 0; round < 8; round++) {
-    const height = linesOf(text, points, width) * ((points * font.leading.sm) / font.size.sm)
-    if (height <= place) {
-      return points
-    }
-    points = smallerRefusal(points, place / height)
-  }
-  throw new Error(`never whole at ${scale}: ${text}`)
-}
+test('a refusal drawn smaller in a narrow half starts over when its place grows with the text size', async () => {
+  const tree = mount(NARROW)
+  await type(tree, '999999')
+  lay(tree, 68, 200)
+  expect(drawnAt(tree)).toEqual(saidIn(11))
+  turn({ ...NARROW, text: 2 })
+  update(tree, {})
+  lay(tree, 90, 80)
+  expect(drawnAt(tree, 2)).toEqual(saidIn(28))
+  ReactTestRenderer.act(() => tree.unmount())
+})
 
 // One test for each language, since a slow runner draws all of them past the time of one.
 describe('every refusal of the sheet is read whole in the narrowest half, at every text size', () => {
@@ -703,6 +671,8 @@ describe('every refusal of the sheet is read whole in the narrowest half, at eve
     [{ tokenBounds: { decimals: 6, min: 1_000_000n } }, 'Convert', '0'],
     [{ tokenBounds: { decimals: 6, min: 12_345_678n } }, 'Convert', '1'],
   ]
+  // Confirm, and the gap on each side of it.
+  const over = (scale: number, table: number[] | null) => ({ width: 148, height: confirmHeight(textSizes(scale, table)) + 2 * space.sm })
   const spoken = i18n.language
   const speak = (code: string) =>
     ReactTestRenderer.act(async () => {
@@ -720,10 +690,10 @@ describe('every refusal of the sheet is read whole in the narrowest half, at eve
       const text = refusal(tree)!
       expect(typeof text).toBe('string')
       for (const scale of [1, 1.15, 1.3, 1.5, 2, 3.1]) {
-        expect(drawnWhole(text, scale, null, 148)).toBeGreaterThanOrEqual(font.size.xs)
+        expect(drawnWhole(text, [scale, null], over(scale, null))).toBeGreaterThanOrEqual(font.size.xs)
       }
       for (const scale of TABLE_SCALES) {
-        expect(drawnWhole(text, scale, tableAt(scale), 148)).toBeGreaterThanOrEqual(font.size.xs)
+        expect(drawnWhole(text, [scale, tableAt(scale)], over(scale, tableAt(scale)))).toBeGreaterThanOrEqual(font.size.xs)
       }
       ReactTestRenderer.act(() => tree.unmount())
     }

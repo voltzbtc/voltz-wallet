@@ -157,15 +157,6 @@ export function figureCap(box: number, sizes: TextSizes): number {
     : atLeast.growth(font.size.lg, textScale.aboveKeypadMax)
 }
 
-// The points a refusal beside the keys comes down to when it passes its place, `share` being the place over the text's
-// height. Wrapped to one width, a text takes a height that goes with the square of its size, and a last line seldom
-// full a little more.
-const LAST_LINE = 0.95
-export const LEAST_REFUSAL = font.size.xs
-export function smallerRefusal(points: number, share: number): number {
-  return Math.min(points, Math.max(LEAST_REFUSAL, points * Math.sqrt(share) * LAST_LINE))
-}
-
 // The line of what is available in a held form. Its link is a target of 44 drawn as one line of text, and
 // the padding that makes it so takes the place of the gaps on both sides, so nothing pressed is under it.
 export function availablePads({ limits, useAll }: Pick<AmountLines, 'limits' | 'useAll'>): {
