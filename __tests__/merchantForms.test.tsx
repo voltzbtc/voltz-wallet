@@ -4,6 +4,7 @@ import { AccessibilityInfo, Dimensions, I18nManager, Modal, Platform, ScrollView
 import LinearGradient from 'react-native-linear-gradient'
 import NfcManager from 'react-native-nfc-manager'
 import i18n from '../src/i18n'
+import { LANGUAGES } from '../src/i18n/languages'
 import { AmountKeypad } from '../src/components/AmountKeypad'
 import { EntryFigure } from '../src/components/EntryFigure'
 import { EnlargeableCode } from '../src/components/EnlargeableCode'
@@ -28,6 +29,7 @@ import { DollarModeProvider } from '../src/wallet/dollarMode'
 import { qrModuleCount } from '../src/wallet/addressCard'
 import { qrText } from '../src/wallet/qrText'
 import { formatSats } from '../src/wallet/amount'
+import { formatFiat } from '../src/wallet/fiat'
 import { CHARGE_EXPIRY_SECS, newCharge } from '../src/wallet/merchant'
 import { noteCharge, readChargeMode, type MerchantRecord } from '../src/wallet/merchantMode'
 import { sparkCreateCharge, sparkFindChargeRecords, sparkGetFiatRates, sparkWatchCharges } from '../src/wallet/spark'
@@ -53,7 +55,8 @@ import {
   type Step,
 } from './support/counter'
 import { entryFigures } from './support/entryFigure'
-import { tableAt } from './support/textSizeTables'
+import { drawnWhole } from './support/refusalLines'
+import { TABLE_SCALES, tableAt } from './support/textSizeTables'
 import { touchReaches } from './support/swapGuard'
 import Svg from 'react-native-svg'
 import type * as Share from '../specs/__mocks__/NativeVoltzShare'
@@ -1311,6 +1314,159 @@ describe('the least', () => {
       await close()
     }
     await open(SMALL)
+  })
+})
+
+describe('a refusal in the least, where the scroll under the figure is one line tall', () => {
+  // Half of a phone of 412 by 904 at a text size of 200%.
+  const LOWEST: Window = { width: 412, height: 452, top: 24, bottom: 48, text: 2 }
+  const told = (key = 'merchant.createFailed'): Node =>
+    list('charge-words').findAllByType(NativeText).find(node => node.props.children === say(key))!
+  const saidIn = (points: number) => ({ size: expect.closeTo(points, 4), line: expect.closeTo((points * 20) / 14, 4) })
+  // What the system draws, with the setting applied to what it is asked for.
+  const drawn = (node: Node, text = 2) => {
+    const { fontSize, lineHeight } = flat(node)
+    expect(node.props.maxFontSizeMultiplier).toBeUndefined()
+    expect(node.props.adjustsFontSizeToFit).toBeUndefined()
+    return { size: fontSize! * text, line: lineHeight! * text }
+  }
+  const area = (height: number) => act(() => list('charge-words').props.onLayout({ nativeEvent: { layout: { height } } }))
+  const laid = (height: number) => act(() => told().props.onLayout({ nativeEvent: { layout: { y: 0, height } } }))
+
+  test('is drawn smaller until it is whole there, and only when it is not', async () => {
+    for (const [passes, points] of [
+      [40, 28],
+      [80, 28 * Math.sqrt(44 / 84) * 0.95],
+      [400, 11],
+    ] as const) {
+      await open(LOWEST)
+      await walkTo(tree, 'failed')
+      await area(44)
+      expect(drawn(told())).toEqual(saidIn(28))
+      await laid(passes)
+      expect(drawn(told())).toEqual(saidIn(points))
+      // The height of the text just replaced is not taken for the one that comes.
+      await area(points < 28 ? 43 : 44)
+      expect(drawn(told())).toEqual(saidIn(points))
+      await close()
+    }
+    await open(LOWEST)
+  })
+
+  test('comes down again while it passes, whichever of the two heights is told first', async () => {
+    await open(LOWEST)
+    await walkTo(tree, 'failed')
+    await laid(80)
+    expect(drawn(told())).toEqual(saidIn(28))
+    await area(44)
+    const once = 28 * Math.sqrt(44 / 84) * 0.95
+    expect(drawn(told())).toEqual(saidIn(once))
+    await laid(56)
+    expect(drawn(told())).toEqual(saidIn(once * Math.sqrt(44 / 60) * 0.95))
+    await laid(40)
+    expect(drawn(told())).toEqual(saidIn(once * Math.sqrt(44 / 60) * 0.95))
+  })
+
+  test('has its size back for another sentence, in another window and at another text size', async () => {
+    const shrunk = async () => {
+      await area(44)
+      await laid(400)
+      expect(drawn(told())).toEqual(saidIn(11))
+    }
+    await open(LOWEST)
+    await walkTo(tree, 'failed')
+    await shrunk()
+    await turn({ ...LOWEST, height: 500 })
+    await area(92)
+    expect(drawn(told())).toEqual(saidIn(28))
+    await laid(80)
+    expect(drawn(told())).toEqual(saidIn(28))
+    await turn(LOWEST)
+    await shrunk()
+    await turn({ ...LOWEST, width: 400 })
+    expect(drawn(told())).toEqual(saidIn(28))
+    await shrunk()
+    await turn({ ...LOWEST, width: 400, text: 1.9 })
+    expect(drawn(told(), 1.9)).toEqual(saidIn(14 * 1.9))
+    await turn(LOWEST)
+    await close()
+
+    let lands!: (rates: Record<string, number>) => void
+    jest.mocked(sparkGetFiatRates).mockImplementationOnce(() => new Promise(resolve => (lands = resolve)))
+    await open(LOWEST)
+    await type(tree, '9999999')
+    await act(() => lands({ BRL: 100_000 }))
+    const over = () => list('charge-words').findAllByType(NativeText).find(node => node.props.accessibilityRole === 'alert')!
+    expect(over().props.children).toBe(say('receive.aboveMax', { max: 'R$\u00A0999.999,99' }))
+    await area(44)
+    for (const height of [400, 60]) {
+      await act(() => over().props.onLayout({ nativeEvent: { layout: { y: 0, height } } }))
+      expect(drawn(over())).toEqual(saidIn(11))
+    }
+    await press(tree, say('common.backspace'))
+    await STEPS.failed!(tree)
+    expect(over()).toBe(told())
+    expect(drawn(told())).toEqual(saidIn(28))
+    // The room told alone counts no height of the sentence that is gone.
+    await area(43)
+    expect(drawn(told())).toEqual(saidIn(28))
+  })
+
+  test('a size found against the place as it was is not kept once the place has grown', async () => {
+    await open(LOWEST)
+    await walkTo(tree, 'failed')
+    await area(44)
+    await turn({ ...LOWEST, width: 400, height: 500 })
+    await laid(80)
+    expect(drawn(told()).size).toBeLessThan(28)
+    await area(92)
+    expect(drawn(told())).toEqual(saidIn(28))
+    await laid(80)
+    expect(drawn(told())).toEqual(saidIn(28))
+    // And one that passes the taller place too comes down for it, once.
+    await laid(100)
+    expect(drawn(told())).toEqual(saidIn(28 * Math.sqrt(92 / 104) * 0.95))
+    await area(92)
+    await laid(80)
+    expect(drawn(told())).toEqual(saidIn(28 * Math.sqrt(92 / 104) * 0.95))
+  })
+
+  test('no other line there comes down, and neither does a refusal at the default text size', async () => {
+    await open(LOWEST)
+    await type(tree, '21')
+    const about = () => list('charge-words').findAllByType(NativeText).find(node => String(node.props.children).startsWith('≈'))!
+    expect(about().props.onLayout).toBeUndefined()
+    const before = flat(about())
+    await area(10)
+    expect(flat(about())).toEqual(before)
+    await close()
+    await open({ ...LOWEST, text: 1 })
+    await walkTo(tree, 'failed')
+    expect(told().props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true })
+    expect(told().props.onLayout).toBeUndefined()
+  })
+
+  // The least such a scroll is tall, with the space over the line in it, and the text of a window of 320.
+  const PLACE = { width: 320 - 2 * space.xl, height: touch.min, over: space.xs }
+  test.each(LANGUAGES.map(({ code }) => code))('in %s every one of them is whole there at every text size', async code => {
+    const spoken = i18n.language
+    await i18n.changeLanguage(code)
+    try {
+      const max = formatFiat(999_999.99, 'BRL')
+      for (const text of [
+        say('merchant.createFailed'),
+        say('receive.aboveMax', { max }),
+        say('receive.belowMin', { min: formatFiat(0.01, 'BRL') }),
+        say('merchant.noRate', { currency: 'BRL' }),
+      ]) {
+        const sizes = [1.15, 1.3, 1.5, 2, 3.1].map(scale => [scale, null] as [number, null])
+        for (const size of [...sizes, ...TABLE_SCALES.map(scale => [scale, tableAt(scale)] as [number, number[]])]) {
+          expect(drawnWhole(text, size, PLACE)).toBeGreaterThanOrEqual(font.size.xs)
+        }
+      }
+    } finally {
+      await i18n.changeLanguage(spoken)
+    }
   })
 })
 
