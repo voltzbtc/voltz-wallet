@@ -150,6 +150,33 @@ PALETTE_READS.forEach(c => put(`palette ${c}`, c))
 PALETTE_READS.forEach(c => put(`palette in App ${c}`, c.replace("'../theme'", "'./src/theme'"), 'App.tsx'))
 PALETTE_READS.forEach(c => put(`palette in the address card ${c}`, c, 'src/components/AddressCard.tsx'))
 put('palette type', "import { space, type Palette } from '../theme'\nexport const a = (c: Palette) => c.text + space.xl\n")
+const SCALE_READS = [
+  'export const useA = () => {\n  const { fontScale } = useWindowDimensions()\n  return fontScale\n}\n',
+  'export const useA = () => {\n  const { height, fontScale: scale } = useWindowDimensions()\n  return height + scale\n}\n',
+  "export const a = () => Dimensions.get('window').fontScale\n",
+  'export const a = (window: ScaledSize) => window.fontScale\n',
+  "export const a = (window: ScaledSize) => window['fontScale']\n",
+  'export const a = () => PixelRatio.getFontScale()\n',
+  'export const a = () => {\n  const { getFontScale } = PixelRatio\n  return getFontScale()\n}\n',
+  // A value that carries it, whoever read it.
+  'export const a = (fontScale: number) => font.leading.sm * fontScale\n',
+  'export const a = (width: number, fontScale: number) => width / fontScale\n',
+  'export const a = (fontScale: number) => Math.max(1, fontScale)\n',
+  'export const a = (fontScale: number) => Math.min(fontScale, textScale.crowdedMax)\n',
+  'export const useA = () => font.leading.sm * useFontScale()\n',
+]
+const SCALE_CONTROLS = [
+  'export const useA = () => useTextSizes().line(font.size.sm, font.leading.sm)\n',
+  // What a text is mounted afresh by, and a window read for its size.
+  'export const useA = () => {\n  const fontScale = useFontScale()\n  return `title-${fontScale}`\n}\n',
+  'export const useA = () => {\n  const { height } = useWindowDimensions()\n  return Math.max(1, height / 2)\n}\n',
+]
+SCALE_READS.forEach(c => put(`scale ${c}`, c))
+SCALE_READS.forEach(c => put(`scale in the address card ${c}`, c, 'src/components/AddressCard.tsx'))
+SCALE_READS.forEach(c => put(`scale in the provider ${c}`, c, 'src/components/Text.tsx'))
+SCALE_READS.forEach(c => put(`scale in the sizes ${c}`, c, 'src/textSize.ts'))
+SCALE_CONTROLS.forEach(c => put(`not a scale ${c}`, c))
+put('palette in the provider', PALETTE_READS[0]!, 'src/components/Text.tsx')
 put('other imports', `import { View } from 'react-native'\nexport const a = View\n`)
 put('toggle', toggle, 'src/components/Toggle.tsx')
 if (pending[0]) {
@@ -228,6 +255,26 @@ describe('a palette read by name', () => {
 
   it('leaves the type and the other tokens alone', () => {
     expect(said('palette type', syntax, /theme in front/)).toBe(false)
+  })
+})
+
+describe('a room worked out from the font scale', () => {
+  it.each(SCALE_READS)('is refused on a screen, and where a palette is let through: %s', code => {
+    expect(said(`scale ${code}`, syntax, /useTextSizes/)).toBe(true)
+    expect(said(`scale in the address card ${code}`, syntax, /useTextSizes/)).toBe(true)
+  })
+
+  it.each(SCALE_READS)('is left to the module that hands it down and the one that reads the sizes: %s', code => {
+    expect(said(`scale in the provider ${code}`, syntax, /useTextSizes/)).toBe(false)
+    expect(said(`scale in the sizes ${code}`, syntax, /useTextSizes/)).toBe(false)
+  })
+
+  it.each(SCALE_CONTROLS)('is not what this is: %s', code => {
+    expect(said(`not a scale ${code}`, syntax, /useTextSizes/)).toBe(false)
+  })
+
+  it('frees those two of nothing else', () => {
+    expect(said('palette in the provider', syntax, /theme in front/)).toBe(true)
   })
 })
 

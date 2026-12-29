@@ -82,7 +82,7 @@ In a window with room for both, History and the asset's own list show the paymen
 chosen one's detail on the other (`historyPanes.test.tsx`). Every other window keeps the detail in a sheet.
 
 - **The form is one answer**, `panes()` in `useWindowLayout.ts`, from the window's own width and height
-  and the text size: 840 by 560 or more, with text up to 1.36. It never reads an inset, which moves with the
+  and the text size: 840 by 560 or more, with body text drawn at up to 1.36 times its size. It never reads an inset, which moves with the
   way a device is held and would change the form of a window that did not change size. The insets only move
   the widths. The list has 360, the gap and the outer gutters are 24, and the detail has the rest up to 500.
 - **Each side groups its rows by its own width**, which `HeldWidth` hands to `useSideBySide`. A sheet over
@@ -257,15 +257,27 @@ and 2 times on Android, and every screen is checked at both.
   `TextInput` are keyed by the font scale, which makes each a new one, measured at the size it draws.
   A field keeps its value, which is the caller's state, and loses its focus, so a size change made
   while typing closes the keyboard. An animated text, which is not the app's `Text`, takes
-  `key={...fontScale}` from `useFontScale` itself (`ReceivedOverlay`). A layout that depends on the
-  size reads it from `useWindowDimensions` or `useFontScale`, never from a value read once.
+  `key={...fontScale}` from `useFontScale` itself (`ReceivedOverlay`), and that key is all the font scale is
+  for outside `components/Text`.
 - **From Android 14 no one multiplier gives the size a text is drawn at.** The system grows small type more
   than large type, by a table that changes between releases: at 200%, 14 is drawn at 26 and 40 at 47, and at
-  130% a 40pt figure does not grow at all. `useTextSizes` (`components/Text`) answers for each size,
-  `drawn(size, cap)` for the points it takes and `asking(points, cap)` for the size that takes them, and it
-  is what a room held for a text is worked out from. The numbers are the device's own
-  (`specs/NativeVoltzTextSize.ts`, read by `src/textSize.ts`), asked again at each text size. On iOS, before
-  Android 14 and where the native side does not answer, it is the multiplier.
+  130% a 40pt figure does not grow at all. Nor is the scale always enough, since type of 14 grows more than it
+  from 105% to 150%, to 22 at 150%. `useTextSizes` (`components/Text`) answers for each size. The numbers are
+  the device's own (`specs/NativeVoltzTextSize.ts`, read by `src/textSize.ts`), asked again at each text size.
+  On iOS, before Android 14 and where the native side does not answer, it is the multiplier.
+- **A room held for a text is worked out from those sizes, never from the font scale** (a lint error). It
+  names the size of the text it stands for and passes the cap that text has:
+  - a line with a leading takes `line(font.size.sm, font.leading.sm, cap)`, and an empty place kept for one
+    takes the same, so nothing moves when the words come;
+  - a line without one takes `drawn(font.size.lg, cap) * font.naturalLine`, and a width in ems `drawn` alone;
+  - a text on a larger one's leading counts by the larger size, the one it names in `leadingOf`;
+  - a width shared by a label and its figure is divided by `growth(font.size.base)`, the text of a row;
+  - a room that never goes under the default text size's reads `atLeastDefault(sizes)`.
+
+  A piece that holds room for its own texts reads `useProvidedSizes`, which answers what they draw by outside
+  the provider too. The box of a money figure is as tall as its line, and React Native rounds the line up to a
+  whole pixel, so `EntryFigure` asks for a pixel less with `heldLine`. A line that passes its box takes the
+  figure down to the 4pt floor.
 - **A leading keeps its ratio to its type at every text size.** Android grows the two by their own places in
   the table, which would take body text from 1.5 to 1.29 at 200%, so the app's `Text` asks for the leading
   that draws at the ratio written. A text on the leading of a larger size, such as a figure with its unit or
@@ -330,7 +342,7 @@ and 2 times on Android, and every screen is checked at both.
   confirm figure drawn at a tenth of its size in pt-BR, none at all in Turkish), and a label that
   shrinks from its own width shrinks in step with the figure and still takes most of the row.
   `FigureRow` owns both halves of the rule. While the width it is drawn in holds `textScale.sideBySideFrom`
-  (300pt) per unit of font scale (`useSideBySide`), as a 375pt or 402pt iPhone does up to its
+  (300pt) times the growth of body text (`useSideBySide`), as a 375pt or 402pt iPhone does up to its
   second largest standard size (1.235) but not at the largest (1.353), and a 411dp Android at 1.3,
   the figure side keeps its own width up to `cap` (60% by default, 65% on Home's asset rows, 70% for
   the price beside its change) and never shrinks, and the label grows into the rest and wraps there,
@@ -766,7 +778,7 @@ it, so there the whole screen is wrapped in `SecretScreen` and the words are dra
 
 **One grid for the recovery phrase.** The backup and recovery phrase screens draw the words through
 `SeedWordGrid`, so a person checking one sheet of paper against both sees the same cells. It draws
-three columns from about 380pt of the screen's own width per unit of font scale and two below that, the number takes
+three columns from about 380pt of the screen's own width times the growth of body text and two below that, the number takes
 a floor that grows with the type and a gap before the word, and the word stays on one line, shrinking
 to its cell rather than wrapping. A seed word is never cut. The grid draws only as many columns as
 still hold "mushroom", the widest English BIP39 word, at 0.6 of its size, which is one column at the

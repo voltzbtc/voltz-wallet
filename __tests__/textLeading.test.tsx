@@ -4,6 +4,7 @@ import { Platform, StyleSheet, Text as NativeText, type TextStyle } from 'react-
 import { AddressCard } from '../src/components/AddressCard'
 import { Amount } from '../src/components/Amount'
 import { PaperReceipt } from '../src/components/PaperReceipt'
+import { ReceiptCard } from '../src/components/ReceiptCard'
 import { FontScaleProvider, Text } from '../src/components/Text'
 import { Txt, roles, type Role } from '../src/components/Txt'
 import { textSizes } from '../src/textSize'
@@ -150,29 +151,23 @@ describe('a label that keeps its words whole', () => {
 })
 
 describe('what is made to be shared or printed does not follow the text size', () => {
-  const receipt = (
-    <PaperReceipt
-      view={{
-        shop: 'Padaria 21',
-        title: 'Payment receipt',
-        amount: 'R$ 21,00',
-        rows: [{ label: 'Amount in sats', value: '7 852 sats' }],
-        ids: [],
-        qr: null,
-        footnote: 'Not a tax document.',
-      }}
-      width={384}
-      mark="brand"
-      label="receipt"
-    />
-  )
+  const view = {
+    shop: 'Padaria 21',
+    title: 'Payment receipt',
+    amount: 'R$ 21,00',
+    rows: [{ label: 'Amount in sats', value: '7 852 sats' }],
+    ids: [],
+    qr: null,
+    footnote: 'Not a tax document.',
+  }
   const drawn = (node: React.JSX.Element) => {
     draw(node)
     return JSON.stringify(tree!.toJSON())
   }
 
   test.each([
-    ['the receipt', receipt],
+    ['the receipt on paper and in the PDF', <PaperReceipt view={view} width={384} mark="brand" label="receipt" />],
+    ["the receipt's picture", <ReceiptCard view={view} width={340} label="receipt" />],
     ['the address card', <AddressCard address="alice@example.com" qrValue="alice@example.com" invite="Pay me" size={340} label="card" />],
   ])('%s', (_, node) => {
     const before = drawn(node as React.JSX.Element)

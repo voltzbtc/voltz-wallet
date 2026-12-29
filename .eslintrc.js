@@ -94,6 +94,26 @@ const FIXED_PALETTE_FILES = [
   'src/screens/ScanScreen.tsx',
 ]
 
+// From Android 14 no one multiplier says how large a text is drawn, so a room worked out from the font scale
+// is not the room its text takes. The sizes answer it (useTextSizes, src/components/Text.tsx), and the scale is
+// left to the provider that reads it. useFontScale stays for a key that mounts a text afresh, so what is
+// refused beside the reads is arithmetic on it, or on its value by that name.
+const TEXT_SIZE_MESSAGE =
+  'Work a room out from useTextSizes (src/components/Text.tsx), never from the font scale (see docs/design-system.md).'
+const SCALE_VALUE = ':matches(Identifier[name="fontScale"], CallExpression[callee.name="useFontScale"])'
+const FONT_SCALE = [
+  // Taken apart, or read off whatever holds the window.
+  { selector: 'VariableDeclarator > ObjectPattern > Property[key.name=/^(fontScale|getFontScale)$/]', message: TEXT_SIZE_MESSAGE },
+  { selector: 'MemberExpression[property.name=/^(fontScale|getFontScale)$/]', message: TEXT_SIZE_MESSAGE },
+  { selector: 'MemberExpression[computed=true] > Literal.property[value="fontScale"]', message: TEXT_SIZE_MESSAGE },
+  { selector: `BinaryExpression:matches([operator="*"], [operator="/"]) > ${SCALE_VALUE}`, message: TEXT_SIZE_MESSAGE },
+  {
+    selector: `CallExpression[callee.object.name="Math"][callee.property.name=/^(min|max)$/] > ${SCALE_VALUE}.arguments`,
+    message: TEXT_SIZE_MESSAGE,
+  },
+]
+const FONT_SCALE_FILES = ['src/components/Text.tsx', 'src/textSize.ts']
+
 module.exports = {
   root: true,
   extends: '@react-native',
@@ -133,12 +153,24 @@ module.exports = {
       // colours and the row divider are defined.
       files: ['src/**/*.ts', 'src/**/*.tsx', 'App.tsx'],
       excludedFiles: ['src/theme.ts'],
+      rules: { 'no-restricted-syntax': ['error', RAW_RADIUS, ...OUTLINE, ...RAW_COLOUR, FIXED_PALETTE, ...FONT_SCALE] },
+    },
+    {
+      files: FIXED_PALETTE_FILES,
+      rules: { 'no-restricted-syntax': ['error', RAW_RADIUS, ...OUTLINE, ...RAW_COLOUR, ...FONT_SCALE] },
+    },
+    {
+      files: FONT_SCALE_FILES,
       rules: { 'no-restricted-syntax': ['error', RAW_RADIUS, ...OUTLINE, ...RAW_COLOUR, FIXED_PALETTE] },
     },
-    { files: FIXED_PALETTE_FILES, rules: { 'no-restricted-syntax': ['error', RAW_RADIUS, ...OUTLINE, ...RAW_COLOUR] } },
     // ESLint refuses an override with no files, which is where this list ends.
     ...(outlineFiles.length > 0
-      ? [{ files: outlineFiles, rules: { 'no-restricted-syntax': ['error', RAW_RADIUS, ...RAW_COLOUR, FIXED_PALETTE] } }]
+      ? [
+          {
+            files: outlineFiles,
+            rules: { 'no-restricted-syntax': ['error', RAW_RADIUS, ...RAW_COLOUR, FIXED_PALETTE, ...FONT_SCALE] },
+          },
+        ]
       : []),
   ],
   rules: {

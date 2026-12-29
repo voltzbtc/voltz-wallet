@@ -610,3 +610,26 @@ The suite draws left to right unless a case asks otherwise, and a phone held upr
 neither half shows by itself.
 `__tests__/windowLayout.test.tsx` holds the closed list of the files that pad by left or right, and of
 those that read a window's width or a side inset by themselves.
+
+## 48. The font scale is not how large a text is drawn
+
+iOS, and Android before 14, multiply every size by the one scale. From Android 14 the system reads each size
+off a table that grows small type more than large type and that changes between releases. At 200%, 14 is drawn
+at 26, 16 at 28 and 40 at 47. From 105% to 150% type of 14 grows more than the scale itself, to 22 at 150%, so
+`leading * fontScale` is wrong both ways: at 200% it holds 96 for a money figure that takes 56, and at 150% it
+holds 30 for a caption that takes 31.4, whose line then pushes what stands under it.
+
+A height, a width or a threshold that depends on a text comes from `useTextSizes` (`components/Text.tsx`),
+which names the size of the text and its cap: `line` for a leading, `drawn` for the type, `growth` for what is
+divided by the text size. A text on the leading of a larger one counts by the larger. The numbers come from
+the device (`src/textSize.ts`), never from a table in the app, since Android 16 changed the one of Android 14.
+
+A box as tall as its line has a second edge. React Native rounds a line up to a whole pixel, and a figure that
+shrinks to fit is measured against the box in height too. The line does not shrink with the type, so one a
+fraction of a pixel over its box takes an amount of money down to 4pt. `EntryFigure` asks for its line a pixel
+short for that.
+
+A suite sees none of this in the default window, where one multiplier says it all, so a room is tested under
+the tables of `__tests__/support/textSizeTables.ts` against numbers worked out by hand.
+`__tests__/textRoom.test.tsx` holds the rooms, `__tests__/entryFigure.test.tsx` the pixel, and the lint
+refuses the scale outside the two files that read it.

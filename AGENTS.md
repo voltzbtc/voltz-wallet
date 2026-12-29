@@ -279,6 +279,10 @@ before changing the code a trap names, and change both files together.
 47. **A side inset is a physical side and a style's start is not.** Only `useWindowLayout.ts` turns one
     into the other. An inset is written as a start or an end, never in a style that also has the left or
     right spelling, which right to left replaces it. [design-system](docs/design-system.md)
+48. **The font scale is not how large a text is drawn.** From Android 14 small type grows more than large
+    type, by a table of the system's, and type of 14 can grow more than the scale itself. A room held for a
+    text comes from `useTextSizes`, by the size of that text and its cap, never from a scale read off the
+    window. [design-system](docs/design-system.md)
 
 ## Tests
 
