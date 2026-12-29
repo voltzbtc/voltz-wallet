@@ -1,7 +1,8 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { Dimensions, Text } from 'react-native'
+import { Dimensions, Platform, StyleSheet, Text } from 'react-native'
 import { ChunkedAddress, groupsOf4 } from '../src/components/ChunkedAddress'
+import { tracking } from '../src/theme'
 
 test('a prefix stays whole, so spark1 never reads as spar k1pg', () => {
   expect(groupsOf4('spark1pgssxdcq')).toEqual(['spark1', 'pgss', 'xdcq'])
@@ -33,6 +34,35 @@ test('a value too long to compare by eye is cut in the middle, on one line', asy
   expect(text!.props.ellipsizeMode).toBe('middle')
 })
 
+// Android gives the characters an ellipsis hides their spacing, which pushed both ends of an invoice off the line.
+describe('the spacing between letters', () => {
+  const os = Platform.OS
+  afterEach(() => {
+    Platform.OS = os
+  })
+  const spacing = (on: typeof Platform.OS, value: string): number | undefined => {
+    Platform.OS = on
+    let tree!: ReactTestRenderer.ReactTestRenderer
+    ReactTestRenderer.act(() => {
+      tree = ReactTestRenderer.create(<ChunkedAddress value={value} chunked />)
+    })
+    const [text] = tree.root.findAllByType(Text)
+    const { letterSpacing } = StyleSheet.flatten(text!.props.style)
+    ReactTestRenderer.act(() => tree.unmount())
+    return letterSpacing
+  }
+
+  test('goes from a value cut in the middle on Android, and stays on iOS', () => {
+    expect(spacing('android', `lnbc2500u1${'q'.repeat(200)}`)).toBeUndefined()
+    expect(spacing('ios', `lnbc2500u1${'q'.repeat(200)}`)).toBe(tracking.address)
+  })
+
+  test('stays on an address drawn whole, on both', () => {
+    expect(spacing('android', 'spark1pgssxdcq')).toBe(tracking.address)
+    expect(spacing('ios', 'spark1pgssxdcq')).toBe(tracking.address)
+  })
+})
+
 describe('a short value that is not grouped, such as a lightning address', () => {
   const start = Dimensions.get('window')
   afterEach(() => ReactTestRenderer.act(() => Dimensions.set({ window: start, screen: start })))
@@ -50,6 +80,7 @@ describe('a short value that is not grouped, such as a lightning address', () =>
     const text = await draw(3.571)
     expect(text.props.numberOfLines).toBeUndefined()
     expect(text.props.ellipsizeMode).toBeUndefined()
+    expect(StyleSheet.flatten(text.props.style).letterSpacing).toBe(tracking.address)
   })
 
   test('stays on one line, cut in the middle, at the default size', async () => {
