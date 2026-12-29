@@ -43,9 +43,11 @@ async function waitFor(text, seconds) {
   return false
 }
 
-function swipe([width, height]) {
+// `from` and `to` are parts of the height. A sheet that scrolls between held rows needs its own, since a
+// drag that starts on a key scrolls nothing.
+function swipe([width, height], from = 0.72, to = 0.3) {
   const x = Math.round(width / 2)
-  shell('input', 'swipe', x, Math.round(height * 0.72), x, Math.round(height * 0.3), 300)
+  shell('input', 'swipe', x, Math.round(height * from), x, Math.round(height * to), 300)
 }
 
 async function tap(text, size) {
@@ -115,7 +117,7 @@ async function shoot(screen, dir, size) {
       problems.push(`nothing to tap named "${step.tap}"`)
     }
     for (let i = 0; step.scroll && i < (step.times ?? 1); i++) {
-      swipe(size)
+      swipe(size, step.from, step.to)
       await sleep(500)
     }
   }

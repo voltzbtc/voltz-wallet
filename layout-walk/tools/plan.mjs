@@ -50,6 +50,8 @@ export function screensFor(platform, config) {
         waitFor: step.await && words(step.await, screen.lang),
         scroll: step.scroll,
         times: step.times,
+        from: step.from,
+        to: step.to,
       })),
       expect: screen.expect.map(marker => words(marker, screen.lang)),
       // uiautomator reads a screen only once it rests, and a running countdown never does.

@@ -1186,6 +1186,39 @@
       "currency": "BRL"
     },
     {
+      "name": "send-pt-note-scrolled",
+      "platforms": [
+        "android"
+      ],
+      "boot": "app",
+      "open": {
+        "route": "Send",
+        "params": {
+          "destination": "alice@example.com"
+        }
+      },
+      "steps": [
+        {
+          "await": {
+            "text": "Confirmar"
+          }
+        },
+        {
+          "scroll": "down",
+          "times": 3,
+          "from": 0.5,
+          "to": 0.34
+        }
+      ],
+      "expect": [
+        {
+          "key": "send.commentPlaceholder"
+        }
+      ],
+      "lang": "pt-BR",
+      "currency": "BRL"
+    },
+    {
       "name": "send-pt-typed",
       "boot": "app",
       "open": {
