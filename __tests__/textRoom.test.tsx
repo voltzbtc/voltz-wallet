@@ -200,10 +200,12 @@ test('no figure of money is taller than its box in any form, and no key or Confi
           if (charge === null) {
             continue
           }
-          const steps =
-            charge.form === 'least'
-              ? [charge, codeLeast(charge, 1), codeLeast(charge, 2)]
-              : [1, 2, 3].map(buttons => stepStart(charge, 4 + hand.lines.sm, buttons))
+          const steps: { figure: number }[] =
+            charge.form === 'last'
+              ? [charge]
+              : charge.form === 'least'
+                ? [charge, codeLeast(charge, 1), codeLeast(charge, 2)]
+                : [1, 2, 3].map(buttons => stepStart(charge, 4 + hand.lines.sm, buttons))
           if (charge.form === 'halves' || charge.form === 'narrow') {
             steps.push(amountStart(charge))
           }
@@ -214,6 +216,10 @@ test('no figure of money is taller than its box in any form, and no key or Confi
             // The keys at their floor over Charge, whole, with a touch target of the scroll in sight.
             const scroll = charge.height - 4 - AMOUNT_KEYPAD.floor - 8 - hand.confirm - charge.figure
             expect(scroll - (charge.headerHeld ? charge.header : 0)).toBeGreaterThanOrEqual(44 - 0.1)
+          } else if (charge.form === 'last') {
+            // The line under the figure is whole, over a touch target of the scroll.
+            within(charge.line, hand.lines.sm)
+            expect(height - top - bottom - 4 - charge.figure - charge.line).toBeGreaterThanOrEqual(44 - 0.1)
           } else {
             // A row of the narrow halves is drawn down to 40, and pressed at 44 (amountKeypad.test.tsx).
             expect(charge.keyHeight).toBeGreaterThanOrEqual(charge.form === 'narrow' ? 40 : 44)
@@ -223,7 +229,7 @@ test('no figure of money is taller than its box in any form, and no key or Confi
     }
   }
   // Each form was met, so none passes for not having been drawn.
-  for (const form of ['amount close', 'amount halves', 'amount least', 'charge wide', 'charge halves', 'charge least', 'charge narrow']) {
+  for (const form of ['amount close', 'amount halves', 'amount least', 'charge wide', 'charge halves', 'charge least', 'charge narrow', 'charge last']) {
     expect({ form, met: (forms[form] ?? 0) > 20 }).toEqual({ form, met: true })
   }
 })

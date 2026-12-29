@@ -13,6 +13,7 @@ import { Figure } from '../components/Amount'
 import { EntryFigure, type EntryParts } from '../components/EntryFigure'
 import { Touch } from '../components/Touch'
 import { Card } from '../components/Card'
+import { ChargeColumn } from '../components/ChargeColumn'
 import { ChargeHalves, ChargeStart, ChargeWords, HalfBox, StillBox } from '../components/ChargeHalves'
 import { SegmentedControl } from '../components/SegmentedControl'
 import { Skeleton } from '../components/Skeleton'
@@ -240,6 +241,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   const inColumn = narrow && (phase.kind === 'paid' || phase.kind === 'receipt')
   const half = !inColumn && (form?.form === 'halves' || form?.form === 'narrow') ? form : null
   const wide = form?.form === 'wide' ? form : null
+  const last = form?.form === 'last' ? form : null
   // The merchant's side and the counter's, in either of the two forms that split the window.
   const sides = half ?? wide
   const [now, setNow] = useState(() => Date.now())
@@ -874,7 +876,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   // The lowest forms bring the code's place up as Charge is pressed, and where the header scrolls Exit with it,
   // where a key or the switch was. A charge being made is no step, so only the header takes a touch meant for one.
   const headerGuard = useSwapGuard()
-  const placeHeld = phase.kind === 'creating' && (narrow || form?.form === 'least')
+  const placeHeld = phase.kind === 'creating' && (narrow || last !== null || form?.form === 'least')
   useLayoutEffect(() => {
     if (placeHeld) {
       headerGuard.arm()
@@ -936,6 +938,8 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   const typing = phase.kind === 'keypad' || phase.kind === 'creating' || phase.kind === 'restoring'
   const step = typing ? 'keypad' : codeDrawn?.expired ? 'expired' : phase.kind
   useLayoutEffect(() => guard.arm(), [step, form?.form, guard])
+  // What scrolls starts at its top as the code's place comes up too, which is no step.
+  const scrolled = placeHeld ? 'creating' : step
   const said = cardWords(card.line, t)
   const tap = card.line?.kind === 'tap' ? card.line.tap : null
   useAnnounced(said?.words, tap?.id)
@@ -962,7 +966,6 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   // A step in two sides: what the merchant reads and presses at the start, what is shown to the counter at the
   // end. The halves have the header in the first of them, and the columns stand in the middle of what the
   // screen's own leaves. The two are other trees, so an enlarged code goes with the half that drew it.
-  // What scrolls in a narrow half starts at its top with the code's place too, which is no step.
   const inSides = (
     at: Halves | Wide,
     parts: Omit<
@@ -974,7 +977,6 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
     },
   ) => {
     const { end, width = at.start, ...start } = parts
-    const scrolled = placeHeld ? 'creating' : step
     const placed =
       at.form === 'wide'
         ? { between: space.md }
@@ -1266,7 +1268,10 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
     )
   }
 
-  const lineHeight = sizes.line(font.size.sm, font.leading.sm)
+  // The line under the figure, and where it stops growing in the one form that may hold it to less than its own.
+  const lineOwn = sizes.line(font.size.sm, font.leading.sm)
+  const lineHeight = last?.line ?? lineOwn
+  const lineCap = lineHeight < lineOwn ? lineHeight / font.leading.sm : undefined
 
   // The press goes straight to the code's own layout, with a card that is still to come, so the figure moves
   // once and the code lands under a figure that stays.
@@ -1284,7 +1289,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
       (charged.sats === null ? (
         <Skeleton width={LINE_SKELETON} height={lineHeight} style={styles.centredBox} />
       ) : (
-        <Figure role="label" tone="muted" style={styles.centred}>
+        <Figure role="label" tone="muted" maxFontSizeMultiplier={lineCap} style={styles.centred}>
           {t('merchant.approxSats', { amount: formatSats(charged.sats) })}
         </Figure>
       ))
@@ -1365,7 +1370,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
     const question = <ConfirmSheet key="question" request={leaveRequest} onClose={() => setLeaving(null)} />
     // What is said of the charge under a held figure. Large, the card's line is read before the rest of it
     // scrolls, as in one column. In two columns the money keeps its place under the figure, and the rest starts
-    // where the unit switch did.
+    // where the unit switch did. The last form has the money in the line it holds.
     const saidUnder = (stacked: boolean) => {
       const timed = made !== null && (!expired || stale)
       const answer = (
@@ -1379,7 +1384,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
         <View style={stacked ? styles.close : wide === null ? styles.apart : styles.told}>{about}</View>
       )
       const money =
-        wide === null ? (
+        last !== null ? null : wide === null ? (
           inSats && <View style={stacked ? styles.close : styles.underFigure}>{inSats}</View>
         ) : (
           <View style={[styles.close, { minHeight: wide.said - space.sm }]}>{inSats}</View>
@@ -1464,7 +1469,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
         </View>
       )
     }
-    const margin = form?.form === 'least' ? LEAST_CODE_MARGIN : undefined
+    const margin = last !== null || form?.form === 'least' ? LEAST_CODE_MARGIN : undefined
     const codeFrame = RECEIVE_QR_SIZE + 2 * (margin ?? qrFrame.padding)
     const codePlace = made === null ? (
       <Skeleton width={codeFrame} height={codeFrame} borderRadius={qrFrame.borderRadius} />
@@ -1476,6 +1481,41 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
         margin={margin}
       />
     )
+    const codeFirst = expired ? (
+      <Card centered gap="sm" style={styles.codeLeast}>
+        {expiredWords}
+      </Card>
+    ) : (
+      <View style={styles.codeLeast}>{codePlace}</View>
+    )
+    if (last !== null) {
+      // Into the margins of a window about as wide as the code, or its white would be cut to the column.
+      const past = Math.min(0, (page.usable - codeFrame) / 2 - last.margin)
+      return (
+        <View style={styles.root}>
+          <ChargeColumn
+            form={last}
+            step={scrolled}
+            guard={guard}
+            scroller={reveal.scroller}
+            figure={
+              <EntryFigure {...chargedFor} heldLine maxFontSizeMultiplier={figureCap(last.figure, sizes)} />
+            }
+            told={inSats}>
+            <View style={!expired && { marginHorizontal: past }}>{codeFirst}</View>
+            {saidUnder(large)}
+            <View style={styles.lastButtons}>
+              {makes}
+              {again}
+              {tapCard}
+              {cancel}
+            </View>
+            <View style={styles.lastHeader}>{headerInside(large)}</View>
+          </ChargeColumn>
+          {question}
+        </View>
+      )
+    }
     if (form?.form === 'least') {
       const shares = codeLeast(form, expired || (made !== null && card.tapReads) ? 2 : 1)
       return (
@@ -1491,13 +1531,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
               }
               words={
                 <>
-                  {expired ? (
-                    <Card centered gap="sm" style={styles.codeLeast}>
-                      {expiredWords}
-                    </Card>
-                  ) : (
-                    <View style={styles.codeLeast}>{codePlace}</View>
-                  )}
+                  {codeFirst}
                   {saidUnder(large)}
                 </>
               }
@@ -1602,14 +1636,20 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
           </Txt>
         )
       }
-      return large || half !== null ? <Txt {...told}>{sentence}</Txt> : <Figure {...told}>{sentence}</Figure>
+      return (large && last === null) || half !== null ? (
+        <Txt {...told}>{sentence}</Txt>
+      ) : (
+        <Figure {...told} maxFontSizeMultiplier={lineCap}>
+          {sentence}
+        </Figure>
+      )
     }
     const sats = drawn === null ? null : typedSats(drawn.typed, drawn.unit, knownRate)
     if (sats === null || sats === 0 || knownRate === null || price === null) {
       return null
     }
     return (
-      <Figure role="label" tone="muted" style={styles.centred}>
+      <Figure role="label" tone="muted" maxFontSizeMultiplier={lineCap} style={styles.centred}>
         {drawn?.unit.kind === 'fiat'
           ? t('merchant.approxSats', { amount: formatSats(sats) })
           : t('receive.approxFiat', { amount: formatFiat(satsToFiat(sats, knownRate), price.currency) })}
@@ -1749,6 +1789,26 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
             ),
           },
         })}
+      </View>
+    )
+  }
+
+  if (last !== null) {
+    return (
+      <View style={styles.root}>
+        <ChargeColumn
+          form={last}
+          step={scrolled}
+          guard={guard}
+          figure={figureTyped(figureCap(last.figure, sizes), last.figure)}
+          told={underFigure()}>
+          <View style={styles.lastButtons}>
+            <AmountKeypad {...pad} rowHeight={touch.min} />
+            {chargeButton}
+            {unitSwitch}
+          </View>
+          <View style={styles.lastHeader}>{headerInside(large)}</View>
+        </ChargeColumn>
       </View>
     )
   }
@@ -1973,6 +2033,14 @@ const styles = StyleSheet.create({
   leastKeys: {
     marginTop: space.xs,
     gap: space.sm,
+  },
+  lastButtons: {
+    marginTop: space.sm,
+    gap: space.sm,
+  },
+  // The end of what scrolls.
+  lastHeader: {
+    marginVertical: space.sm,
   },
   centred: {
     textAlign: 'center',

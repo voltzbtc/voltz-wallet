@@ -103,9 +103,23 @@ export type ChargeLeast = {
   under: number
 }
 
+// Only the figure and one line under it are held. All the rest scrolls, Charge included, so it is never in sight
+// without the figure over it.
+export type ChargeLast = {
+  form: 'last'
+  // The box of the figure and of the line. What scrolls keeps a touch target before either grows past its default
+  // text size.
+  figure: number
+  line: number
+  // At each side, closer in the narrowest window, whose three keys keep the touch floor across.
+  margin: number
+  // The window's inset under what scrolls.
+  under: number
+}
+
 // `null` is the screen's own form: one column whose keys give up height first, with the figure in what the
-// switch, the keys and Charge leave. A window where no form holds keeps it too.
-export type ChargeLayout = ChargeWide | ChargeHalves | ChargeLeast | null
+// switch, the keys and Charge leave.
+export type ChargeLayout = ChargeWide | ChargeHalves | ChargeLeast | ChargeLast | null
 
 export type ChargeRoom = {
   page: WindowLayout
@@ -177,7 +191,7 @@ export function chargeLayout(room: ChargeRoom): ChargeLayout {
     const half = narrowHalf(usable)
     return half !== null && between >= space.sm + LOW_KEYPAD + space.sm + button + space.sm
       ? halves(room, 'narrow', half, sizes)
-      : null
+      : figureAlone(room, between, sizes)
   }
   const words = space.xs + line(sizes) + space.sm + selector(sizes)
   return {
@@ -191,6 +205,21 @@ export function chargeLayout(room: ChargeRoom): ChargeLayout {
     under: space.sm + bottom,
   }
 }
+
+function figureAlone({ page, bottom }: ChargeRoom, between: number, sizes: TextSizes): ChargeLast {
+  const left = between - space.xs - touch.min
+  const told = Math.max(font.leading.sm, Math.min(line(sizes), left - font.leading.display))
+  return {
+    form: 'last',
+    figure: Math.max(font.leading.display, Math.min(figureBox(sizes), left - told)),
+    line: told,
+    margin: columnMargin(page.usable),
+    under: bottom,
+  }
+}
+
+const KEYS_ACROSS = 3 * touch.min + 2 * space.sm
+const columnMargin = (usable: number): number => Math.min(space.xl, Math.max(0, (usable - KEYS_ACROSS) / 2))
 
 // The figure's line is one space under it, the switch and the keys follow it as in one column, and the figure
 // and its line stand in the middle of what those and Charge leave. The keys give up height first. Past their
