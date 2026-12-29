@@ -762,10 +762,12 @@ describe('from Android 14, whose small type grows more than its large type', () 
     mockDrawn = null
   })
 
+  // A split window where at 200% the figure gives up height to the scroll under it.
+  const LOWEST: Window = { ...SMALL, height: 450 }
   // The line a caption takes, 20 for every 14 of the points it is drawn at.
   const lines = { 1.15: (20 * 16.4) / 14, 1.3: (20 * 18.8) / 14, 1.5: (20 * 22) / 14, 2: (20 * 26) / 14 }
   const cases = ([1.15, 1.3, 1.5, 2] as const).flatMap(text =>
-    [STANDING, LYING, LOW, WIDE, LOW_WIDE, SMALL].map(window => [text, window] as const),
+    [STANDING, LYING, LOW, WIDE, LOW_WIDE, SMALL, LOWEST].map(window => [text, window] as const),
   )
 
   test.each(cases)('at %s in %j the line under the figure has the height held for it, and no figure passes its box', async (text, window) => {

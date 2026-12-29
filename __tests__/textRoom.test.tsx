@@ -1,12 +1,17 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
+import { StyleSheet } from 'react-native'
 import { AMOUNT_KEYPAD } from '../src/components/AmountKeypad'
 import { assetRowHeight } from '../src/components/assetRowHeight'
+import { ChargeCardLine } from '../src/components/ChargeCardLine'
+import { Field } from '../src/components/Field'
 import { priceCardHeight } from '../src/components/PriceCard'
 import { priceStripHeight } from '../src/components/PriceStrip'
 import { indexFloor } from '../src/components/SeedWordGrid'
-import { FontScaleProvider, useProvidedSizes, useTextSizes } from '../src/components/Text'
+import { Skeleton } from '../src/components/Skeleton'
+import { FontScaleProvider, TextInput, useProvidedSizes, useTextSizes } from '../src/components/Text'
 import { walletCardHeight } from '../src/components/walletCardHeight'
+import { WalletRowsSkeleton } from '../src/components/WalletRowsSkeleton'
 import {
   amountLayout,
   confirm,
@@ -222,6 +227,16 @@ test('no figure of money is taller than its box in any form, and no key or Confi
   }
 })
 
+// Body text is drawn 1.13 times its size at 115% and 1.26 at 130%, past the 1.2 where a title and Exit no longer
+// share a row.
+test.each([
+  [1.15, false],
+  [1.3, true],
+] as const)('at %s the header of a half is in two rows, %s', (scale, stacked) => {
+  const lying = { width: 891, height: 411, top: 24, bottom: 48 }
+  expect(chargeIn(lying, textSizes(scale, tableAt(scale)))).toMatchObject({ form: 'halves', stacked })
+})
+
 test('a low box caps the figure and its unit alike, and a whole one leaves the unit its own size', () => {
   const sizes = textSizes(2, tableAt(2))
   expect(figureCap(50.4, sizes)).toBeCloseTo(50.4 / 48)
@@ -243,6 +258,39 @@ test('two panes go by the growth of the body text their rows are written in', ()
   const page = windowLayout({ width: 1280, height: 800 }, { left: 0, right: 0 }, false)
   expect(panes(page, textSizes(1.4, at140()))).not.toBeNull()
   expect(panes(page, textSizes(1.4, null))).toBeNull()
+})
+
+test.each(HANDS)('at %s the pieces that keep a place hold the height of the line that comes to it', (scale, { base, lines }) => {
+  mockDrawn = () => tableAt(scale)
+  // Too narrow at any of these for a label beside its figure, where a note's box follows its lines.
+  setWindow(320, 640, scale)
+  const none = () => undefined
+  let tree!: ReactTestRenderer.ReactTestRenderer
+  ReactTestRenderer.act(() => {
+    tree = ReactTestRenderer.create(
+      <FontScaleProvider>
+        <WalletRowsSkeleton count={1} />
+        <ChargeCardLine line={null} expired={false} onPlace={none} onAnswer={none} />
+        <Field value="" onChangeText={none} placeholder="Note" multiline />
+      </FontScaleProvider>,
+    )
+  })
+  try {
+    const flat = (node: ReactTestRenderer.ReactTestInstance) => StyleSheet.flatten(node.props.style) ?? {}
+    const [, name, id] = tree.root.findAllByType(Skeleton).map(bar => Number(bar.props.height))
+    within(name!, lines.base)
+    within(id!, lines.sm)
+    // Two lines of an answer in 32 of air, and three of a note in 24.
+    within(Number(flat(tree.root.findByProps({ testID: 'card-line' })).minHeight), 32 + 2 * lines.sm)
+    const note = flat(tree.root.findByType(TextInput))
+    within(Number(note.height), 24 + 3 * lines.base)
+    // The width of four letters is kept for what is typed.
+    within(Number(note.minWidth), 4 * base)
+  } finally {
+    ReactTestRenderer.act(() => tree.unmount())
+    mockDrawn = null
+    restoreWindow()
+  }
 })
 
 describe('the sizes a layout reads', () => {
@@ -283,6 +331,11 @@ describe('the sizes a layout reads', () => {
     ReactTestRenderer.act(() => tree.unmount())
     mockDrawn = at140
     expect(draw(<Reader />).beside).toBe(true)
+    // At 150% body text is drawn 1.44 times its size, while a 40pt figure does not grow at all.
+    ReactTestRenderer.act(() => tree.unmount())
+    mockDrawn = () => tableAt(1.5)
+    setWindow(411, 891, 1.5)
+    expect(draw(<Reader />).beside).toBe(false)
   })
 
   test("outside the provider are the window's own, where a text alone is drawn at its size", () => {
