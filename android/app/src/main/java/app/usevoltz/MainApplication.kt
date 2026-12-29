@@ -16,6 +16,7 @@ import app.usevoltz.qrimage.NativeVoltzQrImagePackage
 import app.usevoltz.restart.VoltzRestartPackage
 import app.usevoltz.share.NativeVoltzSharePackage
 import app.usevoltz.store.NativeVoltzStorePackage
+import app.usevoltz.textsize.NativeVoltzTextSizePackage
 import com.facebook.react.PackageList
 import com.facebook.react.ReactApplication
 import com.facebook.react.ReactHost
@@ -42,6 +43,7 @@ class MainApplication : Application(), ReactApplication {
           add(NativeVoltzReceiptPackage())
           add(NativeVoltzDnssecPackage())
           add(NativeVoltzBrowserPackage())
+          add(NativeVoltzTextSizePackage())
         },
     )
   }

@@ -31,11 +31,17 @@
       "android-33-320x440-320-font-1.5",
       "android-33-320x480-450-font-1.2",
       "android-33-320x480-500-font-1.2",
-      "android-33-320x440-450-font-1.2"
+      "android-33-320x440-450-font-1.2",
+      "android-33-360x720-320-font-1",
+      "android-33-720x360-450-font-1.2",
+      "android-320x440-320-font-2",
+      "android-320x440-320-font-1.3",
+      "android-360x720-320-font-1"
     ],
     "screens": [
       "charge-pt-amount",
       "charge-code",
+      "charge-pt-paid",
       "receive-pt-typed"
     ]
   },
@@ -770,6 +776,61 @@
       "density": 450,
       "screens": "all",
       "fontScale": 1.2
+    },
+    {
+      "name": "android-33-360x720-320-font-1",
+      "job": "figure-33",
+      "dp": [
+        360,
+        720
+      ],
+      "density": 320,
+      "screens": "all",
+      "fontScale": 1
+    },
+    {
+      "name": "android-33-720x360-450-font-1.2",
+      "job": "figure-33",
+      "dp": [
+        720,
+        360
+      ],
+      "density": 450,
+      "screens": "all",
+      "fontScale": 1.2
+    },
+    {
+      "name": "android-320x440-320-font-2",
+      "job": "figure",
+      "dp": [
+        320,
+        440
+      ],
+      "density": 320,
+      "screens": "all",
+      "fontScale": 2
+    },
+    {
+      "name": "android-320x440-320-font-1.3",
+      "job": "figure",
+      "dp": [
+        320,
+        440
+      ],
+      "density": 320,
+      "screens": "all",
+      "fontScale": 1.3
+    },
+    {
+      "name": "android-360x720-320-font-1",
+      "job": "figure",
+      "dp": [
+        360,
+        720
+      ],
+      "density": 320,
+      "screens": "all",
+      "fontScale": 1
     }
   ]
 }

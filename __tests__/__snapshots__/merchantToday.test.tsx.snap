@@ -15,7 +15,7 @@ exports[`on android and at twice the text size, where all of it still fits: amou
         View
           View flexGrow=1 gap=8 justifyContent="center" paddingTop=24 testID="charge-figure"
             View flexDirection="row" justifyContent="center"
-              Text adjustsFontSizeToFit=true color="#a0a0a0" flexShrink=1 fontSize=40 fontWeight="700" lineHeight=48 maxFontSizeMultiplier=2 minWidth=0 numberOfLines=1
+              Text adjustsFontSizeToFit=true color="#a0a0a0" flexShrink=1 fontSize=40 fontWeight="700" lineHeight=47.5 maxFontSizeMultiplier=2 minHeight=96 minWidth=0 numberOfLines=1
                 Text color="#a0a0a0" fontSize=18 fontWeight="600"
                   "R$ "
                 "0"
@@ -96,7 +96,7 @@ exports[`on android and at twice the text size, where all of it still fits: card
       View
         View gap=8
           View flexDirection="row" justifyContent="center"
-            Text adjustsFontSizeToFit=true color="#ffffff" flexShrink=1 fontSize=40 fontWeight="700" lineHeight=48 maxFontSizeMultiplier=2 minWidth=0 numberOfLines=1
+            Text adjustsFontSizeToFit=true color="#ffffff" flexShrink=1 fontSize=40 fontWeight="700" lineHeight=47.5 maxFontSizeMultiplier=2 minHeight=96 minWidth=0 numberOfLines=1
               Text color="#a0a0a0" fontSize=18 fontWeight="600"
                 "R$ "
               "21,00"
@@ -141,7 +141,7 @@ exports[`on android and at twice the text size, where all of it still fits: code
       View
         View gap=8
           View flexDirection="row" justifyContent="center"
-            Text adjustsFontSizeToFit=true color="#ffffff" flexShrink=1 fontSize=40 fontWeight="700" lineHeight=48 maxFontSizeMultiplier=2 minWidth=0 numberOfLines=1
+            Text adjustsFontSizeToFit=true color="#ffffff" flexShrink=1 fontSize=40 fontWeight="700" lineHeight=47.5 maxFontSizeMultiplier=2 minHeight=96 minWidth=0 numberOfLines=1
               Text color="#a0a0a0" fontSize=18 fontWeight="600"
                 "R$ "
               "21,00"
@@ -181,7 +181,7 @@ exports[`on android and at twice the text size, where all of it still fits: crea
       View
         View gap=8
           View flexDirection="row" justifyContent="center"
-            Text adjustsFontSizeToFit=true color="#ffffff" flexShrink=1 fontSize=40 fontWeight="700" lineHeight=48 maxFontSizeMultiplier=2 minWidth=0 numberOfLines=1
+            Text adjustsFontSizeToFit=true color="#ffffff" flexShrink=1 fontSize=40 fontWeight="700" lineHeight=47.5 maxFontSizeMultiplier=2 minHeight=96 minWidth=0 numberOfLines=1
               Text color="#a0a0a0" fontSize=18 fontWeight="600"
                 "R$ "
               "21,00"
@@ -220,7 +220,7 @@ exports[`on android and at twice the text size, where all of it still fits: expi
       View
         View gap=8
           View flexDirection="row" justifyContent="center"
-            Text adjustsFontSizeToFit=true color="#ffffff" flexShrink=1 fontSize=40 fontWeight="700" lineHeight=48 maxFontSizeMultiplier=2 minWidth=0 numberOfLines=1
+            Text adjustsFontSizeToFit=true color="#ffffff" flexShrink=1 fontSize=40 fontWeight="700" lineHeight=47.5 maxFontSizeMultiplier=2 minHeight=96 minWidth=0 numberOfLines=1
               Text color="#a0a0a0" fontSize=18 fontWeight="600"
                 "R$ "
               "21,00"
@@ -260,7 +260,7 @@ exports[`on android and at twice the text size, where all of it still fits: fail
         View
           View flexGrow=1 gap=8 justifyContent="center" paddingTop=24 testID="charge-figure"
             View flexDirection="row" justifyContent="center"
-              Text adjustsFontSizeToFit=true color="#ffffff" flexShrink=1 fontSize=40 fontWeight="700" lineHeight=48 maxFontSizeMultiplier=2 minWidth=0 numberOfLines=1
+              Text adjustsFontSizeToFit=true color="#ffffff" flexShrink=1 fontSize=40 fontWeight="700" lineHeight=47.5 maxFontSizeMultiplier=2 minHeight=96 minWidth=0 numberOfLines=1
                 Text color="#a0a0a0" fontSize=18 fontWeight="600"
                   "R$ "
                 "21"
@@ -432,7 +432,7 @@ exports[`on android and at twice the text size, where all of it still fits: noti
                 Text accessibilityRole="header" color="#ffffff" flexShrink=1 fontSize=24 fontWeight="700" lineBreakStrategyIOS="hangul-word" onTextLayout=on textAlign="center"
                   "Pago"
               View flexDirection="row" justifyContent="center"
-                Text adjustsFontSizeToFit=true color="#ffffff" flexShrink=1 fontSize=40 fontWeight="700" lineHeight=48 minWidth=0 numberOfLines=1
+                Text adjustsFontSizeToFit=true color="#ffffff" flexShrink=1 fontSize=40 fontWeight="700" lineHeight=47.5 minHeight=96 minWidth=0 numberOfLines=1
                   Text color="#a0a0a0" fontSize=18 fontWeight="600"
                     "R$ "
                   "21,00"
@@ -485,7 +485,7 @@ exports[`on android and at twice the text size, where all of it still fits: offl
       View
         View gap=8
           View flexDirection="row" justifyContent="center"
-            Text adjustsFontSizeToFit=true color="#ffffff" flexShrink=1 fontSize=40 fontWeight="700" lineHeight=48 maxFontSizeMultiplier=2 minWidth=0 numberOfLines=1
+            Text adjustsFontSizeToFit=true color="#ffffff" flexShrink=1 fontSize=40 fontWeight="700" lineHeight=47.5 maxFontSizeMultiplier=2 minHeight=96 minWidth=0 numberOfLines=1
               Text color="#a0a0a0" fontSize=18 fontWeight="600"
                 "R$ "
               "21,00"
@@ -536,7 +536,7 @@ exports[`on android and at twice the text size, where all of it still fits: paid
                 Text accessibilityRole="header" color="#ffffff" flexShrink=1 fontSize=24 fontWeight="700" lineBreakStrategyIOS="hangul-word" onTextLayout=on textAlign="center"
                   "Pago"
               View flexDirection="row" justifyContent="center"
-                Text adjustsFontSizeToFit=true color="#ffffff" flexShrink=1 fontSize=40 fontWeight="700" lineHeight=48 minWidth=0 numberOfLines=1
+                Text adjustsFontSizeToFit=true color="#ffffff" flexShrink=1 fontSize=40 fontWeight="700" lineHeight=47.5 minHeight=96 minWidth=0 numberOfLines=1
                   Text color="#a0a0a0" fontSize=18 fontWeight="600"
                     "R$ "
                   "21,00"
@@ -652,7 +652,7 @@ exports[`on android and at twice the text size, where all of it still fits: type
         View
           View flexGrow=1 gap=8 justifyContent="center" paddingTop=24 testID="charge-figure"
             View flexDirection="row" justifyContent="center"
-              Text adjustsFontSizeToFit=true color="#ffffff" flexShrink=1 fontSize=40 fontWeight="700" lineHeight=48 maxFontSizeMultiplier=2 minWidth=0 numberOfLines=1
+              Text adjustsFontSizeToFit=true color="#ffffff" flexShrink=1 fontSize=40 fontWeight="700" lineHeight=47.5 maxFontSizeMultiplier=2 minHeight=96 minWidth=0 numberOfLines=1
                 Text color="#a0a0a0" fontSize=18 fontWeight="600"
                   "R$ "
                 "21"
@@ -1169,7 +1169,7 @@ exports[`on android each step is the tree it was, and another window moves only 
         View
           View flexGrow=1 gap=8 justifyContent="center" paddingTop=24 testID="charge-figure"
             View flexDirection="row" justifyContent="center"
-              Text adjustsFontSizeToFit=true color="#a0a0a0" flexShrink=1 fontSize=40 fontWeight="700" lineHeight=48 minWidth=0 numberOfLines=1
+              Text adjustsFontSizeToFit=true color="#a0a0a0" flexShrink=1 fontSize=40 fontWeight="700" lineHeight=47.5 minHeight=48 minWidth=0 numberOfLines=1
                 Text color="#a0a0a0" fontSize=18 fontWeight="600"
                   "R$ "
                 "0"
@@ -1269,7 +1269,7 @@ exports[`on android each step is the tree it was, and another window moves only 
       View
         View gap=8
           View flexDirection="row" justifyContent="center"
-            Text adjustsFontSizeToFit=true color="#ffffff" flexShrink=1 fontSize=40 fontWeight="700" lineHeight=48 minWidth=0 numberOfLines=1
+            Text adjustsFontSizeToFit=true color="#ffffff" flexShrink=1 fontSize=40 fontWeight="700" lineHeight=47.5 minHeight=48 minWidth=0 numberOfLines=1
               Text color="#a0a0a0" fontSize=18 fontWeight="600"
                 "R$ "
               "21,00"
@@ -1333,7 +1333,7 @@ exports[`on android each step is the tree it was, and another window moves only 
       View
         View gap=8
           View flexDirection="row" justifyContent="center"
-            Text adjustsFontSizeToFit=true color="#ffffff" flexShrink=1 fontSize=40 fontWeight="700" lineHeight=48 minWidth=0 numberOfLines=1
+            Text adjustsFontSizeToFit=true color="#ffffff" flexShrink=1 fontSize=40 fontWeight="700" lineHeight=47.5 minHeight=48 minWidth=0 numberOfLines=1
               Text color="#a0a0a0" fontSize=18 fontWeight="600"
                 "R$ "
               "21,00"
@@ -1392,7 +1392,7 @@ exports[`on android each step is the tree it was, and another window moves only 
       View
         View gap=8
           View flexDirection="row" justifyContent="center"
-            Text adjustsFontSizeToFit=true color="#ffffff" flexShrink=1 fontSize=40 fontWeight="700" lineHeight=48 minWidth=0 numberOfLines=1
+            Text adjustsFontSizeToFit=true color="#ffffff" flexShrink=1 fontSize=40 fontWeight="700" lineHeight=47.5 minHeight=48 minWidth=0 numberOfLines=1
               Text color="#a0a0a0" fontSize=18 fontWeight="600"
                 "R$ "
               "21,00"
@@ -1450,7 +1450,7 @@ exports[`on android each step is the tree it was, and another window moves only 
       View
         View gap=8
           View flexDirection="row" justifyContent="center"
-            Text adjustsFontSizeToFit=true color="#ffffff" flexShrink=1 fontSize=40 fontWeight="700" lineHeight=48 minWidth=0 numberOfLines=1
+            Text adjustsFontSizeToFit=true color="#ffffff" flexShrink=1 fontSize=40 fontWeight="700" lineHeight=47.5 minHeight=48 minWidth=0 numberOfLines=1
               Text color="#a0a0a0" fontSize=18 fontWeight="600"
                 "R$ "
               "21,00"
@@ -1509,7 +1509,7 @@ exports[`on android each step is the tree it was, and another window moves only 
         View
           View flexGrow=1 gap=8 justifyContent="center" paddingTop=24 testID="charge-figure"
             View flexDirection="row" justifyContent="center"
-              Text adjustsFontSizeToFit=true color="#ffffff" flexShrink=1 fontSize=40 fontWeight="700" lineHeight=48 minWidth=0 numberOfLines=1
+              Text adjustsFontSizeToFit=true color="#ffffff" flexShrink=1 fontSize=40 fontWeight="700" lineHeight=47.5 minHeight=48 minWidth=0 numberOfLines=1
                 Text color="#a0a0a0" fontSize=18 fontWeight="600"
                   "R$ "
                 "21"
@@ -1730,7 +1730,7 @@ exports[`on android each step is the tree it was, and another window moves only 
                 Text accessibilityRole="header" color="#ffffff" flexShrink=1 fontSize=24 fontWeight="700" lineBreakStrategyIOS="hangul-word" onTextLayout=on textAlign="center"
                   "Pago"
               View flexDirection="row" justifyContent="center"
-                Text adjustsFontSizeToFit=true color="#ffffff" flexShrink=1 fontSize=40 fontWeight="700" lineHeight=48 minWidth=0 numberOfLines=1
+                Text adjustsFontSizeToFit=true color="#ffffff" flexShrink=1 fontSize=40 fontWeight="700" lineHeight=47.5 minHeight=48 minWidth=0 numberOfLines=1
                   Text color="#a0a0a0" fontSize=18 fontWeight="600"
                     "R$ "
                   "21,00"
@@ -1810,7 +1810,7 @@ exports[`on android each step is the tree it was, and another window moves only 
       View
         View gap=8
           View flexDirection="row" justifyContent="center"
-            Text adjustsFontSizeToFit=true color="#ffffff" flexShrink=1 fontSize=40 fontWeight="700" lineHeight=48 minWidth=0 numberOfLines=1
+            Text adjustsFontSizeToFit=true color="#ffffff" flexShrink=1 fontSize=40 fontWeight="700" lineHeight=47.5 minHeight=48 minWidth=0 numberOfLines=1
               Text color="#a0a0a0" fontSize=18 fontWeight="600"
                 "R$ "
               "21,00"
@@ -1880,7 +1880,7 @@ exports[`on android each step is the tree it was, and another window moves only 
                 Text accessibilityRole="header" color="#ffffff" flexShrink=1 fontSize=24 fontWeight="700" lineBreakStrategyIOS="hangul-word" onTextLayout=on textAlign="center"
                   "Pago"
               View flexDirection="row" justifyContent="center"
-                Text adjustsFontSizeToFit=true color="#ffffff" flexShrink=1 fontSize=40 fontWeight="700" lineHeight=48 minWidth=0 numberOfLines=1
+                Text adjustsFontSizeToFit=true color="#ffffff" flexShrink=1 fontSize=40 fontWeight="700" lineHeight=47.5 minHeight=48 minWidth=0 numberOfLines=1
                   Text color="#a0a0a0" fontSize=18 fontWeight="600"
                     "R$ "
                   "21,00"
@@ -2037,7 +2037,7 @@ exports[`on android each step is the tree it was, and another window moves only 
         View
           View flexGrow=1 gap=8 justifyContent="center" paddingTop=24 testID="charge-figure"
             View flexDirection="row" justifyContent="center"
-              Text adjustsFontSizeToFit=true color="#ffffff" flexShrink=1 fontSize=40 fontWeight="700" lineHeight=48 minWidth=0 numberOfLines=1
+              Text adjustsFontSizeToFit=true color="#ffffff" flexShrink=1 fontSize=40 fontWeight="700" lineHeight=47.5 minHeight=48 minWidth=0 numberOfLines=1
                 Text color="#a0a0a0" fontSize=18 fontWeight="600"
                   "R$ "
                 "21"

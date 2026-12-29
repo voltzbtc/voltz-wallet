@@ -125,7 +125,7 @@ export function PriceStrip({ onOpen, focused, beat, stale }: Props): React.JSX.E
               <Figure role="subheadingBold" tone="default" tabular style={styles.topLine}>
                 {delta}
               </Figure>
-              <Figure role="caption" tone="muted" style={styles.bottomLine}>
+              <Figure role="caption" tone="muted" leadingOf={font.size.base} style={styles.bottomLine}>
                 {t('home.changePeriod')}
               </Figure>
             </>
@@ -145,11 +145,11 @@ export function PriceStrip({ onOpen, focused, beat, stale }: Props): React.JSX.E
               counts one line for it, so there it shrinks on that line rather than wrap. */}
           {!current &&
             (sideBySide ? (
-              <Txt role="caption" tone="muted" wholeWords style={styles.topLine}>
+              <Txt role="caption" tone="muted" wholeWords leadingOf={font.size.lg} style={styles.topLine}>
                 {t('home.priceNotCurrent')}
               </Txt>
             ) : (
-              <Figure role="caption" tone="muted" style={styles.topLine}>
+              <Figure role="caption" tone="muted" leadingOf={font.size.lg} style={styles.topLine}>
                 {t('home.priceNotCurrent')}
               </Figure>
             ))}
