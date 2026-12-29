@@ -35,10 +35,13 @@ import { useAnnounced } from '../hooks/useAnnounced'
 import {
   type AmountLines,
   NARROW_GAP,
+  REFUSAL_TYPE,
+  type RefusalType,
   UNDER_KEYPAD,
   availablePads,
   figureCap,
   largeShares,
+  smallerRefusal,
   useAmountLayout,
 } from '../hooks/useAmountLayout'
 import { useSideBySide } from '../hooks/useSideBySide'
@@ -163,8 +166,9 @@ function useOverflowFlash(up: boolean) {
 // An error in Confirm's place. It fills the place and scrolls inside it, so however long it runs the
 // place keeps its height. `centred` is for a place that is Confirm's box alone, where the line stands on
 // the label it takes the place of. `narrow` is for Confirm in half of a narrow window: the place takes the
-// gaps around it, and a text that passes it at the default size steps down before it scrolls. Shrunk to fit
-// instead, a text of several lines can fall to the platform's floor (Amount.tsx).
+// gaps around it, and a text that passes it is drawn smaller until it is whole, since it says why Confirm is
+// off. It scrolls only past `micro`. Shrunk to fit instead, a text of several lines can fall to the platform's
+// floor (Amount.tsx).
 function ErrorOverConfirm({
   text,
   up,
@@ -174,17 +178,20 @@ function ErrorOverConfirm({
   text: string
   up: boolean
   centred: boolean
-  narrow: 'steps' | 'scrolls' | null
+  narrow: boolean
 }): React.JSX.Element {
   const { scroll, measured } = useOverflowFlash(up)
-  const steps = narrow === 'steps'
-  const [passed, setPassed] = useState(false)
+  const sizes = useProvidedSizes()
+  const [type, setType] = useState<RefusalType>(REFUSAL_TYPE)
   const place = useRef({ box: 0, content: 0 })
   const placed = (next: Partial<{ box: number; content: number }>) => {
     place.current = { ...place.current, ...next }
     measured(next)
-    if (steps && place.current.box > 0 && place.current.content > place.current.box) {
-      setPassed(true)
+    const { box, content } = place.current
+    if (narrow && box > 0 && content > box) {
+      // The height of the text just replaced says nothing of the next one.
+      place.current.content = 0
+      setType(now => smallerRefusal(now, sizes, box / content))
     }
   }
   return (
@@ -194,18 +201,23 @@ function ErrorOverConfirm({
       style={[
         styles.overConfirm,
         centred && styles.overConfirmCentred,
-        narrow !== null && styles.overConfirmNarrow,
+        narrow && styles.overConfirmNarrow,
       ]}
       contentContainerStyle={[
         styles.errorContent,
         centred && styles.errorContentCentred,
-        steps && styles.errorContentSteps,
+        narrow && styles.errorContentNarrow,
       ]}
       alwaysBounceVertical={false}
       persistentScrollbar
       onLayout={event => placed({ box: event.nativeEvent.layout.height })}
       onContentSizeChange={(_width, content) => placed({ content })}>
-      <Txt role={steps && passed ? 'micro' : 'caption'} tone="danger" accessibilityRole="alert" style={styles.error}>
+      <Txt
+        role={type.role}
+        tone="danger"
+        accessibilityRole="alert"
+        maxFontSizeMultiplier={type.cap}
+        style={styles.error}>
         {text}
       </Txt>
     </ScrollView>
@@ -934,7 +946,7 @@ export function AmountSheet(props: Props): React.JSX.Element {
               text={shownError}
               up={visible && shown}
               centred={held !== null}
-              narrow={narrow ? (large ? 'scrolls' : 'steps') : null}
+              narrow={Boolean(narrow)}
             />
           )}
         </View>
@@ -1080,7 +1092,7 @@ const styles = StyleSheet.create({
     bottom: -space.sm,
   },
   // No bar is drawn over a text that fits, so it takes the whole width.
-  errorContentSteps: {
+  errorContentNarrow: {
     paddingStart: 0,
     paddingEnd: 0,
   },

@@ -796,6 +796,9 @@ describe('the last', () => {
     expect(told()).toEqual([[1, true, say('merchant.createFailed')]])
     expect(at()).toEqual(before)
     expect(scrolls(the('charge-line'))).toBe(false)
+    // Free of the box's height, which a line rounded up to a whole pixel would pass.
+    const [over] = the('charge-line').findAll(node => (node.type as unknown) === 'View' && node !== the('charge-line') && 'position' in flat(node))
+    expect(flat(over!)).toEqual({ position: 'absolute', start: 0, end: 0 })
   })
 
   test('the line stops growing where a window has no height for it', async () => {
