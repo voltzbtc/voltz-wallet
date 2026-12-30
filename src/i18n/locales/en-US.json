@@ -1585,9 +1585,11 @@
     "output": "Output",
     "tokenTx": "Transaction hash",
     "checkAt": "Check at",
-    "qrProof": "The QR holds the invoice and the proof of payment.",
+    "proof": "Proof (preimage)",
+    "qrProof": "Scan to check the proof.",
     "qrMempool": "The QR opens the transaction on mempool.space.",
     "qrSparkscan": "The QR opens the transaction on Sparkscan.",
+    "compare": "Check the preimage and the amount in sats in your wallet.",
     "notTax": "Not a tax document."
   },
   "street": {
@@ -1715,6 +1717,7 @@
     "introPinAndroid": "To keep the phone on this screen, turn on app pinning in the phone's security settings.",
     "receipts": "Receipts",
     "shopName": "Shop name on the receipt",
+    "shopLine": "Address, phone or tax number",
     "shopNameOptional": "Optional",
     "phoneScreens": "Let the counter open the phone's print and share screens",
     "phoneScreensIos": "These screens show your phone's apps, files and contacts to whoever holds it. They stay closed while Guided Access is on. A printer chosen here prints without them.",

@@ -1,7 +1,7 @@
 import React, { forwardRef } from 'react'
 import { I18nManager } from 'react-native'
 import Svg, { G, Path, Rect } from 'react-native-svg'
-import { opensRTL } from '../i18n/direction'
+import { holdNumbers, joinNumbers, opensRTL } from '../i18n/direction'
 import { lettersOf } from '../i18n/letters'
 import { font, palettes, rhythm, space } from '../theme'
 import { cardQrPath, exportSizeFor, qrModuleCount } from '../wallet/addressCard'
@@ -34,23 +34,27 @@ const QR_MODULE_MAX = space.sm
 export const PAPER_GAPS = {
   edge: space.xl,
   headLine: space.sm,
+  shopToLine: space.xs,
   headToRows: rhythm.titleToContent,
   rowToRow: space.md,
   labelToValue: space.xs,
   rowsToQr: rhythm.titleToContent,
-  qrToNote: space.sm,
+  // A scanner needs four modules of white on every side of a code, 20 dots at five a module.
+  qrToNote: space.xl,
+  noteToNote: space.md,
   toFootnote: rhythm.titleToContent,
 } as const
 
-type Part = 'shop' | 'title' | 'amount' | 'label' | 'value' | 'id' | 'note' | 'footnote'
+type Part = 'shop' | 'shopLine' | 'title' | 'amount' | 'label' | 'value' | 'id' | 'note' | 'footnote'
 
-// `spoken` is what the app says, in its language's direction. A name, a figure or an identifier reads in
-// the direction of its own first letter.
+// `spoken` is what the app says, in its language's direction. What the owner typed, a figure or an identifier
+// reads in the direction of its own first letter.
 const PARTS: Record<
   Part,
   { size: number; line: number; weight: '400' | '700'; centred: boolean; mono?: true; spoken?: true }
 > = {
   shop: { size: font.size.xxl, line: font.leading.xxl, weight: font.weight.bold, centred: true },
+  shopLine: { size: font.size.xl, line: font.leading.xxl, weight: font.weight.regular, centred: true },
   title: { size: font.size.xxl, line: font.leading.xxl, weight: font.weight.regular, centred: true, spoken: true },
   amount: { size: font.size.display, line: font.leading.display, weight: font.weight.bold, centred: true },
   label: { size: font.size.xxl, line: font.leading.xxl, weight: font.weight.regular, centred: false, spoken: true },
@@ -92,23 +96,40 @@ function wrap(text: string, size: number, piecesOf = (word: string): string[] =>
 const ADDRESS_PIECE = /[^@.]*[@.][@.\p{M}]*|[^@.]+/gu
 const addressPieces = (word: string): string[] => word.match(ADDRESS_PIECE) ?? [word]
 
+type Wrapped = { lines: string[]; size: number }
+
+const fewestLines = (tries: Wrapped[]): Wrapped =>
+  tries.reduce((best, next) => (next.lines.length < best.lines.length ? next : best))
+
+// The least size of a figure or a sentence that shrinks to keep to its lines, two millimetres of paper.
+const LINE_MIN = font.size.base
+
+// A sentence at the largest size at which it takes no more than `most` lines. textWidth is wider than what is
+// drawn, so one it finds a little too wide has room at a smaller size. One that takes more at every size stays
+// whole, in the fewest lines and at the largest size that takes so few.
+function wrapWithin(text: string, own: number, most: number): Wrapped {
+  const tries: Wrapped[] = []
+  for (let size = own; size >= LINE_MIN; size -= 1) {
+    tries.push({ lines: wrap(text, size), size })
+  }
+  return tries.find(({ lines }) => lines.length <= most) ?? fewestLines(tries)
+}
+
 // The least size of a row's value, that of the identifiers, so no value is smaller than the rest of the paper.
 const VALUE_MIN = PARTS.id.size
 
 // A row's value, and one of a single word in the fewest lines, at the largest size that takes so few. textWidth
 // is wider than what is drawn, so an address it finds a little too wide has room at a smaller size. A size at
 // which every piece of an address fits comes before one that breaks a piece.
-function wrapValue(value: string): { lines: string[]; size: number } {
+function wrapValue(value: string): Wrapped {
   const own = PARTS.value.size
   const least = value.includes(' ') ? own : VALUE_MIN
-  const tries: { lines: string[]; size: number }[] = []
+  const tries: Wrapped[] = []
   for (let size = own; size >= least; size -= 1) {
     tries.push({ lines: wrap(value, size, addressPieces), size })
   }
   const whole = tries.filter(({ size }) => addressPieces(value).every(piece => fits(piece, size)))
-  return (whole.length > 0 ? whole : tries).reduce((best, next) =>
-    next.lines.length < best.lines.length ? next : best,
-  )
+  return fewestLines(whole.length > 0 ? whole : tries)
 }
 
 function monoLines(value: string): string[] {
@@ -133,15 +154,21 @@ export function paperReceiptLayout(view: ReceiptCardView) {
       cursor += PARTS[part].line
     }
   }
-  const head = (part: Part, texts: readonly string[], size?: number): void => {
-    cursor += PAPER_GAPS.headLine
+  const head = (part: Part, texts: readonly string[], size?: number, gap: number = PAPER_GAPS.headLine): void => {
+    cursor += gap
     add(part, texts, size)
   }
   if (view.shop) {
     head('shop', wrap(view.shop, PARTS.shop.size))
   }
+  if (view.shopLine) {
+    const { lines: joined, size } = wrapWithin(joinNumbers(view.shopLine), PARTS.shopLine.size, 2)
+    const texts = joined.map(line => line.replaceAll('\u00A0', ' '))
+    const held = opensRTL(view.shopLine) ? texts.map(holdNumbers) : texts
+    head('shopLine', held, size, view.shop ? PAPER_GAPS.shopToLine : PAPER_GAPS.headLine)
+  }
   head('title', wrap(view.title, PARTS.title.size))
-  const amount = fitRowValue(view.amount, INNER, PARTS.amount.size, font.size.base)
+  const amount = fitRowValue(view.amount, INNER, PARTS.amount.size, LINE_MIN)
   head('amount', [amount.text], amount.size)
 
   cursor += PAPER_GAPS.headToRows
@@ -157,14 +184,20 @@ export function paperReceiptLayout(view: ReceiptCardView) {
   })
   view.ids.forEach((line, at) => row(view.rows.length + at, line.label, 'id', monoLines(line.value)))
 
-  let qr: { top: number; side: number } | null = null
+  let qr: { left: number; top: number; side: number } | null = null
   if (view.qr) {
-    // Whole dots for each module, since a head prints no part of one.
+    // Whole dots for each module and for where the code starts, since a head prints no part of one. An odd side
+    // stands half a dot off the middle.
     const modules = qrModuleCount(view.qr.payload, view.qr.level)
     const side = modules * Math.min(QR_MODULE_MAX, Math.max(1, Math.floor(INNER / modules)))
-    qr = { top: cursor + PAPER_GAPS.rowsToQr, side }
+    qr = { left: Math.floor(CENTRE - side / 2), top: cursor + PAPER_GAPS.rowsToQr, side }
     cursor = qr.top + side + PAPER_GAPS.qrToNote
-    add('note', wrap(view.qr.note, PARTS.note.size))
+    const note = wrapWithin(view.qr.note, PARTS.note.size, 1)
+    add('note', note.lines, note.size)
+  }
+  if (view.compare) {
+    cursor += view.qr ? PAPER_GAPS.noteToNote : PAPER_GAPS.rowsToQr
+    add('note', wrap(view.compare, PARTS.note.size))
   }
   if (view.footnote) {
     cursor += PAPER_GAPS.toFootnote
@@ -237,7 +270,7 @@ export const PaperReceipt = forwardRef<Svg, Props>(function DrawnPaper({ view, w
         )
       })}
       {view.qr && layout.qr ? (
-        <G transform={`translate(${CENTRE - layout.qr.side / 2} ${layout.qr.top})`}>
+        <G transform={`translate(${layout.qr.left} ${layout.qr.top})`}>
           <Path
             d={cardQrPath(view.qr.payload, layout.qr.side, view.qr.level)}
             fill={colors.text}

@@ -1,0 +1,10 @@
+// A Lightning invoice made for the tests, in the shape of a charge's, with its proof. No node knows it, so no
+// wallet can pay it. LINK is written out whole, as the site's page reads it, so a change in how the app builds
+// the link has to agree with the page and not with itself.
+export const INVOICE =
+  'lnbc210u1p4ngg7ypp5l83s4jgaq2gjgnycqvn3szhv3xsc0vu9qds8ygumczltc0f4y53qsp5ztaz2vtwj3wchlnxv8td4n4xevm4ls4pqvwx674ctrwsae728u6qxqzjcnp4qfm69aaecvzz33phhcfsw7gvkx0u8gzler3aupah4jqqrnaxmmpegrzjq0259yy4cxgra45a9p4cv69t9cryjkhcpa552vsjf7uev69pz8hhe46jluqqq9gqqyqqqqqqqqqqqqqqjqcqzysdqg2ehkcar69qrsgqplvxdxh8jfllfkpqz8knv6wnkd56l4tyz6jfg0q74x7x492pfcjqq7walhyhzehzse2xjk63luqu4hnzmhgpv60rnc2zk28y49u3wmqq8s27dp'
+export const PREIMAGE = '4760eaff3a52136f1927f183d6a7fd2b04ad441bc79b8f185ccf5e12beea1c9c'
+export const HASH = 'f9e30ac91d0291244c980327180aec89a187b385036072239bc0bebc3d352522'
+// In Portuguese (Brazil).
+export const LINK =
+  'https://www.usevoltz.app/pt-br/r#1.LNBC210U1P4NGG7YPP5L83S4JGAQ2GJGNYCQVN3SZHV3XSC0VU9QDS8YGUMCZLTC0F4Y53QSP5ZTAZ2VTWJ3WCHLNXV8TD4N4XEVM4LS4PQVWX674CTRWSAE728U6QXQZJCNP4QFM69AAECVZZ33PHHCFSW7GVKX0U8GZLER3AUPAH4JQQRNAXMMPEGRZJQ0259YY4CXGRA45A9P4CV69T9CRYJKHCPA552VSJF7UEV69PZ8HHE46JLUQQQ9GQQYQQQQQQQQQQQQQQJQCQZYSDQG2EHKCAR69QRSGQPLVXDXH8JFLLFKPQZ8KNV6WNKD56L4TYZ6JFG0Q74X7X492PFCJQQ7WALHYHZEHZSE2XJK63LUQU4HNZMHGPV60RNC2ZK28Y49U3WMQQ8S27DP.4760EAFF3A52136F1927F183D6A7FD2B04AD441BC79B8F185CCF5E12BEEA1C9C'

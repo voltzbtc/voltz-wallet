@@ -178,6 +178,7 @@ const completed = (invoice: string): ChargeRecord => ({
   invoice,
   amountSat: 7852,
   paymentHash: '21'.repeat(32),
+  preimage: null,
   madeAt: 1_796_750_100,
 })
 const receives = (invoice: string): Promise<void> => act(() => mockWallet.onRecord!(completed(invoice)))

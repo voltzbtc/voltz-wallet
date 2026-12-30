@@ -1565,9 +1565,11 @@
     "output": "出力",
     "tokenTx": "トランザクションハッシュ",
     "checkAt": "確認先",
-    "qrProof": "QRコードには請求書と支払いの証明が含まれます。",
+    "proof": "証明（preimage）",
+    "qrProof": "スキャンして証明を確認してください。",
     "qrMempool": "QRコードで mempool.space の取引を開きます。",
     "qrSparkscan": "QRコードで Sparkscan の取引を開きます。",
+    "compare": "ウォレットで preimage と sats の金額を確認してください。",
     "notTax": "税務書類ではありません。"
   },
   "street": {
@@ -1695,6 +1697,7 @@
     "introPinAndroid": "この画面にスマートフォンを固定するには、端末のセキュリティ設定で画面固定をオンにしてください。",
     "receipts": "受領書",
     "shopName": "受領書に載せる店名",
+    "shopLine": "住所、電話番号または登録番号",
     "shopNameOptional": "任意",
     "phoneScreens": "カウンターで端末の印刷画面と共有画面を開けるようにする",
     "phoneScreensIos": "これらの画面では、端末内のアプリ、ファイル、連絡先が、持っている人に見えます。アクセスガイドがオンの間は開きません。ここで選んだプリンターは、これらの画面を開かずに印刷します。",

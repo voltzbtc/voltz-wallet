@@ -471,6 +471,21 @@ describe('technical details', () => {
     expect(Clipboard.setString).toHaveBeenLastCalledWith(value)
   })
 
+  // The record of a receive holds its preimage before anyone pays.
+  test.each<[HistoryItem['direction'], HistoryItem['status'], boolean]>([
+    ['received', 'pending', false],
+    ['received', 'failed', false],
+    ['received', 'complete', true],
+    ['sent', 'pending', true],
+    ['sent', 'complete', true],
+  ])('of a payment %s and %s, the preimage on screen is %s', async (direction, status, stated) => {
+    const tree = await render({ ...PAID, direction, status })
+    await openDetails(tree)
+
+    expect(shown(tree)).toContain('Payment hash')
+    expect(shown(tree).includes('Proof of payment')).toBe(stated)
+  })
+
   test('another payment opens closed again', async () => {
     const tree = await render(PAID)
     await openDetails(tree)

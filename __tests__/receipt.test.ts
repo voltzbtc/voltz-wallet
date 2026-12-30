@@ -1,4 +1,6 @@
 import { create } from 'qrcode'
+import { receiptCardView } from '../src/components/ReceiptCard'
+import { paperReceiptLayout } from '../src/components/PaperReceipt'
 import i18n from '../src/i18n'
 import { DEPIX, USDB } from '../src/wallet/tokens'
 import { chargedFigure, newCharge, type Charge, type ChargeRecord } from '../src/wallet/merchant'
@@ -9,6 +11,7 @@ import {
   hasReceipt,
   mempoolTxUrl,
   preimageProves,
+  receiptCompareNote,
   receiptFootnote,
   receiptFor,
   receiptIdLabel,
@@ -19,15 +22,18 @@ import {
   textWidth,
   type Receipt,
 } from '../src/wallet/receipt'
+import type { ReceiptPrefs } from '../src/wallet/settings'
+import * as lab from './support/receiptProof'
 
 const t = i18n.t.bind(i18n)
-const prefs = { locale: 'en-US', use24Hour: false }
+const prefs = { locale: 'en-US', use24Hour: false, language: 'en-US' }
 const NB = '\u00a0'
 
 // sha256 of PREIMAGE, computed apart with node:crypto.
 const PREIMAGE = '21'.repeat(32)
 const HASH = 'de1349c105ffe29ab10b68492986aa6c081672d045b02d474570fbf5bda3a40d'
 const INVOICE = 'lnbc210u1p5theirsignedinvoice'
+const CHECK_LINK = `https://www.usevoltz.app/r#1.${INVOICE.toUpperCase()}.${PREIMAGE.toUpperCase()}`
 const TXID = '21e8c0a5'.padEnd(64, 'b')
 const TOKEN_TX = '0c21d9e8'.padEnd(64, 'a')
 const TRANSFER = '019adc21-7e5b-7c21-9f21-21a5c4e8d021'
@@ -136,19 +142,28 @@ describe('what a receipt states', () => {
       { key: 'preimage', value: PREIMAGE },
       { key: 'paymentHash', value: HASH },
     ])
-    expect(r?.invoice).toBe(INVOICE)
-    expect(r?.link).toBeNull()
-    expect(r?.qr?.kind).toBe('proof')
-    // In capitals, which BOLT 11 reads the same, the invoice takes fewer squares. The text keeps it as it came.
-    expect(r?.qr?.payload).toBe(`Invoice: ${INVOICE.toUpperCase()}\nProof of payment: ${PREIMAGE}`)
-    expect(receiptText(r!, t)).toContain(`Invoice: ${INVOICE}`)
+    expect(r?.link).toBe(CHECK_LINK)
+    // A scan and a tap open the same page.
+    expect(r?.qr).toEqual({ kind: 'proof', payload: CHECK_LINK })
+    expect(text(r)).toContain(`Check at: ${CHECK_LINK}`)
   })
 
-  it('draws the proof with fewer squares than the same invoice in small letters takes', () => {
-    const invoice = `lnbc210n1p${'qpzry9x8gf2tvdw0s3jn54khce6mua7l'.repeat(9)}`.slice(0, 271)
-    const squares = (payload: string): number => create(payload, { errorCorrectionLevel: 'L' }).modules.size
-    const drawn = receiptFor({ ...lightningSend, invoice }, t, prefs)?.qr?.payload ?? ''
-    expect(squares(drawn)).toBeLessThan(squares(drawn.replace(invoice.toUpperCase(), invoice)))
+  it('links the page of the language in front, with the invoice and the proof the site reads', () => {
+    const send = { ...lightningSend, invoice: lab.INVOICE, paymentHash: lab.HASH, preimage: lab.PREIMAGE }
+    const r = receiptFor(send, t, { ...prefs, language: 'pt-BR' })
+    expect(r?.link).toBe(lab.LINK)
+    expect(r?.qr).toEqual({ kind: 'proof', payload: lab.LINK })
+    // Five dots a module on paper 384 wide.
+    expect(create(r!.qr!.payload, { errorCorrectionLevel: 'L' }).modules.size).toBe(65)
+  })
+
+  it('states the proof of a send whose record has no invoice, with nothing to check it on', () => {
+    for (const invoice of [undefined, 'lni1notbolt11']) {
+      const r = receiptFor({ ...lightningSend, invoice }, t, prefs)
+      expect(idKeys(r)).toEqual(['preimage', 'paymentHash'])
+      expect(r?.link).toBeNull()
+      expect(r?.qr).toBeNull()
+    }
   })
 
   it('leaves the fee out when the send paid none', () => {
@@ -202,7 +217,8 @@ describe('a receive gives away nothing of the receiving wallet (I3)', () => {
     expect(rowKeys(r)).toEqual(['madeOn', 'network'])
     expect(r?.ids).toEqual([{ key: 'paymentHash', value: HASH }])
     expect(r?.qr).toBeNull()
-    expect(text(r)).not.toContain(lightningReceive.invoice)
+    expect(r?.link).toBeNull()
+    expect(text(r).toLowerCase()).not.toContain(lightningReceive.invoice!.toLowerCase())
     expect(text(r)).not.toContain(PREIMAGE)
   })
 
@@ -307,24 +323,26 @@ describe('preimage as proof (I6)', () => {
   it('leaves a preimage that does not prove the payment out, with its invoice and QR', () => {
     const r = receiptFor({ ...lightningSend, preimage: '22'.repeat(32) }, t, prefs)
     expect(idKeys(r)).toEqual(['paymentHash'])
+    expect(r?.link).toBeNull()
     expect(r?.qr).toBeNull()
     expect(text(r)).not.toContain('22'.repeat(32))
-    expect(text(r)).not.toContain(INVOICE)
+    expect(text(r).toLowerCase()).not.toContain(INVOICE)
   })
 })
 
 describe('a QR that cannot hold the proof', () => {
-  it('leaves the QR off and keeps the invoice in the text', () => {
-    const long = `lnbc${'q'.repeat(3000)}`
+  it('leaves the QR off and keeps the link in the text', () => {
+    // Past the 4,296 capitals a QR holds at level L.
+    const long = `lnbc${'q'.repeat(4300)}`
     const r = receiptFor({ ...lightningSend, invoice: long }, t, prefs)
     expect(r?.qr).toBeNull()
     expect(idKeys(r)).toEqual(['preimage', 'paymentHash'])
-    expect(text(r)).toContain(`Invoice: ${long}`)
+    expect(text(r)).toContain(`Check at: https://www.usevoltz.app/r#1.${long.toUpperCase()}.${PREIMAGE.toUpperCase()}`)
   })
 })
 
 describe('the text', () => {
-  it('reads title, amount, the lines, the identifiers and the invoice', () => {
+  it('reads title, amount, the lines, the identifiers and the page to check', () => {
     expect(text(receiptFor(lightningSend, t, prefs)).split('\n')).toEqual([
       'Payment sent',
       `21${NB}000 sats`,
@@ -332,18 +350,19 @@ describe('the text', () => {
       expect.stringMatching(/^Made on: 12\/01\/2026 · \d{1,2}:21/),
       'Network: Lightning',
       'Destination: yourname@usevoltz.app',
-      `Proof of payment: ${PREIMAGE}`,
+      `Proof (preimage): ${PREIMAGE}`,
       `Payment hash: ${HASH}`,
-      `Invoice: ${INVOICE}`,
+      `Check at: ${CHECK_LINK}`,
     ])
   })
 
   it('speaks the language in front', async () => {
     await i18n.changeLanguage('pt-BR')
     try {
-      const r = receiptFor(lightningSend, t, { locale: 'pt-BR', use24Hour: true })
+      const r = receiptFor(lightningSend, t, { locale: 'pt-BR', use24Hour: true, language: 'pt-BR' })
       expect(text(r).split('\n').slice(0, 3)).toEqual(['Pagamento enviado', `21${NB}000 sats`, 'Taxa: 21 sats'])
-      expect(r?.qr?.payload.startsWith('Fatura: ')).toBe(true)
+      expect(text(r)).toContain(`Prova (preimage): ${PREIMAGE}`)
+      expect(text(r)).toContain('Conferir em: https://www.usevoltz.app/pt-br/r#1.')
     } finally {
       await i18n.changeLanguage('en-US')
     }
@@ -357,7 +376,10 @@ describe('the text', () => {
 
 describe('the receipt of a charge', () => {
   const CHARGE_INVOICE = 'lnbc78520n1pthechargeinvoice'
-  const NO_SHOP = { shopName: null }
+  type Shop = Pick<ReceiptPrefs, 'shopName' | 'shopLine'>
+  const NO_SHOP: Shop = { shopName: null, shopLine: null }
+  const SHOP: Shop = { shopName: 'Mercearia 21', shopLine: null }
+  const SHOP_LINE = 'Rua das Laranjeiras, 21'
   const ONE_BTC = (price: string) => `1${NB}BTC = ${price}`
 
   const brl: Charge = newCharge(CHARGE_INVOICE, 3_449, { typed: '21.5', currency: 'BRL', rate: 623_456.78 }, TS * 1000)
@@ -368,20 +390,23 @@ describe('the receipt of a charge', () => {
     invoice: charge.invoice,
     amountSat: charge.sats,
     paymentHash: HASH,
+    preimage: null,
     madeAt: TS,
     ...over,
   })
-  const receiptOf = (charge: Charge, over: Partial<ChargeRecord> = {}, shop: { shopName: string | null } = NO_SHOP) =>
+  const receiptOf = (charge: Charge, over: Partial<ChargeRecord> = {}, shop = NO_SHOP) =>
     chargeReceiptFor(charge, paidBy(charge, over), shop, t, prefs)
   const valueOf = (r: Receipt | null, key: string) => r?.rows.find(row => row.key === key)?.value
   // Every string the image draws, the labels included.
   const drawn = (r: Receipt): string =>
     [
       r.counter?.shop,
+      r.counter?.shopLine,
       receiptTitle(r, t),
       r.amount,
       ...r.rows.flatMap(row => [receiptRowLabel(row.key, t), row.value]),
       ...r.ids.flatMap(id => [receiptIdLabel(id.key, t), id.value]),
+      receiptCompareNote(r, t),
       receiptFootnote(r, t),
     ].join('\n')
 
@@ -446,18 +471,113 @@ describe('the receipt of a charge', () => {
       walletName: 'MARK-wallet',
       balanceSat: 'MARK-balance',
     }
-    const r = chargeReceiptFor(brl, marked, { shopName: 'Mercearia 21' }, t, prefs)!
+    const r = chargeReceiptFor(brl, marked, SHOP, t, prefs)!
     expect(r.ids).toEqual([{ key: 'paymentHash', value: HASH }])
-    expect(r.invoice).toBeNull()
     expect(r.link).toBeNull()
     expect(r.qr).toBeNull()
     for (const said of [text(r), drawn(r), JSON.stringify(r)]) {
       expect(said).toContain(HASH)
-      expect(said).not.toContain('MARK')
+      expect(said.toUpperCase()).not.toContain('MARK')
       expect(said).not.toContain(CHARGE_INVOICE)
       // The description every charge's invoice carries.
       expect(said).not.toContain('Voltz')
     }
+  })
+
+  describe('that is proven', () => {
+    const charge: Charge = newCharge(lab.INVOICE, 21_000, { typed: '21.00', currency: 'BRL', rate: 100_000 }, TS * 1000)
+    const proven = { paymentHash: lab.HASH, preimage: lab.PREIMAGE }
+    const inPortuguese = { ...prefs, language: 'pt-BR' }
+
+    it('states the preimage over the hash, and one link to check it for the QR and the text', () => {
+      const r = chargeReceiptFor(charge, paidBy(charge, proven), NO_SHOP, t, inPortuguese)!
+      expect(r.ids).toEqual([
+        { key: 'preimage', value: lab.PREIMAGE },
+        { key: 'paymentHash', value: lab.HASH },
+      ])
+      expect(r.link).toBe(lab.LINK)
+      expect(r.qr).toEqual({ kind: 'proof', payload: lab.LINK })
+      expect(rowKeys(r)).toEqual(['amountInSats', 'priceUsed', 'madeOn', 'network'])
+      expect(text(r).split('\n').slice(-5)).toEqual([
+        `Proof (preimage): ${lab.PREIMAGE}`,
+        `Payment hash: ${lab.HASH}`,
+        'Check the preimage and the amount in sats in your wallet.',
+        `Check at: ${lab.LINK}`,
+        t('receipt.notTax'),
+      ])
+    })
+
+    it('takes the charge’s own invoice, as the record writes it or not', () => {
+      const r = chargeReceiptFor(charge, paidBy(charge, { ...proven, invoice: lab.INVOICE.toUpperCase() }), NO_SHOP, t, inPortuguese)
+      expect(r?.link).toBe(lab.LINK)
+    })
+
+    it('adds nothing of the wallet to its invoice and its proof', () => {
+      const marked = {
+        ...paidBy(charge, proven),
+        id: 'MARK-transfer',
+        description: 'MARK-description',
+        lnAddress: 'MARK-address',
+        sparkAddress: 'MARK-spark',
+        txId: 'MARK-deposit',
+        walletName: 'MARK-wallet',
+        balanceSat: 'MARK-balance',
+        note: 'MARK-note',
+      }
+      const r = chargeReceiptFor(charge, marked, SHOP, t, prefs)!
+      for (const said of [text(r), drawn(r), JSON.stringify(r)]) {
+        expect(said).toContain(lab.PREIMAGE)
+        expect(said.toUpperCase()).not.toContain('MARK')
+        expect(said).not.toContain('Voltz')
+      }
+      // What is drawn as text leaves the invoice to the QR.
+      expect(drawn(r).toUpperCase()).not.toContain('LNBC')
+    })
+
+    // The receipt of a charge with no proof, whole, as its view and as its paper.
+    const plain = (hash: string | null) => ({
+      shop: 'Mercearia 21',
+      shopLine: null,
+      title: 'Payment receipt',
+      amount: 'R$21.00',
+      rows: [
+        { label: 'Amount in sats', value: `21${NB}000${NB}sats` },
+        { label: 'Bitcoin price used', value: ONE_BTC('R$100,000.00') },
+        { label: 'Made on', value: expect.stringMatching(/^12\/01\/2026 · \d{1,2}:21/) },
+        { label: 'Network', value: 'Lightning' },
+      ],
+      ids: hash === null ? [] : [{ label: 'Payment hash', value: hash }],
+      qr: null,
+      compare: null,
+      footnote: 'Not a tax document.',
+    })
+
+    it.each<[string, Partial<ChargeRecord>, string | null]>([
+      ['no preimage', { preimage: null }, lab.HASH],
+      ['the preimage of another payment', { preimage: PREIMAGE }, lab.HASH],
+      ['a preimage cut short', { preimage: lab.PREIMAGE.slice(2) }, lab.HASH],
+      ['a preimage that is not hexadecimal', { preimage: 'z'.repeat(64) }, lab.HASH],
+      ['the hash of another payment', { paymentHash: HASH }, HASH],
+      ['no hash', { paymentHash: null }, null],
+    ])('claims no proof with %s', (_, over, hash) => {
+      const r = chargeReceiptFor(charge, paidBy(charge, { ...proven, ...over }), SHOP, t, prefs)!
+      const view = receiptCardView(r, t)
+      expect(view).toEqual(plain(hash))
+      // The shop's line goes on it all the same, and changes nothing else.
+      const lined = receiptOf(charge, { ...proven, ...over }, { ...SHOP, shopLine: SHOP_LINE })!
+      expect(receiptCardView(lined, t)).toEqual({ ...plain(hash), shopLine: SHOP_LINE })
+      expect(paperReceiptLayout(view).qr).toBeNull()
+      expect(paperReceiptLayout(view).lines.filter(({ part }) => part === 'note')).toEqual([])
+      expect(r.link).toBeNull()
+      expect(text(r)).not.toMatch(/preimage|https?:|lnbc/i)
+    })
+
+    it('claims no proof with an invoice nothing checks', () => {
+      const odd = newCharge('lni1notbolt11', charge.sats, charge.fiat, charge.createdAt)
+      const r = chargeReceiptFor(odd, paidBy(odd, proven), SHOP, t, prefs)!
+      expect(receiptCardView(r, t)).toEqual(plain(lab.HASH))
+      expect(text(r)).not.toMatch(/preimage|https?:|lni1/i)
+    })
   })
 
   it('drops the line of a hash or a time the record lacks, and nothing else', () => {
@@ -468,7 +588,7 @@ describe('the receipt of a charge', () => {
   })
 
   it('reads shop, title, amount, the lines, the hash and the footnote', () => {
-    expect(text(receiptOf(brl, { amountSat: 3_450 }, { shopName: 'Mercearia 21' })).split('\n')).toEqual([
+    expect(text(receiptOf(brl, { amountSat: 3_450 }, SHOP)).split('\n')).toEqual([
       'Mercearia 21',
       t('receipt.counterTitle'),
       'R$21.50',
@@ -484,6 +604,22 @@ describe('the receipt of a charge', () => {
 
   it('opens on the title when no shop is set', () => {
     expect(text(receiptOf(brl)).split('\n')[0]).toBe(t('receipt.counterTitle'))
+  })
+
+  it.each([
+    ['under its name', 'Mercearia 21', ['Mercearia 21', SHOP_LINE]],
+    ['alone when no name is set', null, [SHOP_LINE]],
+  ])('opens on the shop’s line %s', (_, shopName, over) => {
+    const r = receiptOf(brl, {}, { shopName, shopLine: SHOP_LINE })
+    expect(text(r)).toBe([...over, text(receiptOf(brl))].join('\n'))
+    expect(receiptCardView(r!, t)).toMatchObject({ shop: shopName, shopLine: SHOP_LINE })
+  })
+
+  it('asks nothing of whoever gets the receipt of a send, which comes from the wallet that paid', () => {
+    const r = receiptFor(lightningSend, t, prefs)!
+    expect(r.link).not.toBeNull()
+    expect(receiptCompareNote(r, t)).toBeNull()
+    expect(receiptCardView(r, t).compare).toBeNull()
   })
 
   it('leaves a payment’s own receipt with its title and no footnote or shop', () => {

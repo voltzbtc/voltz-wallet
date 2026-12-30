@@ -746,13 +746,19 @@ describe('removeWallet', () => {
   // The first wallet's id is taken again by the next one, which would print this shop's name and open the
   // phone's screens at its counter.
   test("drops the removed wallet's receipt settings and keeps every other wallet's", async () => {
-    await saveReceiptPrefs('w_gone', { shopName: 'Mercearia 21', phoneScreens: true })
-    await saveReceiptPrefs('w_kept', { shopName: 'Padaria', phoneScreens: true })
+    const shop = { shopName: 'Mercearia 21', shopLine: 'Rua das Laranjeiras, 21', phoneScreens: true, printer: null }
+    await saveReceiptPrefs('w_gone', shop)
+    await saveReceiptPrefs('w_kept', shop)
 
     await removeWallet('w_gone', 'fp')
 
-    expect(await loadReceiptPrefs('w_gone')).toEqual({ shopName: null, phoneScreens: false, printer: null })
-    expect(await loadReceiptPrefs('w_kept')).toEqual({ shopName: 'Padaria', phoneScreens: true, printer: null })
+    expect(await loadReceiptPrefs('w_gone')).toEqual({
+      shopName: null,
+      shopLine: null,
+      phoneScreens: false,
+      printer: null,
+    })
+    expect(await loadReceiptPrefs('w_kept')).toEqual(shop)
   })
 
   test("drops when the removed wallet last asked about purchases and keeps every other wallet's", async () => {

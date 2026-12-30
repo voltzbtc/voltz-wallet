@@ -1565,9 +1565,11 @@
     "output": "輸出",
     "tokenTx": "交易雜湊",
     "checkAt": "查看網址",
-    "qrProof": "QR 碼包含發票和付款證明。",
+    "proof": "證明（preimage）",
+    "qrProof": "掃描以核對證明。",
     "qrMempool": "QR 碼會在 mempool.space 開啟這筆交易。",
     "qrSparkscan": "QR 碼會在 Sparkscan 開啟這筆交易。",
+    "compare": "請在你的錢包裡核對 preimage 和金額（sats）。",
     "notTax": "不是稅務憑證。"
   },
   "street": {
@@ -1695,6 +1697,7 @@
     "introPinAndroid": "要讓手機停留在此畫面，請在手機的安全性設定中開啟螢幕固定。",
     "receipts": "收據",
     "shopName": "收據上的店名",
+    "shopLine": "地址、電話或統一編號",
     "shopNameOptional": "選填",
     "phoneScreens": "允許在櫃檯開啟手機的列印和分享畫面",
     "phoneScreensIos": "這些畫面會讓拿著手機的人看到手機裡的 App、檔案和聯絡人。「引導使用模式」開啟時，它們保持關閉。在這裡選擇的印表機無需開啟這些畫面即可列印。",

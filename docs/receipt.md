@@ -17,10 +17,11 @@ balance, a note, a comment, a success message or a contact name.
 
 What proves the payment, printed on the image in the monospace face and repeated in the text:
 
-- **Lightning send.** The preimage, labelled Proof of payment, only when it hashes to the payment
+- **Lightning send.** The preimage, labelled Proof (preimage), only when it hashes to the payment
   hash, and the payment hash. A hash and a preimage alone prove nothing, since anyone can hash a
   random preimage; the signed BOLT11 invoice ties that hash to the payee and the amount. The invoice
-  is too long to print, so it goes in the text and in the QR, together with the preimage.
+  is too long to print, so it goes with the preimage in
+  [the link to the page that checks them](#the-page-that-checks-a-proof), in the text and in the QR.
 - **On-chain send.** The txid, with the address and the output that pays it as rows, and a
   mempool.space link in the text and the QR.
 - **Token send.** The token transaction hash and a Sparkscan link
@@ -38,7 +39,8 @@ the person's own. The app prints the links and never opens or fetches them.
 - **A receive** names nothing that leads to the receiving wallet: no invoice of its own, no Spark
   transfer id, no token transaction and no deposit txid, which an explorer resolves to the wallet's
   Spark or static deposit address. Only a Lightning payment hash stays, which no explorer resolves,
-  and there is no QR.
+  and there is no QR. The one receive that states more is
+  [a charge's](#why-a-charge-states-its-invoice).
 - **The date** is `Payment.timestamp`, which the binding documents as when the payment was created.
   It reads "Made on", never as a confirmation.
 - **On-chain sends** read "Payment sent". In the SDK (0.29.0, `models/adaptors.rs`) a withdrawal is
@@ -49,6 +51,32 @@ the person's own. The app prints the links and never opens or fetches them.
 - **A send's own identifiers lead to the sender.** A Spark transfer id or a token hash shows the
   sender's Spark address on an explorer, and a txid shows the transaction's change; the person sees
   them in the preview before choosing to share.
+
+## The page that checks a proof
+
+A Lightning proof is checked on a page of the site, `/r`, in the browser of whoever opens it. The receipt's
+QR and the `Check at` line of its text hold one link, made by `receiptLink` in `src/wallet/receiptLink.ts`:
+
+```
+https://www.usevoltz.app[/<language>]/r#1.<INVOICE>.<PROOF>
+```
+
+- **The invoice and the proof stand after the `#`**, which a browser sends to no server. See
+  [what the site's host learns](trust-model.md#the-page-that-checks-a-receipt).
+- **`1` is the format.** The link holds all the page needs, so a printed one checks for as long as the page is
+  there, and another form of it would take another number.
+- **Both are in capitals**, which a QR packs closer. An invoice of about 400 characters with its proof takes 65
+  modules a side, 77 in small letters. The host and the path stay in small letters.
+- **The page opens in the app's language**, in the folder the site gives each of the 24, with English at the
+  root.
+- **What is not a BOLT11 invoice has no link**, since the page could not read it.
+
+What the page tells is that the preimage hashes to the invoice's hash and that the invoice's signature holds,
+never that a payment was made: whoever makes an invoice has its preimage before anyone pays. So no word of
+the receipt beside its QR says paid, in any language (`__tests__/locales.test.ts`).
+
+The app prints the link and never opens it. The page has to answer in every folder before a build that prints
+the link is released.
 
 ## The receipt of a charge
 
@@ -63,10 +91,32 @@ completed receive of the charge's own invoice. It is titled Payment receipt and 
   This is why it can state a currency and the history's receipt cannot;
 - when the payment was made, the network and the payment hash. A time or a hash the record lacks drops
   its line;
-- the shop's name over it, when the owner set one, and at its foot that it is not a tax document.
+- the proof, over the hash, with [the link that checks it](#the-page-that-checks-a-proof) in the QR and in the
+  text, and a line that asks the customer to compare the preimage and the amount in sats in the wallet that
+  paid;
+- the shop's name over it and one line under the name, for an address, a phone or a tax number, each when the
+  owner set it and either without the other, and at its foot that it is not a tax document.
 
-Being a receive, it follows the rule above: no invoice, no transfer id, no QR, and nothing of the wallet,
-its name and its balance included.
+The proof, the QR and the customer's line stand together or not at all. They need a preimage that hashes to the
+record's payment hash and a BOLT11 invoice, and without either the receipt keeps the hash alone. A link too long
+for a QR, past about 4,200 characters, leaves out only the QR, and the text still carries it. The record hands
+on a preimage only when the payment is complete, since on a receive the SDK can hold it before that, and the
+history's detail shows one of a receive under the same rule. No receipt waits for one.
+
+The customer's line names both because a preimage ties a hash and never an amount. Whoever has a preimage can
+sign a second invoice for the same hash and any amount, and the page would find that pair good. Only the wallet
+that paid knows how much left it.
+
+### Why a charge states its invoice
+
+A receive's own invoice stays off its receipt because it can lead to the wallet. An invoice made for a lightning
+address can commit to that address, and one with a Spark route hint names the wallet's Spark address. An invoice
+of charge mode is made for one amount, from no address and with no Spark hint (`preferSparkOverLightning` stays
+false, [merchant-mode.md](merchant-mode.md)), and the customer already had it, in the code that was paid. It
+names the provider's node, the same for every wallet, the hash, the amount, the time and the description. Its
+preimage is what the paying wallet got back.
+
+Nothing else of the wallet goes on it: no transfer id, no name and no balance.
 
 `PaperReceipt` draws it for paper: one column 384 units wide, one for each dot of a 58 mm head, scaled
 to 576 for 80 mm, in black on white with no grey and no divider, since a thermal head has one ink. Each
@@ -76,6 +126,16 @@ to no less than the 20 of the identifiers, in as few lines as those sizes allow.
 a lightning address breaks after its `@` or a dot, since a line that ends inside the ending reads as another
 address, and between letters only where one part is wider than the paper. A hash or an on-chain address has no
 such mark and fills as many lines as it needs.
+
+The shop's line keeps to two lines of the paper, and shrinks from 20 dots to no less than 16 to stay in them. A
+phone or a tax number stays whole on its line. A text whose words do not divide in two, such as three long ones
+or over 44 characters of Chinese, takes a third, since nothing is cut. Where the line reads right to left, a
+phone or a tax number in it is held left to right (`holdNumbers` in `src/i18n/direction.ts`), or its groups come
+out from the last to the first.
+
+A QR takes whole dots for each module and starts on a whole dot. One of 65 modules, as an invoice of about 400
+characters makes, takes five a module, with four modules of white or more on every side. The line under it
+shrinks to stay on one line, from 20 dots to no less than 16, and one too long for that takes two at 20.
 
 The spaces of the paper come from `space` and `rhythm` (`PAPER_GAPS`), and `__tests__/paperReceipt.test.tsx`
 holds them. The caller picks the wordmark's colour: the brand orange for an image and a PDF, black for printed
@@ -94,8 +154,8 @@ the mark as the header (`headerToContent`), the direction and amount as a title 
 (`titleToSubtitle`, then `titleToContent`), a label and its value as one group (`space.sm`), the QR a
 section after the list (`rhythm.section`), its frame padded like the app's `qrFrame` (`space.md`).
 `__tests__/receiptShare.test.tsx` holds every one. The QR is at least 160 points and gives each module
-two points, so a long invoice still scans; the proof QR uses level L and draws the invoice in capitals
-(`src/wallet/qrText.ts`) to leave it room, and an invoice too long for any QR goes in the text alone. A
+two points, so a long invoice still scans; the QR of a proof uses level L, which leaves the invoice the most
+room, and an invoice too long for any QR goes in the text alone. A
 row value too long for its line shrinks to the caption size, and one that still does not fit beside its
 label, such as an on-chain address, goes under the label in full in the monospace face, like an
 identifier, so the receipt never cuts what it states.

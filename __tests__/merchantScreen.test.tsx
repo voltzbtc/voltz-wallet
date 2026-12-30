@@ -222,6 +222,7 @@ const completed = (invoice: string | null, over: Partial<ChargeRecord> = {}): Ch
   invoice,
   amountSat: 7852,
   paymentHash: '21'.repeat(32),
+  preimage: null,
   madeAt: 1_796_750_100,
   ...over,
 })

@@ -118,6 +118,7 @@ const completed = (invoice: string): ChargeRecord => ({
   invoice,
   amountSat: 7852,
   paymentHash: '21'.repeat(32),
+  preimage: null,
   madeAt: NOW / 1000,
 })
 export const receives = (invoice = INVOICE): Promise<void> => act(() => sdk.onRecord!(completed(invoice)))

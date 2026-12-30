@@ -392,6 +392,24 @@ server twice, and the project runs nothing on the path.
   pay, since a server can answer ERROR for a payment still in flight. Neither is shown as Paid, which
   comes only from the wallet's own receive of that invoice.
 
+## The page that checks a receipt
+
+Not active in any released build yet.
+
+The QR on the receipt of a Lightning send or of a charge, and the link in its text, open a page of the site that
+checks the preimage against the invoice ([receipt.md](receipt.md#the-page-that-checks-a-proof)). The app only
+writes the link. Nothing is sent when a receipt is made.
+
+- **What the site's host learns.** That an IP address and a browser asked for the page, in which language and
+  when. The invoice and the preimage stand after the `#`, which a browser keeps to itself.
+- **What whoever holds the receipt learns.** The invoice, with the amount, the payment hash, its description,
+  when it was made and the node that signed it, and the preimage. The preimage moves no money, since the payment
+  it belongs to is already settled. A charge's invoice names nothing of the shop's wallet
+  ([receipt.md](receipt.md#why-a-charge-states-its-invoice)). A send's names whoever was paid, as far as their
+  own invoice does.
+- **What is out of both hands.** The link stays in the history of the browser that opened it, which some browsers
+  sync, and an app used to scan the code can send what it reads to its maker.
+
 ## Authorized charges
 
 From the release that adds the Authorized charges screen (`docs/allowances.md`). Charges are paid from a
@@ -512,8 +530,8 @@ spend. They are the following, grouped by what they hold.
   build removes it, at the first connect, whether notifications are allowed or off, or at a data
   deletion (`dropLegacyPushRecord` in `src/wallet/push.ts`); no build writes it any more.
 - **Preferences.** `settings.json` (currency, language, explorer, the dollar wallet, the shop's name and
-  the printer charge mode prints with, and similar choices), `token-prefs.json` (the tokens each wallet
-  added or hid), `biometric-offer.json`,
+  the line under it that charge mode prints, the printer it prints on, and similar choices),
+  `token-prefs.json` (the tokens each wallet added or hid), `biometric-offer.json`,
   `store-review.json` (the wallet ids the store's review card was asked for) and `price-cache.json`
   (the bitcoin price series).
 

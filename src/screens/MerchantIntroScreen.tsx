@@ -29,6 +29,7 @@ import { canPickPrinter, counterHasReceipts, pickPrinter } from '../wallet/recei
 import {
   loadReceiptPrefs,
   saveReceiptPrefs,
+  SHOP_LINE_MAX,
   SHOP_NAME_MAX,
   type PickedPrinter,
   type ReceiptPrefs,
@@ -49,12 +50,16 @@ const LANDED = Promise.resolve(true)
 
 const AT_START = { start: 0, end: 0 }
 
+// What the owner types for the top of the receipt.
+const TYPED = ['shopName', 'shopLine'] as const
+type Typed = (typeof TYPED)[number]
+
 // The owner's receipt settings of the active wallet, as the file holds them and as the card draws them.
 // Null until they are read, a read the platform refused included, since a switch drawn off before that
 // would say the phone's screens are closed when the file has them open.
 function useReceiptSettings() {
   const [stored, setStored] = useState<(ReceiptPrefs & { walletId: string }) | null>(null)
-  const [shopName, setShopName] = useState('')
+  const [typed, setTyped] = useState<Record<Typed, string>>({ shopName: '', shopLine: '' })
   const [phoneScreens, setPhoneScreens] = useState(false)
   const [switching, setSwitching] = useState(false)
   const [printer, setPrinter] = useState<PickedPrinter | null>(null)
@@ -73,7 +78,7 @@ function useReceiptSettings() {
         const read = await loadReceiptPrefs(walletId, 'rejects')
         if (alive.current) {
           setStored({ ...read, walletId })
-          setShopName(read.shopName ?? '')
+          setTyped({ shopName: read.shopName ?? '', shopLine: read.shopLine ?? '' })
           setPhoneScreens(read.phoneScreens)
           setPrinter(read.printer)
         }
@@ -110,14 +115,16 @@ function useReceiptSettings() {
     return write
   }
 
-  const saveName = (): void => {
-    if (stored !== null && shopName !== (stored.shopName ?? '')) {
-      save({ shopName })
+  // Each field that reads other than the file does, so one a failed write left behind goes with the next.
+  const saveTyped = (): void => {
+    const changed = TYPED.filter(key => stored !== null && typed[key] !== (stored[key] ?? ''))
+    if (changed.length > 0) {
+      save(Object.fromEntries(changed.map(key => [key, typed[key]])))
     }
   }
-  // A name typed and left by the back gesture never loses focus first, so leaving the screen writes it.
-  const leave = useRef(saveName)
-  leave.current = saveName
+  // Text typed and left by the back gesture never loses focus first, so leaving the screen writes it.
+  const leave = useRef(saveTyped)
+  leave.current = saveTyped
   useEffect(() => () => leave.current(), [])
 
   // As the switch below, a printer the file refused goes back to the one the counter would print on.
@@ -132,9 +139,9 @@ function useReceiptSettings() {
 
   return {
     loaded: stored !== null,
-    shopName,
-    setShopName,
-    saveName,
+    typed,
+    type: (key: Typed, text: string): void => setTyped(current => ({ ...current, [key]: text })),
+    saveTyped,
     phoneScreens,
     switching,
     // A switch the file refused goes back to what the file holds, which is what the counter would get.
@@ -165,10 +172,34 @@ function useReceiptSettings() {
     // Everything on the card, written. False when some of it was not, so the mode never starts on
     // settings other than the ones the owner sees.
     settled(): Promise<boolean> {
-      saveName()
+      saveTyped()
       return writes.current
     },
   }
+}
+
+// One line the owner types for the top of the receipt. Android scrolls a text longer than its line to the caret,
+// which stays where typing left it, and iOS goes back to the start by itself. So the caret is held at the start at
+// rest. A touch reports where it put the caret before the focus, and a hold still on by then moves it back.
+function ReceiptField({ onLeave, ...props }: React.ComponentProps<typeof Field> & { onLeave: () => void }) {
+  const { t } = useTranslation()
+  const [atRest, setAtRest] = useState(true)
+  return (
+    <Field
+      {...props}
+      selection={Platform.OS === 'android' && atRest ? AT_START : undefined}
+      onSelectionChange={() => setAtRest(false)}
+      onFocus={() => setAtRest(false)}
+      onBlur={() => {
+        setAtRest(true)
+        onLeave()
+      }}
+      placeholder={t('merchant.shopNameOptional')}
+      autoCapitalize="words"
+      autoCorrect={false}
+      returnKeyType="done"
+    />
+  )
 }
 
 // What turning charge mode on means, read before the phone is handed over, and its one way on. Once
@@ -184,7 +215,6 @@ export function MerchantIntroScreen(): React.JSX.Element {
   const [starting, setStarting] = useState(false)
   const [failed, setFailed] = useState(false)
   const receipts = useReceiptSettings()
-  const [nameAtRest, setNameAtRest] = useState(true)
 
   useEffect(() => {
     let live = true
@@ -281,31 +311,29 @@ export function MerchantIntroScreen(): React.JSX.Element {
           <SectionLabel style={styles.receiptsLabel}>{t('merchant.receipts')}</SectionLabel>
           <Card gap="lg">
             {receipts.loaded ? (
-              <Field
-                label={t('merchant.shopName')}
-                value={receipts.shopName}
-                onChangeText={receipts.setShopName}
-                // Android scrolls a name longer than its line to the caret, which stays where typing left it,
-                // and iOS goes back to the start by itself. So the caret is held at the start at rest. A touch
-                // reports where it put the caret before the focus, and a hold still on by then moves it back.
-                selection={Platform.OS === 'android' && nameAtRest ? AT_START : undefined}
-                onSelectionChange={() => setNameAtRest(false)}
-                onFocus={() => setNameAtRest(false)}
-                onBlur={() => {
-                  setNameAtRest(true)
-                  receipts.saveName()
-                }}
-                placeholder={t('merchant.shopNameOptional')}
-                maxLength={SHOP_NAME_MAX}
-                autoCapitalize="words"
-                autoCorrect={false}
-                returnKeyType="done"
-              />
+              <>
+                <ReceiptField
+                  label={t('merchant.shopName')}
+                  value={receipts.typed.shopName}
+                  onChangeText={text => receipts.type('shopName', text)}
+                  onLeave={receipts.saveTyped}
+                  maxLength={SHOP_NAME_MAX}
+                />
+                <ReceiptField
+                  label={t('merchant.shopLine')}
+                  value={receipts.typed.shopLine}
+                  onChangeText={text => receipts.type('shopLine', text)}
+                  onLeave={receipts.saveTyped}
+                  maxLength={SHOP_LINE_MAX}
+                />
+              </>
             ) : (
-              <View style={styles.fieldSkeleton}>
-                <Skeleton width="60%" height={font.leading.sm} />
-                <Skeleton height={touch.selector} borderRadius={radius.lg} />
-              </View>
+              TYPED.map(key => (
+                <View key={key} style={styles.fieldSkeleton}>
+                  <Skeleton width="60%" height={font.leading.sm} />
+                  <Skeleton height={touch.selector} borderRadius={radius.lg} />
+                </View>
+              ))
             )}
             <View style={styles.phoneScreens}>
               <Row gap="md">

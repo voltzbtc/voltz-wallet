@@ -187,7 +187,7 @@ test('the PDF leaves through the share sheet, by the day of the payment, with th
   expect(others).toEqual([])
   expect(shared!.path.endsWith(`/${FILE}`)).toBe(true)
   expect(shared).toMatchObject({ mime: 'application/pdf', title: 'Share receipt', subject: 'Payment sent' })
-  expect(shared!.text).toContain('Invoice: lnbc210u1ptheirinvoice')
+  expect(shared!.text).toContain(`Check at: https://www.usevoltz.app/r#1.LNBC210U1PTHEIRINVOICE.${'21'.repeat(32)}`)
   expect(said()).toEqual([])
   expect(printer.jobs()).toEqual([])
 })

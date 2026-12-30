@@ -17,12 +17,13 @@ read (`exitHold.ts`). The screen says an exit is under way only when one is; a p
 says the wallet could not be checked, and the next focus reads it again.
 
 The same screen holds the owner's settings for the receipt, kept per wallet in `settings.ts`: the
-shop's name printed over it, whether the counter may open the phone's own print and share screens, off
-until the owner turns it on, and on an iPhone the printer the counter prints on without them. The Printer
+shop's name printed over it, the line under the name (an address, a phone or a tax number, up to 60
+characters), whether the counter may open the phone's own print and share screens, off until the owner turns
+it on, and on an iPhone the printer the counter prints on without them. The Printer
 row opens the system's list, names the printer chosen and lets it be removed. The list shows what is on the
-owner's network, so the mode never opens it. The switch and the printer are written at once and the name
-when its field or the screen is left. A name longer than its line shows its start at rest, which on Android
-takes holding the caret there until the field is in use. A switch or a printer the file refused goes back to what the file
+owner's network, so the mode never opens it. The switch and the printer are written at once, and the name and
+the line when their field or the screen is left. One longer than its field shows its start at rest, which on
+Android takes holding the caret there until the field is in use. A switch or a printer the file refused goes back to what the file
 holds, and Start waits for every write and does not start on one that failed, which it says over the
 button. A file the platform refuses to read leaves the settings undrawn, since the switch may be on in it. The mode reads them at its
 start and never writes them. A build with no native side for the receipt draws none of them
@@ -179,8 +180,10 @@ print screen, or to the printer the owner chose. Send draws it in Paid's place, 
 [receipt.md](receipt.md)), with Send as PDF and Send as photo under it. The way back to Paid is the arrow in the
 header, or Android's back, so nothing that leaves the receipt stands where New charge was. What the receipt
 states comes from the charge that was paid and the record that paid it, both kept with Paid, so neither the
-code of a later charge nor the payment of an earlier one reaches it. The photo and the PDF carry the orange
-wordmark and the print the black one.
+code of a later charge nor the payment of an earlier one reaches it. When that record brings the payment's
+preimage, the receipt states it as the proof, with a QR that opens the page that checks it, in the app's
+language ([receipt.md](receipt.md#the-page-that-checks-a-proof)). Paid never waits for it, and a receipt without
+it states the hash alone. The photo and the PDF carry the orange wordmark and the print the black one.
 
 The print screen and the share sheet show the owner's apps, files, printers and contacts to whoever holds
 the phone, so either opens only while both of these hold (`counterOffers` in `src/wallet/merchant.ts`):

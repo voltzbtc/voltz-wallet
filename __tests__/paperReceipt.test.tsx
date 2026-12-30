@@ -1,12 +1,15 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
 import { I18nManager } from 'react-native'
-import Svg, { Path, Text as SvgText } from 'react-native-svg'
+import Svg, { G, Path, Text as SvgText } from 'react-native-svg'
 import { PAPER_DOTS, PAPER_GAPS, PAPER_WIDTH, PaperReceipt, paperReceiptLayout } from '../src/components/PaperReceipt'
 import type { ReceiptCardView } from '../src/components/ReceiptCard'
 import { BOLT_D, LETTERS_D } from '../src/components/wordmark'
+import { LANGUAGES } from '../src/i18n/languages'
 import { font, palettes, rhythm, space } from '../src/theme'
 import { textWidth } from '../src/wallet/receipt'
+import { SHOP_LINE_MAX } from '../src/wallet/settings'
+import { LINK } from './support/receiptProof'
 
 // The receipt drawn for paper: one column on white, in black, with everything it states whole.
 
@@ -77,6 +80,64 @@ describe('what it states', () => {
     for (const line of lines) {
       expect(textWidth(line, font.size.xxl)).toBeLessThanOrEqual(INNER)
     }
+  })
+
+  test('the shop’s line stands close under its name, and where the name would be without one', () => {
+    const shopLine = 'Rua das Laranjeiras, 21'
+    const [name, line, title] = paperReceiptLayout({ ...VIEW, shopLine }).lines
+    expect(line).toMatchObject({ part: 'shopLine', text: shopLine, size: font.size.xl })
+    expect(line!.top - name!.top).toBe(font.leading.xxl + space.xs)
+    expect(title!.top - line!.top).toBe(font.leading.xxl + space.sm)
+    const [alone, next] = paperReceiptLayout({ ...VIEW, shop: null, shopLine }).lines
+    expect(alone).toMatchObject({ part: 'shopLine', text: shopLine, top: name!.top })
+    expect(next!.part).toBe('title')
+    const root = draw({ view: { ...VIEW, shopLine } })
+    const [drawn] = root.findAll(node => node.type === SvgText && node.props.testID === 'paper-receipt-shopLine')
+    expect(drawn!.props).toMatchObject({ x: PAPER_WIDTH / 2, textAnchor: 'middle', fontSize: font.size.xl })
+  })
+
+  test('no shop’s line leaves the paper as it is', () => {
+    expect(paperReceiptLayout({ ...VIEW, shopLine: null })).toEqual(paperReceiptLayout(VIEW))
+  })
+
+  // Each of SHOP_LINE_MAX characters or a few less, and too wide for two lines at the line's own size.
+  test.each([
+    'Rua das Laranjeiras, 2100, loja 21, Vila Madalena, São Paulo',
+    'AV. DAS NACOES UNIDAS, 21000, LOJA 21, VILA OLIMPIA, SP',
+    'улица Большая Никитская, дом 21, строение 2, офис 21, Москва',
+    'Friedrich-Wilhelm-Straße 21, 10117 Berlin, +49 30 2121212121',
+    '東京都渋谷区神南一丁目二十一番地二十一号珈琲焙煎所ビル二階二十一号室電話〇三',
+  ])('the shop’s line takes two lines and none of it is cut: %s', shopLine => {
+    expect(Array.from(shopLine).length).toBeLessThanOrEqual(SHOP_LINE_MAX)
+    const lines = paperReceiptLayout({ ...VIEW, shopLine }).lines.filter(line => line.part === 'shopLine')
+    expect(lines).toHaveLength(2)
+    expect(lines[0]!.size).toBeLessThan(font.size.xl)
+    expect(lines.map(line => line.text).join('').replaceAll(' ', '')).toBe(shopLine.replaceAll(' ', ''))
+    for (const { text, size } of lines) {
+      expect(size).toBeGreaterThanOrEqual(font.size.base)
+      expect(textWidth(text, size)).toBeLessThanOrEqual(INNER)
+    }
+  })
+
+  // Half of a phone on each line reads as no phone.
+  test.each([
+    ['Rua das Laranjeiras, 21, (21) 92121-2121', '(21) 92121-2121'],
+    ['Mercearia Laranjeiras, loja 21 · (11) 2121-2121', '(11) 2121-2121'],
+    ['Friedrich-Wilhelm-Straße 21, 10117 Berlin, +49 30 2121212121', '+49 30 2121212121'],
+    ['רחוב דיזנגוף 121, תל אביב, 03 123 4567', '03 123 4567'],
+  ])('a phone in the shop’s line keeps to one line of the paper: %s', (shopLine, phone) => {
+    const lines = paperReceiptLayout({ ...VIEW, shopLine }).lines.filter(line => line.part === 'shopLine')
+    expect(lines).toHaveLength(2)
+    expect(lines.filter(line => line.text.includes(phone))).toHaveLength(1)
+  })
+
+  test('a shop’s line too wide for two lines at any size takes as many as it needs, whole', () => {
+    const shopLine = '京'.repeat(SHOP_LINE_MAX)
+    const lines = paperReceiptLayout({ ...VIEW, shopLine }).lines.filter(line => line.part === 'shopLine')
+    expect(lines.map(line => line.text).join('')).toBe(shopLine)
+    expect(lines).toHaveLength(3)
+    // Two lines of 22 at the least size, so three, and at the largest size that takes three.
+    expect(lines[0]!.size).toBe(18)
   })
 
   test('a name of joined emoji wraps between them, none of them split', () => {
@@ -222,15 +283,73 @@ describe('how it is laid out', () => {
   })
 
   test('a QR takes whole dots for each module, over the line that says what it holds', () => {
-    const qr = { payload: `Invoice: lnbc21${'0'.repeat(300)}`, level: 'L' as const, note: 'The QR holds the invoice.' }
+    const qr = { payload: LINK, level: 'L' as const, note: 'Scan to check the proof.' }
     const layout = paperReceiptLayout({ ...VIEW, qr })
-    expect(layout.qr!.side).toBeLessThanOrEqual(INNER)
-    expect(layout.qr!.side).toBeGreaterThan(INNER / 2)
-    expect(Number.isInteger(layout.qr!.side)).toBe(true)
+    // 65 modules of five dots.
+    expect(layout.qr!.side).toBe(325)
     const note = layout.lines.find(line => line.part === 'note')!
-    expect(note.top).toBe(layout.qr!.top + layout.qr!.side + space.sm)
+    expect(note.top).toBe(layout.qr!.top + layout.qr!.side + space.xl)
     expect(draw({ view: { ...VIEW, qr } }).findAllByProps({ testID: 'paper-receipt-qr' }).length).toBeGreaterThan(0)
     expect(draw().findAllByProps({ testID: 'paper-receipt-qr' })).toEqual([])
+  })
+
+  // The width a sentence is taken to have is over what is drawn, so at its full size its last word can fall alone
+  // on a second line.
+  test.each(LANGUAGES.map(({ code }) => code))('%s keeps the line under the QR to one line', code => {
+    const note: string = require(`../src/i18n/locales/${code}.json`).receipt.qrProof
+    const view = { ...VIEW, qr: { payload: LINK, level: 'L' as const, note } }
+    const lines = paperReceiptLayout(view).lines.filter(line => line.part === 'note')
+    expect(lines.map(line => line.text).join(' ')).toBe(note)
+    const [{ size }] = lines
+    expect(lines).toHaveLength(1)
+    // The largest size at which it fits.
+    expect(textWidth(note, size)).toBeLessThanOrEqual(INNER)
+    expect(size === font.size.xl || textWidth(note, size + 1) > INNER).toBe(true)
+    const [drawn] = draw({ view }).findAll(node => node.type === SvgText && node.props.testID === 'paper-receipt-note')
+    expect(drawn!.props.fontSize).toBe(size)
+  })
+
+  test('a line under the QR too long for one line at every size keeps the size of the lines around it', () => {
+    const note = 'Scan to open the page that checks this proof here.'
+    expect(textWidth(note, font.size.base)).toBeGreaterThan(INNER)
+    const lines = paperReceiptLayout({ ...VIEW, qr: { payload: LINK, level: 'L', note } }).lines.filter(
+      line => line.part === 'note',
+    )
+    expect(lines.map(line => line.size)).toEqual([font.size.xl, font.size.xl])
+    expect(lines.map(line => line.text).join(' ')).toBe(note)
+  })
+
+  test('what the customer compares stands under the QR’s line, and where the QR would be without one', () => {
+    const qr = { payload: LINK, level: 'L' as const, note: 'Scan to check the proof.' }
+    const compare = 'Check the preimage and the amount in sats in your wallet.'
+    const layout = paperReceiptLayout({ ...VIEW, qr, compare })
+    const [scan, ...asked] = layout.lines.filter(line => line.part === 'note')
+    expect(scan!.text).toBe(qr.note)
+    expect(asked.map(line => line.text).join(' ')).toBe(compare)
+    expect(asked[0]!.top - scan!.top).toBe(font.leading.xxl + space.md)
+    expect(layout.lines.at(-1)!.top - asked.at(-1)!.top).toBe(font.leading.xxl + rhythm.titleToContent)
+    const bare = paperReceiptLayout({ ...VIEW, compare }).lines
+    const [first] = bare.filter(line => line.part === 'note')
+    const above = bare.filter(line => line.part === 'id').at(-1)!
+    expect(first!.top - above.top).toBe(font.leading.xxl + rhythm.titleToContent)
+  })
+
+  // An odd side has no whole middle, and a code that starts on half a dot prints with its edges uneven.
+  test('a QR starts on a whole dot, with four modules of white on every side', () => {
+    const qr = { payload: LINK, level: 'L' as const, note: 'Scan to check the proof.' }
+    const view = { ...VIEW, qr }
+    const { lines, qr: at } = paperReceiptLayout(view)
+    const root = draw({ view })
+    const code = root.findAllByProps({ testID: 'paper-receipt-qr' })[0]!
+    const box = root.findAll(node => node.type === G && node.findAll(inner => inner === code).length > 0).at(-1)!
+    expect(box.props.transform).toBe(`translate(29 ${at!.top})`)
+    expect(Number.isInteger(at!.top)).toBe(true)
+    const quiet = 4 * (at!.side / 65)
+    const above = lines.filter(line => line.part === 'id').at(-1)!
+    const note = lines.find(line => line.part === 'note')!
+    for (const white of [29, PAPER_WIDTH - 29 - at!.side, at!.top - above.top - font.leading.xxl, note.top - at!.top - at!.side]) {
+      expect(white).toBeGreaterThanOrEqual(quiet)
+    }
   })
 })
 

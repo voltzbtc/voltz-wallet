@@ -1625,9 +1625,11 @@
     "output": "Wyjście",
     "tokenTx": "Hash transakcji",
     "checkAt": "Sprawdź na",
-    "qrProof": "Kod QR zawiera fakturę i dowód płatności.",
+    "proof": "Dowód (preimage)",
+    "qrProof": "Zeskanuj, aby sprawdzić dowód.",
     "qrMempool": "Kod QR otwiera transakcję na mempool.space.",
     "qrSparkscan": "Kod QR otwiera transakcję na Sparkscan.",
+    "compare": "Sprawdź w swoim portfelu preimage i kwotę w sats.",
     "notTax": "To nie jest dokument podatkowy."
   },
   "street": {
@@ -1755,6 +1757,7 @@
     "introPinAndroid": "Aby zatrzymać telefon na tym ekranie, włącz przypinanie ekranu w ustawieniach zabezpieczeń telefonu.",
     "receipts": "Potwierdzenia",
     "shopName": "Nazwa sklepu na potwierdzeniu",
+    "shopLine": "Adres, telefon lub NIP",
     "shopNameOptional": "Opcjonalnie",
     "phoneScreens": "Pozwól przy ladzie otwierać ekrany drukowania i udostępniania telefonu",
     "phoneScreensIos": "Te ekrany pokazują aplikacje, pliki i kontakty z Twojego telefonu osobie, która go trzyma. Pozostają zamknięte, gdy włączony jest Dostęp towarzyszący. Drukarka wybrana tutaj drukuje bez nich.",

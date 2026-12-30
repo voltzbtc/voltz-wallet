@@ -21,6 +21,7 @@ src/
     paymentNotice.ts    what an in-app payment notice says: the record's rail, the asset, the amount
     receipt.ts          what a payment's receipt may state, from the record alone, and a charge's, from the charge
                         and the record that paid it, and how its lines fit
+    receiptLink.ts      the link of a receipt's QR and text to the site's page that checks a Lightning proof, pure
     receiptOut.ts       how a receipt leaves the app beyond its image, the receipt bridge's one reader, for the PDF,
                         the print, the printer the counter prints on without the phone's print screen and
                         the lock state that shuts the phone's own screens there
