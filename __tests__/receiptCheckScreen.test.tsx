@@ -30,6 +30,7 @@ import {
 } from '../src/wallet/spark'
 import { HASH, INVOICE, PREIMAGE } from './support/receiptProof'
 import { restoreWindow, setWindow } from './support/window'
+import { radius } from '../src/theme'
 
 // The screen that says whether a receipt's payment reached the open wallet, over the real verdict, registry and
 // session, with the SDK's reads as doubles that can answer, fail, stay silent and answer late.
@@ -63,6 +64,15 @@ jest.mock('../src/wallet/wallet', () => ({
   },
 }))
 jest.mock('../src/components/TransactionDetailSheet', () => ({ TransactionDetailSheet: jest.fn(() => null) }))
+// The suite's own Skeleton draws nothing, and the shape of the waiting screen is the sizes it is given.
+jest.mock('../src/components/Skeleton', () => {
+  const { createElement } = jest.requireActual('react')
+  const { View } = jest.requireActual('react-native')
+  return {
+    Skeleton: ({ width = '100%', height = 16, borderRadius = 8, style }: Record<string, unknown>) =>
+      createElement(View, { testID: 'skeleton', style: [{ width, height, borderRadius }, style] }),
+  }
+})
 jest.mock('../src/wallet/deviceLocale', () => ({
   deviceDateTimePrefs: () => ({ locale: 'en-US', use24Hour: true }),
 }))
@@ -565,6 +575,11 @@ describe('the figure is the record\'s (I1, I8)', () => {
 })
 
 const reading = (tree: Tree) => state(tree) === 'reading'
+const lateName = () => {
+  const late = later<{ name?: string }>()
+  jest.mocked(loadWalletMeta).mockReturnValueOnce(late.reading)
+  return late
+}
 const says = (tree: Tree, key: string) => words(tree).split('\n').includes(filled(key))
 const checkFailed = "Couldn't check this payment right now. Try again."
 
@@ -750,6 +765,110 @@ describe('a read in flight, failed, silent and late', () => {
     lists.mockResolvedValue(of([]))
     await open()
     expect(lookups.mock.calls).toEqual([[HASH]])
+  })
+})
+
+type Host = ReactTestRenderer.ReactTestRendererJSON
+const hosts = (node: Host): Host[] => (node.children ?? []).filter((child): child is Host => typeof child !== 'string')
+const every = (node: Host): Host[] => [node, ...hosts(node).flatMap(every)]
+const shown = (tree: Tree): Host => tree.toJSON() as Host
+
+// How tall a piece stands at the default text size, by its styles alone: a column adds up, a row is as tall as its
+// tallest, and a text takes its line, times three for the note under the card, as it wraps on a phone.
+function tall(node: Host): number {
+  const style = StyleSheet.flatten(node.props.style) ?? {}
+  if (style.position === 'absolute') {
+    return 0
+  }
+  const inside = hosts(node).filter(child => StyleSheet.flatten(child.props.style)?.position !== 'absolute')
+  const heights = inside.map(tall)
+  const content =
+    node.type === 'Text'
+      ? (style.lineHeight ?? style.fontSize * 1.2) * (String(node.children?.[0]).startsWith('Compare') ? 3 : 1)
+      : style.flexDirection === 'row'
+        ? Math.max(0, ...heights)
+        : heights.reduce((sum, one) => sum + one, 0) + (style.gap ?? 0) * Math.max(0, inside.length - 1)
+  const padding = 2 * (style.paddingVertical ?? style.padding ?? 0) + (style.borderBottomWidth ?? 0)
+  const box = style.height ?? node.props.bbHeight ?? content + padding
+  return Math.max(box, style.minHeight ?? 0) + (style.marginBottom ?? 0)
+}
+
+describe('the screen while it reads takes the shape of a payment received', () => {
+  const isState = (child: Host) => String(child.props.testID ?? '').startsWith('receipt-')
+  // What the scroll holds, the mark with its title and then the card over the note.
+  const body = (tree: Tree) => every(shown(tree)).find(node => hosts(node).some(isState))!
+  const card = (tree: Tree) => hosts(hosts(body(tree))[1]!)[0]!
+  // What stands under the scroll, which is the footer and the inset of the window under it.
+  const footer = (tree: Tree) => hosts(shown(tree)).at(-1)!
+  const pieces = (node: Host) => hosts(node).map(tall)
+
+  test.each([
+    ['one wallet', [A], 2],
+    ['another wallet beside it', [A, B], 3],
+  ])('with %s nothing moves when the answer comes', async (_, held, rows) => {
+    await wallets(held, 'w_a')
+    const late = later<{ walletId: string; answer: OwnPayment[] }>()
+    lists.mockReturnValue(late.reading)
+    const tree = await openAt(402, 874, 1)
+    expect(reading(tree)).toBe(true)
+    const waiting = { body: pieces(body(tree)), card: pieces(card(tree)), footer: tall(footer(tree)) }
+    expect(waiting.card).toHaveLength(rows)
+    // The padding of a footer and a button of 52, with the button's corner.
+    expect(waiting.footer).toBe(100)
+    const [button] = every(footer(tree)).filter(node => node.props.testID === 'skeleton')
+    expect(StyleSheet.flatten(button!.props.style)).toMatchObject({ width: '100%', borderRadius: radius.md })
+    await act(() => late.answer(of([own()])))
+    expect(state(tree)).toBe('received')
+    expect(waiting).toEqual({ body: pieces(body(tree)), card: pieces(card(tree)), footer: tall(footer(tree)) })
+  })
+
+  test.each([1, 3.143])('at %s it says nothing and does nothing, the wallet named or not', async scale => {
+    await wallets([A, B], 'w_a')
+    lists.mockReturnValue(never())
+    const tree = await openAt(402, 874, scale)
+    expect(reading(tree)).toBe(true)
+    expect(tree.root.findAllByType(Text)).toHaveLength(0)
+    expect(JSON.stringify(shown(tree))).not.toContain('Shop')
+    for (const { props } of every(shown(tree))) {
+      expect(props.accessibilityLabel).toBeUndefined()
+      expect(props.accessibilityRole).toBeUndefined()
+      expect(props.accessible).not.toBe(true)
+      expect(props.onClick).toBeUndefined()
+    }
+    expect(said).toEqual([])
+  })
+
+  test.each([
+    ['silent', () => undefined, 2],
+    ['failed', (late: ReturnType<typeof lateName>) => late.fail(new Error('io')), 2],
+    ['late', (late: ReturnType<typeof lateName>) => late.answer({ name: 'Shop' }), 3],
+  ])('it has no row for a name that is out, and with one %s past its limit', async (_, then, rows) => {
+    const late = lateName()
+    await wallets([A, B], 'w_a')
+    lists.mockReturnValue(never())
+    lookups.mockReturnValue(never())
+    const tree = await openAt(402, 874, 1)
+    expect(pieces(card(tree))).toHaveLength(2)
+    await pass(RECEIPT_LIST_WAIT_MS)
+    await act(() => then(late))
+    expect(reading(tree)).toBe(true)
+    expect(pieces(card(tree))).toHaveLength(rows)
+    expect(words(tree)).toBe('')
+  })
+
+  // By the texts' own sizes: a title of 24 and a figure on 48 at twice, a label of 16 at the whole scale.
+  test('at the largest text its pieces grow as the texts they stand for, and a fact stands under its label', async () => {
+    lists.mockReturnValue(never())
+    const tree = await openAt(402, 874, 3.143)
+    const [hero] = hosts(body(tree))
+    const [mark, bars] = hosts(hero!)
+    expect(tall(mark!)).toBe(40)
+    expect(pieces(bars!)).toEqual([expect.closeTo(57.6, 3), 96])
+    expect(tall(footer(tree))).toBeCloseTo(48 + 28 + 16 * 3.143 * 1.2, 3)
+    const [fact, last] = hosts(card(tree))
+    expect(StyleSheet.flatten(fact!.props.style).flexDirection).toBe('column')
+    expect(tall(fact!)).toBeCloseTo(2 * 24 * 3.143 + 4 + 24 + StyleSheet.hairlineWidth, 3)
+    expect(StyleSheet.flatten(last!.props.style).flexDirection).toBe('row')
   })
 })
 
@@ -1045,12 +1164,6 @@ describe('the wallet that was asked', () => {
     expect(state(tree)).toBe('notHere')
     expect(words(tree).split('\n')).not.toContain('Wallet')
   })
-
-  const lateName = () => {
-    const late = later<{ name?: string }>()
-    jest.mocked(loadWalletMeta).mockReturnValueOnce(late.reading)
-    return late
-  }
 
   test('is named when the name answers past its limit, and said then as any change is', async () => {
     const late = lateName()

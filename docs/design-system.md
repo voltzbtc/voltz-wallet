@@ -622,6 +622,9 @@ placeholders shaped like the real content rather than a word.
 - Build the skeletons with the **same structure and height** as the ready state, so the layout does
   not jump when the data arrives. Home while loading is the balance bar, the button pills and asset
   rows with a circle and bars; History is rows shaped like transactions.
+- A screen that can end in several answers waits in the shape of the most common one. The check of a receipt
+  takes a payment received, with the note's three lines and the button in its place, and a row for the wallet
+  once it is named. No name is drawn before the answer is.
 - The camera's line is the one word on a load: while Scan checks a code it says so under the square,
   since the screen has no content whose shape a skeleton could take.
 - It is reusable, so any new screen with a loading state uses `Skeleton`. Do not reach for an
