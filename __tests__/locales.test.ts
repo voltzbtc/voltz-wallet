@@ -989,6 +989,17 @@ test.each(codes)('%s says nothing was paid beside a receipt’s QR', code => {
   }
 })
 
+// A receipt this wallet does not know, or cannot look up yet, says nothing about whether it was paid. A title that
+// carries the word for paid, even denied, is read at a glance as an answer to that.
+test.each(codes)('%s titles a receipt it cannot find without the word for paid', code => {
+  const strings = load(code)
+  const paid = PAID[language(code)]
+  expect(strings['merchant.paid']).toMatch(paid)
+  for (const key of ['receiptCheck.notHere', 'receiptCheck.cannotTell']) {
+    expect([key, strings[key]]).toEqual([key, expect.not.stringMatching(paid)])
+  }
+})
+
 // The one name for the proof that wallets have in common, in Latin letters in every language.
 test.each(codes)('%s names the proof of a receipt by the word preimage too', code => {
   expect(load(code)['receipt.proof']).toMatch(/[(（]preimage[)）]$/i)
