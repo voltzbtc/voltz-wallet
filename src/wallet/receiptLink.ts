@@ -18,7 +18,8 @@ import { siteRoot } from '../i18n/legalLinks'
 const FORMAT = '1'
 const PAGE = '/r'
 
-export const BOLT11 = /^ln(?:bc|tb)[a-z0-9]+$/i
+// A BOLT 11 invoice: its network, an amount or none, the separator and bech32 data, which has no 1, b, i or o.
+export const BOLT11 = /^ln(?:bc|bcrt|tb|tbs)(?:\d+[munp]?)?1[02-9ac-hj-np-z]+$/i
 const PREIMAGE = /^[0-9a-f]{64}$/i
 
 // Null for what the page cannot read: any code that is not a BOLT11 invoice, and a proof that is not 32 bytes

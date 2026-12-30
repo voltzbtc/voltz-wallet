@@ -73,6 +73,7 @@ describe('what a scanned code or a pasted text holds', () => {
     ['no proof', `${PAGE}#1.${INVOICE.toUpperCase()}`],
     ['no invoice', `${PAGE}#1..${PREIMAGE}`],
     ['a code that is not a BOLT11 invoice', `${PAGE}#1.LNURL1DP68GURN8GHJ7.${PREIMAGE}`],
+    ['an invoice with a letter bech32 does not have', `${PAGE}#1.${INVOICE}o.${PREIMAGE}`],
     ['a dot at the end', `${PAGE}#${PAYLOAD}.`],
     ['a second #', `${PAGE}#${PAYLOAD}#x`],
     ['the format alone', `${PAGE}#1`],

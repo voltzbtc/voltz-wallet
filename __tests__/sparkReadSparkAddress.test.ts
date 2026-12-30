@@ -50,6 +50,14 @@ describe('a contact Spark address field (I3)', () => {
     expect(await sparkReadSparkAddress(SPARK)).toEqual({ status: 'wrong' })
   })
 
+  test.each(['sparkrt', 'sparkt', 'sparks'])('the SDK is asked about %s, the prefix of another network', async prefix => {
+    const address = SPARK.replace(/^spark(?=1)/, prefix)
+    sdk.parse.mockResolvedValue(sparkAddress(address, BitcoinNetwork.Regtest))
+
+    expect(await sparkReadSparkAddress(address)).toEqual({ status: 'wrong' })
+    expect(sdk.parse.mock.calls).toEqual([[address]])
+  })
+
   test('a Spark invoice is wrong', async () => {
     sdk.parse.mockResolvedValue({ tag: 'SparkInvoice', inner: [{ invoice: SPARK, network: BitcoinNetwork.Bitcoin }] })
 
@@ -67,6 +75,7 @@ describe('a contact Spark address field (I3)', () => {
     ['a Bitcoin address', 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq'],
     ['an invoice', 'lnbc10u1pjexampleinvoice'],
     ['a URI carrying a Spark address', `bitcoin:?spark=${SPARK}`],
+    ['a prefix no Spark network has', SPARK.replace('spark1', 'sparkabc1')],
     ['garbage', 'hello world'],
   ])('%s is wrong without asking the SDK, so no network is ever asked', async (_label, text) => {
     expect(await sparkReadSparkAddress(text)).toEqual({ status: 'wrong' })
