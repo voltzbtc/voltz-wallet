@@ -108,10 +108,11 @@ exports[`on android and at twice the text size, where all of it still fits: card
             View alignItems="center" gap=8 onLayout=on
               View alignSelf="stretch" backgroundColor="rgba(255, 90, 90, 0.24)" borderCurve="continuous" borderRadius=16 padding=16
                 View flexDirection="row" gap=8
-                  RNSVGSvgViewAndroid align="xMidYMid" backgroundColor="transparent" bbHeight=20 bbWidth=20 borderWidth=0 flex=0 focusable=false height=20 meetOrSlice=0 minX=0 minY=0 vbHeight=24 vbWidth=24 width=20
-                    RNSVGGroup fill={"type":0,"payload":4278190080}
-                      RNSVGPath d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" fill=null propList=["fill","stroke","strokeWidth","strokeLinecap","strokeLinejoin"] stroke={"type":0,"payload":-42406} strokeLinecap=1 strokeLinejoin=1 strokeWidth=2.5
-                      RNSVGPath d="M12 9v4M12 17h.01" fill=null propList=["fill","stroke","strokeWidth","strokeLinecap","strokeLinejoin"] stroke={"type":0,"payload":-42406} strokeLinecap=1 strokeLinejoin=1 strokeWidth=2.5
+                  View paddingTop=5
+                    RNSVGSvgViewAndroid align="xMidYMid" backgroundColor="transparent" bbHeight=30 bbWidth=30 borderWidth=0 flex=0 focusable=false height=30 meetOrSlice=0 minX=0 minY=0 vbHeight=24 vbWidth=24 width=30
+                      RNSVGGroup fill={"type":0,"payload":4278190080}
+                        RNSVGPath d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" fill=null propList=["fill","stroke","strokeWidth","strokeLinecap","strokeLinejoin"] stroke={"type":0,"payload":-42406} strokeLinecap=1 strokeLinejoin=1 strokeWidth=2.5
+                        RNSVGPath d="M12 9v4M12 17h.01" fill=null propList=["fill","stroke","strokeWidth","strokeLinecap","strokeLinejoin"] stroke={"type":0,"payload":-42406} strokeLinecap=1 strokeLinejoin=1 strokeWidth=2.5
                   View flex=1 gap=8
                     Text color="#ffffff" fontSize=14 fontWeight="400" lineHeight=20
                       "Este cartão não paga aqui. Pague pelo código."
@@ -387,10 +388,11 @@ exports[`on android and at twice the text size, where all of it still fits: notM
       View alignSelf="stretch" gap=12 marginTop=32 onStartShouldSetResponderCapture=on
         View backgroundColor="rgba(255, 90, 90, 0.24)" borderCurve="continuous" borderRadius=16 padding=16
           View flexDirection="row" gap=8
-            RNSVGSvgViewAndroid align="xMidYMid" backgroundColor="transparent" bbHeight=20 bbWidth=20 borderWidth=0 flex=0 focusable=false height=20 meetOrSlice=0 minX=0 minY=0 vbHeight=24 vbWidth=24 width=20
-              RNSVGGroup fill={"type":0,"payload":4278190080}
-                RNSVGPath d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" fill=null propList=["fill","stroke","strokeWidth","strokeLinecap","strokeLinejoin"] stroke={"type":0,"payload":-42406} strokeLinecap=1 strokeLinejoin=1 strokeWidth=2.5
-                RNSVGPath d="M12 9v4M12 17h.01" fill=null propList=["fill","stroke","strokeWidth","strokeLinecap","strokeLinejoin"] stroke={"type":0,"payload":-42406} strokeLinecap=1 strokeLinejoin=1 strokeWidth=2.5
+            View paddingTop=5
+              RNSVGSvgViewAndroid align="xMidYMid" backgroundColor="transparent" bbHeight=30 bbWidth=30 borderWidth=0 flex=0 focusable=false height=30 meetOrSlice=0 minX=0 minY=0 vbHeight=24 vbWidth=24 width=30
+                RNSVGGroup fill={"type":0,"payload":4278190080}
+                  RNSVGPath d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" fill=null propList=["fill","stroke","strokeWidth","strokeLinecap","strokeLinejoin"] stroke={"type":0,"payload":-42406} strokeLinecap=1 strokeLinejoin=1 strokeWidth=2.5
+                  RNSVGPath d="M12 9v4M12 17h.01" fill=null propList=["fill","stroke","strokeWidth","strokeLinecap","strokeLinejoin"] stroke={"type":0,"payload":-42406} strokeLinecap=1 strokeLinejoin=1 strokeWidth=2.5
             View flex=1 gap=8
               Text color="#ffffff" fontSize=14 fontWeight="400" lineHeight=20
                 "Não deu para gerar o comprovante. Tente de novo."
@@ -447,10 +449,11 @@ exports[`on android and at twice the text size, where all of it still fits: noti
             View alignSelf="stretch" gap=12 marginTop=32 onStartShouldSetResponderCapture=on
               View backgroundColor="rgba(255, 90, 90, 0.24)" borderCurve="continuous" borderRadius=16 padding=16
                 View flexDirection="row" gap=8
-                  RNSVGSvgViewAndroid align="xMidYMid" backgroundColor="transparent" bbHeight=20 bbWidth=20 borderWidth=0 flex=0 focusable=false height=20 meetOrSlice=0 minX=0 minY=0 vbHeight=24 vbWidth=24 width=20
-                    RNSVGGroup fill={"type":0,"payload":4278190080}
-                      RNSVGPath d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" fill=null propList=["fill","stroke","strokeWidth","strokeLinecap","strokeLinejoin"] stroke={"type":0,"payload":-42406} strokeLinecap=1 strokeLinejoin=1 strokeWidth=2.5
-                      RNSVGPath d="M12 9v4M12 17h.01" fill=null propList=["fill","stroke","strokeWidth","strokeLinecap","strokeLinejoin"] stroke={"type":0,"payload":-42406} strokeLinecap=1 strokeLinejoin=1 strokeWidth=2.5
+                  View paddingTop=5
+                    RNSVGSvgViewAndroid align="xMidYMid" backgroundColor="transparent" bbHeight=30 bbWidth=30 borderWidth=0 flex=0 focusable=false height=30 meetOrSlice=0 minX=0 minY=0 vbHeight=24 vbWidth=24 width=30
+                      RNSVGGroup fill={"type":0,"payload":4278190080}
+                        RNSVGPath d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" fill=null propList=["fill","stroke","strokeWidth","strokeLinecap","strokeLinejoin"] stroke={"type":0,"payload":-42406} strokeLinecap=1 strokeLinejoin=1 strokeWidth=2.5
+                        RNSVGPath d="M12 9v4M12 17h.01" fill=null propList=["fill","stroke","strokeWidth","strokeLinecap","strokeLinejoin"] stroke={"type":0,"payload":-42406} strokeLinecap=1 strokeLinejoin=1 strokeWidth=2.5
                   View flex=1 gap=8
                     Text color="#ffffff" fontSize=14 fontWeight="400" lineHeight=20
                       "O comprovante não foi impresso. Confira a impressora e tente de novo."
@@ -2563,10 +2566,11 @@ exports[`on ios and at twice the text size, where all of it still fits: notMade 
       View alignSelf="stretch" gap=12 marginTop=32 onStartShouldSetResponderCapture=on
         View backgroundColor="rgba(255, 90, 90, 0.24)" borderCurve="continuous" borderRadius=16 padding=16
           View flexDirection="row" gap=8
-            RNSVGSvgView align="xMidYMid" backgroundColor="transparent" bbHeight=20 bbWidth=20 borderWidth=0 flex=0 focusable=false height=20 meetOrSlice=0 minX=0 minY=0 vbHeight=24 vbWidth=24 width=20
-              RNSVGGroup fill={"type":0,"payload":4278190080}
-                RNSVGPath d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" fill=null propList=["fill","stroke","strokeWidth","strokeLinecap","strokeLinejoin"] stroke={"type":0,"payload":4294924890} strokeLinecap=1 strokeLinejoin=1 strokeWidth=2.5
-                RNSVGPath d="M12 9v4M12 17h.01" fill=null propList=["fill","stroke","strokeWidth","strokeLinecap","strokeLinejoin"] stroke={"type":0,"payload":4294924890} strokeLinecap=1 strokeLinejoin=1 strokeWidth=2.5
+            View paddingTop=5
+              RNSVGSvgView align="xMidYMid" backgroundColor="transparent" bbHeight=30 bbWidth=30 borderWidth=0 flex=0 focusable=false height=30 meetOrSlice=0 minX=0 minY=0 vbHeight=24 vbWidth=24 width=30
+                RNSVGGroup fill={"type":0,"payload":4278190080}
+                  RNSVGPath d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" fill=null propList=["fill","stroke","strokeWidth","strokeLinecap","strokeLinejoin"] stroke={"type":0,"payload":4294924890} strokeLinecap=1 strokeLinejoin=1 strokeWidth=2.5
+                  RNSVGPath d="M12 9v4M12 17h.01" fill=null propList=["fill","stroke","strokeWidth","strokeLinecap","strokeLinejoin"] stroke={"type":0,"payload":4294924890} strokeLinecap=1 strokeLinejoin=1 strokeWidth=2.5
             View flex=1 gap=8
               Text color="#ffffff" fontSize=14 fontWeight="400" lineHeight=20 textAlign="left"
                 "Não deu para gerar o comprovante. Tente de novo."
@@ -2623,10 +2627,11 @@ exports[`on ios and at twice the text size, where all of it still fits: notice 1
             View alignSelf="stretch" gap=12 marginTop=32 onStartShouldSetResponderCapture=on
               View backgroundColor="rgba(255, 90, 90, 0.24)" borderCurve="continuous" borderRadius=16 padding=16
                 View flexDirection="row" gap=8
-                  RNSVGSvgView align="xMidYMid" backgroundColor="transparent" bbHeight=20 bbWidth=20 borderWidth=0 flex=0 focusable=false height=20 meetOrSlice=0 minX=0 minY=0 vbHeight=24 vbWidth=24 width=20
-                    RNSVGGroup fill={"type":0,"payload":4278190080}
-                      RNSVGPath d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" fill=null propList=["fill","stroke","strokeWidth","strokeLinecap","strokeLinejoin"] stroke={"type":0,"payload":4294924890} strokeLinecap=1 strokeLinejoin=1 strokeWidth=2.5
-                      RNSVGPath d="M12 9v4M12 17h.01" fill=null propList=["fill","stroke","strokeWidth","strokeLinecap","strokeLinejoin"] stroke={"type":0,"payload":4294924890} strokeLinecap=1 strokeLinejoin=1 strokeWidth=2.5
+                  View paddingTop=5
+                    RNSVGSvgView align="xMidYMid" backgroundColor="transparent" bbHeight=30 bbWidth=30 borderWidth=0 flex=0 focusable=false height=30 meetOrSlice=0 minX=0 minY=0 vbHeight=24 vbWidth=24 width=30
+                      RNSVGGroup fill={"type":0,"payload":4278190080}
+                        RNSVGPath d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" fill=null propList=["fill","stroke","strokeWidth","strokeLinecap","strokeLinejoin"] stroke={"type":0,"payload":4294924890} strokeLinecap=1 strokeLinejoin=1 strokeWidth=2.5
+                        RNSVGPath d="M12 9v4M12 17h.01" fill=null propList=["fill","stroke","strokeWidth","strokeLinecap","strokeLinejoin"] stroke={"type":0,"payload":4294924890} strokeLinecap=1 strokeLinejoin=1 strokeWidth=2.5
                   View flex=1 gap=8
                     Text color="#ffffff" fontSize=14 fontWeight="400" lineHeight=20 textAlign="left"
                       "O comprovante não foi impresso. Confira a impressora e tente de novo."
