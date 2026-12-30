@@ -44,7 +44,7 @@ const SENT: HistoryItem = {
   asset: null,
   destination: 'seunome@usevoltz.app',
   lnAddress: 'seunome@usevoltz.app',
-  invoice: 'lnbc210u1ptheirinvoice',
+  invoice: 'lnbc210u1pthepayeestext',
   paymentHash: 'de1349c105ffe29ab10b68492986aa6c081672d045b02d474570fbf5bda3a40d',
   preimage: '21'.repeat(32),
   description: 'private note',
@@ -163,7 +163,7 @@ test.each([
   expect(paper!.props.mark).toBe(mark)
   expect(paper!.props.view).toEqual(image)
   // The proof goes to paper with it.
-  expect(paper!.props.view.qr.payload).toContain('LNBC210U1PTHEIRINVOICE')
+  expect(paper!.props.view.qr.payload).toContain('LNBC210U1PTHEPAYEESTEXT')
   expect(JSON.stringify(paper!.props.view)).not.toContain('private note')
   const sizes: unknown[] = []
   await drawsPaper((done, size) => {
@@ -187,7 +187,7 @@ test('the PDF leaves through the share sheet, by the day of the payment, with th
   expect(others).toEqual([])
   expect(shared!.path.endsWith(`/${FILE}`)).toBe(true)
   expect(shared).toMatchObject({ mime: 'application/pdf', title: 'Share receipt', subject: 'Payment sent' })
-  expect(shared!.text).toContain(`Check at: https://www.usevoltz.app/r#1.LNBC210U1PTHEIRINVOICE.${'21'.repeat(32)}`)
+  expect(shared!.text).toContain(`Check at: https://www.usevoltz.app/r#1.LNBC210U1PTHEPAYEESTEXT.${'21'.repeat(32)}`)
   expect(said()).toEqual([])
   expect(printer.jobs()).toEqual([])
 })
@@ -291,7 +291,7 @@ describe('the room the preview takes', () => {
   // The walked receipt, one with every line a send can state over the densest QR, and one with none of them.
   const RECEIPTS: [string, HistoryItem][] = [
     ['a payment sent', SENT],
-    ['a payment sent with the longest lines', { ...SENT, invoice: `lnbc${'2'.repeat(1500)}`, lnAddress: `${'nome'.repeat(12)}@usevoltz.app` }],
+    ['a payment sent with the longest lines', { ...SENT, invoice: `lnbc1${'2'.repeat(1499)}`, lnAddress: `${'nome'.repeat(12)}@usevoltz.app` }],
     ['a payment received', { ...SENT, direction: 'received', destination: undefined, lnAddress: undefined, preimage: undefined }],
   ]
 

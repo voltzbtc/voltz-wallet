@@ -32,7 +32,7 @@ const NB = '\u00a0'
 // sha256 of PREIMAGE, computed apart with node:crypto.
 const PREIMAGE = '21'.repeat(32)
 const HASH = 'de1349c105ffe29ab10b68492986aa6c081672d045b02d474570fbf5bda3a40d'
-const INVOICE = 'lnbc210u1p5theirsignedinvoice'
+const INVOICE = 'lnbc210u1p5thepayeestext'
 const CHECK_LINK = `https://www.usevoltz.app/r#1.${INVOICE.toUpperCase()}.${PREIMAGE.toUpperCase()}`
 const TXID = '21e8c0a5'.padEnd(64, 'b')
 const TOKEN_TX = '0c21d9e8'.padEnd(64, 'a')
@@ -67,7 +67,7 @@ const lightningReceive: HistoryItem = {
   direction: 'received',
   amountSat: 21_021,
   feesSat: 0,
-  invoice: 'lnbc210u1pmyowninvoice',
+  invoice: 'lnbc210u1pmywalletstext',
   paymentHash: HASH,
   preimage: PREIMAGE,
   zap: { comment: 'gm' },
@@ -333,7 +333,7 @@ describe('preimage as proof (I6)', () => {
 describe('a QR that cannot hold the proof', () => {
   it('leaves the QR off and keeps the link in the text', () => {
     // Past the 4,296 capitals a QR holds at level L.
-    const long = `lnbc${'q'.repeat(4300)}`
+    const long = `lnbc1${'q'.repeat(4299)}`
     const r = receiptFor({ ...lightningSend, invoice: long }, t, prefs)
     expect(r?.qr).toBeNull()
     expect(idKeys(r)).toEqual(['preimage', 'paymentHash'])
@@ -375,7 +375,7 @@ describe('the text', () => {
 })
 
 describe('the receipt of a charge', () => {
-  const CHARGE_INVOICE = 'lnbc78520n1pthechargeinvoice'
+  const CHARGE_INVOICE = 'lnbc78520n1pthechargetext'
   type Shop = Pick<ReceiptPrefs, 'shopName' | 'shopLine'>
   const NO_SHOP: Shop = { shopName: null, shopLine: null }
   const SHOP: Shop = { shopName: 'Mercearia 21', shopLine: null }
@@ -456,7 +456,7 @@ describe('the receipt of a charge', () => {
     expect(receiptOf(brl, { direction: 'send' })).toBeNull()
     expect(receiptOf(brl, { invoice: null })).toBeNull()
     // The same amount on the next customer's code, paid while this one is on screen.
-    const next = newCharge('lnbc78520n1pthenextcustomer', brl.sats, brl.fiat, TS * 1000 + 60_000)
+    const next = newCharge('lnbc78520n1pthenextcharge', brl.sats, brl.fiat, TS * 1000 + 60_000)
     expect(chargeReceiptFor(brl, paidBy(next), NO_SHOP, t, prefs)).toBeNull()
     expect(chargeReceiptFor(next, paidBy(brl), NO_SHOP, t, prefs)).toBeNull()
   })

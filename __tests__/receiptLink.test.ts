@@ -37,7 +37,23 @@ test.each(codes)('%s fits a QR of 65 modules', code => {
 })
 
 test.each([
+  ['the main network', 'lnbc'],
+  ['an amount in whole bitcoin', 'lnbc21'],
+  ['an amount in thousandths', 'lnbc21m'],
+  ['an amount in millionths', 'lnbc210u'],
+  ['an amount in billionths', 'lnbc210000n'],
+  ['an amount in trillionths', 'lnbc210000000p'],
+  ['a testnet', 'lntb210u'],
+  ['the signet', 'lntbs210u'],
+  ['the regtest', 'lnbcrt210u'],
+])('is written for an invoice of %s', (_, prefix) => {
+  const invoice = INVOICE.replace(/^lnbc210u(?=1)/, prefix)
+  expect(receiptLink(invoice, PREIMAGE, 'pt-BR')).toContain(`#1.${invoice.toUpperCase()}.`)
+})
+
+test.each([
   ['no invoice', '', PREIMAGE],
+  ['an invoice with a letter bech32 does not have', `${INVOICE}b`, PREIMAGE],
   ['a Spark invoice', 'spark1myowninvoice', PREIMAGE],
   ['a BOLT12 invoice', 'lni1qqg', PREIMAGE],
   ['an LNURL', 'lnurl1dp68gurn8ghj7', PREIMAGE],

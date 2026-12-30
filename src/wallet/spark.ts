@@ -6488,7 +6488,7 @@ export type SparkAddressRead = { status: 'ok'; address: string } | { status: 'wr
 // Only text of a bare Spark address's shape reaches `parse`, so the parse is the SDK's offline bech32m
 // decode and never a server: an invoice, a lightning address, a URI or a Bitcoin address is refused
 // before it, with no network to be down.
-const SPARK_ADDRESS_TEXT = /^spark[a-z]*1[02-9ac-hj-np-z]+$/i
+const SPARK_ADDRESS_TEXT = /^spark(?:rt|t|s)?1[02-9ac-hj-np-z]+$/i
 
 /**
  * What a contact's Spark address field holds: a mainnet Spark address, as the SDK reads it, or not one.

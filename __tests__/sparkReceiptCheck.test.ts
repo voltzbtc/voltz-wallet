@@ -157,8 +157,20 @@ describe('the invoice of a receipt', () => {
     expect((await sparkReadReceiptInvoice(INVOICE)).answer).toBeNull()
   })
 
-  // An address, a name or a URL would send a request.
-  test.each(['yourname@usevoltz.app', '$cashtag', 'lnurl1dp68gurn8ghj7', 'bitcoin:bc1qexample', `${INVOICE}@evil.com`, ''])(
+  // Only text of an invoice's shape is handed to the SDK.
+  test.each([
+    'yourname@usevoltz.app',
+    '$cashtag',
+    'lnurl1dp68gurn8ghj7',
+    'bitcoin:bc1qexample',
+    `${INVOICE}@evil.com`,
+    ...['1', 'b', 'i', 'o', '.', ' '].map(letter => INVOICE.slice(0, 40) + letter + INVOICE.slice(40)),
+    'lnbc20u',
+    'lnbc210u1',
+    'lnbc210x1p4ngg7ypp5',
+    'lnxy210u1p4ngg7ypp5',
+    '',
+  ])(
     '%s never reaches the SDK',
     async text => {
       expect((await sparkReadReceiptInvoice(text)).answer).toBeNull()

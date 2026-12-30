@@ -27,7 +27,7 @@ const { shareSheet } = jest.requireMock('../specs/NativeVoltzShare') as {
 
 const PREIMAGE = '21'.repeat(32)
 const HASH = 'de1349c105ffe29ab10b68492986aa6c081672d045b02d474570fbf5bda3a40d'
-const LINK = `https://www.usevoltz.app/r#1.LNBC210U1PTHEIRINVOICE.${PREIMAGE}`
+const LINK = `https://www.usevoltz.app/r#1.LNBC210U1PTHEPAYEESTEXT.${PREIMAGE}`
 const PNG = 'iVBORw0KGgo='
 
 const SENT: HistoryItem = {
@@ -41,7 +41,7 @@ const SENT: HistoryItem = {
   asset: null,
   destination: 'seunome@usevoltz.app',
   lnAddress: 'seunome@usevoltz.app',
-  invoice: 'lnbc210u1ptheirinvoice',
+  invoice: 'lnbc210u1pthepayeestext',
   paymentHash: HASH,
   preimage: PREIMAGE,
   description: 'private note',
@@ -238,7 +238,7 @@ describe('the preview and what leaves', () => {
     expect(card.props.view.qr.level).toBe('L')
     const { title, amount, rows, ids, qr } = card.props.view
     const printed = JSON.stringify({ title, amount, rows, ids, note: qr.note, label: card.props.label })
-    for (const absent of ['private note', 'lnbc210u1ptheirinvoice', '$']) {
+    for (const absent of ['private note', 'lnbc210u1pthepayeestext', '$']) {
       expect(printed.toLowerCase()).not.toContain(absent)
     }
   })
