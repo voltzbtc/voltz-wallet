@@ -977,6 +977,68 @@ describe('the wallet that was asked', () => {
     expect(words(tree).split('\n')).not.toContain('Wallet')
   })
 
+  const lateName = () => {
+    const late = later<{ name?: string }>()
+    jest.mocked(loadWalletMeta).mockReturnValueOnce(late.reading)
+    return late
+  }
+
+  test('is named when the name answers past its limit, and said then as any change is', async () => {
+    const late = lateName()
+    await wallets([A, B], 'w_a')
+    lists.mockResolvedValue(of([own()]))
+    const tree = await open()
+    await pass(RECEIPT_LIST_WAIT_MS)
+    expect(words(tree)).not.toContain('Wallet')
+    expect(said).toHaveLength(1)
+    await act(() => late.answer({ name: 'Shop' }))
+    expect(words(tree).split('\n')).toEqual(expect.arrayContaining(['Wallet', 'Shop']))
+    expect(said).toHaveLength(2)
+    expect(said[1]).toMatch(/^Received in this wallet, .*, Wallet, Shop, Compare /)
+  })
+
+  test('is not named by a name that fails past its limit', async () => {
+    const late = lateName()
+    await wallets([A, B], 'w_a')
+    const tree = await open()
+    await pass(RECEIPT_LIST_WAIT_MS)
+    await act(() => late.fail(new Error('io')))
+    expect(state(tree)).toBe('notHere')
+    expect(words(tree)).not.toContain('Wallet')
+    expect(said).toHaveLength(1)
+  })
+
+  test('is never named by the late name of the wallet that was open before', async () => {
+    const late = lateName()
+    await wallets([A, B], 'w_a')
+    const tree = await open()
+    await pass(RECEIPT_LIST_WAIT_MS)
+    await wallets([A, B], 'w_b')
+    invoices.mockResolvedValue(of(paper(), 'w_b'))
+    lists.mockResolvedValue(of([own()], 'w_b'))
+    const second = lateName()
+    await act(() => mockSwitched.forEach(cb => cb('w_b')))
+    expect(state(tree)).toBe('received')
+    await act(() => late.answer({ name: 'Shop' }))
+    expect(words(tree)).not.toContain('Shop')
+    await pass(RECEIPT_LIST_WAIT_MS)
+    await act(() => second.answer({ name: 'Savings' }))
+    expect(words(tree)).toContain('Savings')
+    expect(words(tree)).not.toContain('Shop')
+  })
+
+  test('is not named by a late name of another wallet than the one that answered', async () => {
+    const late = lateName()
+    await wallets([A, B], 'w_a')
+    invoices.mockResolvedValue(of(paper(), 'w_b'))
+    lists.mockResolvedValue(of([own()], 'w_b'))
+    const tree = await open()
+    await pass(RECEIPT_LIST_WAIT_MS)
+    await act(() => late.answer({ name: 'Shop' }))
+    expect(state(tree)).toBe('received')
+    expect(words(tree)).not.toContain('Shop')
+  })
+
   test.each(CASES.map(c => [c.name, c] as const))('the decoy session draws what a phone with that wallet alone draws: %s', async (_, c) => {
     c.given()
     await wallets([B], 'w_b')
