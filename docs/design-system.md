@@ -455,6 +455,10 @@ adjacent font, with a weight matching the text's. There is no separate icon scal
 contextual.
 
 - An inline icon beside a 14pt label sits around 14 to 16; beside 16pt body text, around 18 to 22.
+- A `Notice`'s icon is 20 and opens its row at the default text size, over a body's first line by two points and
+  in the middle of a caption's. A larger text takes it along up to one and a half times
+  (`textScale.noticeIconMax`), in the middle of the first line. The leading of that line is read off the first
+  `Txt` the notice is given, so a notice opens with one.
 - An icon in a `GradientButton` is 18. Send and Receive, the two actions a wallet opens on, draw theirs at 22
   with a stroke of 3. `buttonIconSource.test.ts` reads every one.
 - Inside a selector, a mark follows the label the same way, 16 in a segment beside its 14pt label
