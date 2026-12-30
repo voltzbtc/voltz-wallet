@@ -78,6 +78,39 @@ the receipt beside its QR says paid, in any language (`__tests__/locales.test.ts
 The app prints the link and never opens it. The page has to answer in every folder before a build that prints
 the link is released.
 
+## Checking a receipt in the app
+
+The page tells whether a receipt's proof is its invoice's. Whether the payment reached a wallet is known only to
+that wallet, so whoever is handed a receipt reads it with the app, and `ReceiptCheckScreen` answers for the wallet
+that is open. Check a receipt, on [charge mode's opening screen](merchant-mode.md#turning-it-on), opens the camera for
+it, and a receipt read by the camera that pays goes to the same screen. No path from a receipt leads to a payment, and
+the check opens no link and writes nothing.
+
+`verdictOf` in `src/wallet/receiptCheck.ts` settles it by the invoice's payment hash, from the wallet's own payments
+and, when none of them completed, from what the Spark operators answer for that hash:
+
+- **Received** takes a completed receive of the hash in the wallet's record. The amount and the date shown are that
+  record's, never the paper's, and an amount other than the invoice's is a state of its own.
+- **Not in this wallet** takes both answers, each empty, and an invoice made on or after 1 February 2026, since the
+  operators may hold nothing of an earlier one. Without all three the screen says it can't tell yet.
+- **A proof that is not the invoice's** is a receipt that does not match, whatever the wallet holds.
+
+What it never says:
+
+- **That a receipt was not paid.** The payment may have gone to another wallet, and the two titles that find nothing
+  carry no word for paid in any language (`__tests__/locales.test.ts`).
+- **Who paid, what for, or that the figure in a local currency is right.** The wallet knows none of them, and the
+  screen asks for the amount in sats and the date to be compared with the paper.
+- **That a held payment is on its way.** Anyone can lock an amount to a hash of their choice, to any wallet, and have
+  it returned, so one that still waits for its preimage (`WaitingForPreimage`) counts for nothing.
+
+The hash is all that leaves the phone, and only when the wallet's record does not answer alone
+([trust-model.md](trust-model.md#checking-a-receipt-in-the-app)).
+
+With dollar mode on, the check can say received while History and the payment's detail still say pending, for up to
+ten minutes. The check goes by the SDK's own status, which is complete once the money is in, and those two wait for
+the conversion queued after it (`legStatus` in `src/wallet/spark.ts`).
+
 ## The receipt of a charge
 
 The receipt a shop gives a customer from [charge mode](merchant-mode.md) is the same `Receipt`, built by

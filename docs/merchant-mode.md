@@ -16,6 +16,9 @@ A wallet whose emergency exit is alive or unreadable cannot start it, the same h
 read (`exitHold.ts`). The screen says an exit is under way only when one is; a plan it could not read
 says the wallet could not be checked, and the next focus reads it again.
 
+Above the settings, Check a receipt tells whether the payment of a receipt someone hands over reached this wallet
+([receipt.md](receipt.md#checking-a-receipt-in-the-app)). It is the owner's, and the counter has no way to it.
+
 The same screen holds the owner's settings for the receipt, kept per wallet in `settings.ts`: the
 shop's name printed over it, the line under the name (an address, a phone or a tax number, up to 60
 characters), whether the counter may open the phone's own print and share screens, off until the owner turns
