@@ -233,8 +233,9 @@ const PLACED = new RegExp(
 
 // An amount in sats or in a token, as withUnit writes it and with its sign, or with the dots of a hidden one in the
 // place of its digits. What follows the figure is a unit when it is more than another group of digits, and no list,
-// since `rest` also carries one of names. A currency's amount is not one, since the languages that run from the right
-// open theirs with a mark or with the symbol.
+// since `rest` also carries one of names. A currency's amount from formatFiat is not one, since the languages that
+// run from the right open theirs with a mark or with the symbol. A price the store wrote is one when its symbol
+// closes it (`4,99 €`), and it reads in a sentence as the store shows it.
 const AMOUNT_WITH_UNIT = /^(?:[\u2248+\-\u2212]\s?)*[0-9\u2022][0-9\u2022.,\s]*\s(?![0-9.,\s]*$)[^\s,\u060C][^,\u060C]*$/
 
 const BARE_NUMBER = /^[0-9]*$/

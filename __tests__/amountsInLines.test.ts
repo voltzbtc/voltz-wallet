@@ -274,6 +274,21 @@ describe('A2, an amount of a currency is held as it was', () => {
       }
     }
   })
+
+  // The store writes its price for the phone or for its own country, whatever language the app is in.
+  test.each(RTL)('in %s, a price the store wrote reads as the store shows it', async lng => {
+    await i18n.changeLanguage(lng)
+    for (const [key, ask] of [['store.namePrice', 'name'], ['useDomain.priceLine', 'domain']] as const) {
+      for (const price of [`4,99${N}€`, `4,99${N}zł`, `4,99${N}CHF`, `1${N}234,50${N}€`]) {
+        const line = i18n.t(key, { [ask]: 'Voltz', price })
+        expect(count(line, held(price))).toBe(1)
+        expect(count(line, '\u2068')).toBe(1)
+      }
+      for (const price of ['$4.99', `AED${N}4.99`]) {
+        expect(i18n.t(key, { [ask]: 'Voltz', price })).not.toContain('\u2068')
+      }
+    }
+  })
 })
 
 describe('A3, what leaves the app holds only what was written', () => {
