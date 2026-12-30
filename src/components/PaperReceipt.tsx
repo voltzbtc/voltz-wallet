@@ -1,7 +1,7 @@
 import React, { forwardRef } from 'react'
 import { I18nManager } from 'react-native'
 import Svg, { G, Path, Rect } from 'react-native-svg'
-import { holdNumbers, opensRTL } from '../i18n/direction'
+import { holdNumbers, joinNumbers, opensRTL } from '../i18n/direction'
 import { lettersOf } from '../i18n/letters'
 import { font, palettes, rhythm, space } from '../theme'
 import { cardQrPath, exportSizeFor, qrModuleCount } from '../wallet/addressCard'
@@ -162,7 +162,8 @@ export function paperReceiptLayout(view: ReceiptCardView) {
     head('shop', wrap(view.shop, PARTS.shop.size))
   }
   if (view.shopLine) {
-    const { lines: texts, size } = wrapWithin(view.shopLine, PARTS.shopLine.size, 2)
+    const { lines: joined, size } = wrapWithin(joinNumbers(view.shopLine), PARTS.shopLine.size, 2)
+    const texts = joined.map(line => line.replaceAll('\u00A0', ' '))
     const held = opensRTL(view.shopLine) ? texts.map(holdNumbers) : texts
     head('shopLine', held, size, view.shop ? PAPER_GAPS.shopToLine : PAPER_GAPS.headLine)
   }

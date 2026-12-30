@@ -247,8 +247,12 @@ describe('the receipts of charge mode', () => {
     await saveReceiptPrefs('w1', { [key]: '\u{1F34E}'.repeat(max + 5) })
     expect(await kept()).toBe('\u{1F34E}'.repeat(max))
 
-    await saveReceiptPrefs('w1', { [key]: ' \n ' })
-    expect(await kept()).toBeNull()
+    for (const blank of [' \n ', '\u200B\u200B', '\u0085', '\u200F \u2069']) {
+      await saveReceiptPrefs('w1', { [key]: blank })
+      expect(await kept()).toBeNull()
+    }
+    await saveReceiptPrefs('w1', { [key]: 'Mercearia\u008521' })
+    expect(await kept()).toBe('Mercearia 21')
   })
 
   // A file another version wrote, or a damaged one.

@@ -1566,7 +1566,7 @@
     "tokenTx": "Hash transaksi",
     "checkAt": "Periksa di",
     "proof": "Bukti (preimage)",
-    "qrProof": "Pindai untuk memeriksa bukti.",
+    "qrProof": "Pindai untuk memeriksa preimage.",
     "qrMempool": "QR membuka transaksi di mempool.space.",
     "qrSparkscan": "QR membuka transaksi di Sparkscan.",
     "compare": "Periksa preimage dan jumlah dalam sats di dompet Anda.",

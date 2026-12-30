@@ -1,6 +1,6 @@
 import i18n from 'i18next'
 import '../src/i18n'
-import { holdAmountsInLine, holdDirection, holdNumbers, opensRTL } from '../src/i18n/direction'
+import { holdAmountsInLine, holdDirection, holdNumbers, joinNumbers, opensRTL } from '../src/i18n/direction'
 import { LANGUAGES, isRTL } from '../src/i18n/languages'
 import ar from '../src/i18n/locales/ar.json'
 import he from '../src/i18n/locales/he.json'
@@ -247,6 +247,12 @@ describe('a number in groups, in a line the person typed', () => {
   test('one with a single group, and groups that may be two numbers, stay as typed', () => {
     for (const line of ['רחוב הרצל 21', 'רחוב הרצל 21 (קומה 2)', 'شارع 21 2121212', 'رقم ٠١١ ٢١٢ ٣٤٥٦', '21, 22', '']) {
       expect(holdNumbers(line)).toBe(line)
+      expect(joinNumbers(line)).toBe(line)
     }
+  })
+
+  test('the groups of one phone are joined, and nothing else of the line is', () => {
+    expect(joinNumbers('Rua 21, (21) 92121 2121, sala 21')).toBe('Rua 21, (21)\u00A092121\u00A02121, sala 21')
+    expect(joinNumbers('21 (21) 2121-2121')).toBe('21 (21) 2121-2121')
   })
 })

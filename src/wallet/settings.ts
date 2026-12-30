@@ -192,13 +192,14 @@ export async function forgetDollarMode(walletId: string): Promise<void> {
   })
 }
 
-// A line break in what the owner typed would read as a line of the receipt, so every run of space becomes one.
+// A line break in what the owner typed would read as a line of the receipt, so every run of space becomes one,
+// U+0085 included, which \s leaves out. A line of characters that draw nothing is no line.
 function typedLineOf(value: unknown, max: number): string | null {
   if (typeof value !== 'string') {
     return null
   }
-  const line = Array.from(value.replace(/\s+/g, ' ').trim()).slice(0, max).join('').trim()
-  return line === '' ? null : line
+  const line = Array.from(value.replace(/[\s\u0085]+/g, ' ').trim()).slice(0, max).join('').trim()
+  return /[^\s\p{Cc}\p{Cf}]/u.test(line) ? line : null
 }
 
 // A printer with no URL cannot be printed on, and one with no name cannot be told apart from another.

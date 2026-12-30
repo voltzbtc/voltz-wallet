@@ -217,7 +217,8 @@ describe('a receive gives away nothing of the receiving wallet (I3)', () => {
     expect(rowKeys(r)).toEqual(['madeOn', 'network'])
     expect(r?.ids).toEqual([{ key: 'paymentHash', value: HASH }])
     expect(r?.qr).toBeNull()
-    expect(text(r)).not.toContain(lightningReceive.invoice)
+    expect(r?.link).toBeNull()
+    expect(text(r).toLowerCase()).not.toContain(lightningReceive.invoice!.toLowerCase())
     expect(text(r)).not.toContain(PREIMAGE)
   })
 

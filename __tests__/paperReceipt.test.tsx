@@ -119,6 +119,18 @@ describe('what it states', () => {
     }
   })
 
+  // Half of a phone on each line reads as no phone.
+  test.each([
+    ['Rua das Laranjeiras, 21, (21) 92121-2121', '(21) 92121-2121'],
+    ['Mercearia Laranjeiras, loja 21 · (11) 2121-2121', '(11) 2121-2121'],
+    ['Friedrich-Wilhelm-Straße 21, 10117 Berlin, +49 30 2121212121', '+49 30 2121212121'],
+    ['רחוב דיזנגוף 121, תל אביב, 03 123 4567', '03 123 4567'],
+  ])('a phone in the shop’s line keeps to one line of the paper: %s', (shopLine, phone) => {
+    const lines = paperReceiptLayout({ ...VIEW, shopLine }).lines.filter(line => line.part === 'shopLine')
+    expect(lines).toHaveLength(2)
+    expect(lines.filter(line => line.text.includes(phone))).toHaveLength(1)
+  })
+
   test('a shop’s line too wide for two lines at any size takes as many as it needs, whole', () => {
     const shopLine = '京'.repeat(SHOP_LINE_MAX)
     const lines = paperReceiptLayout({ ...VIEW, shopLine }).lines.filter(line => line.part === 'shopLine')
@@ -283,23 +295,28 @@ describe('how it is laid out', () => {
 
   // The width a sentence is taken to have is over what is drawn, so at its full size its last word can fall alone
   // on a second line.
-  test.each(LANGUAGES.map(({ code }) => code))('%s keeps the line under the QR to one line where a size allows it', code => {
+  test.each(LANGUAGES.map(({ code }) => code))('%s keeps the line under the QR to one line', code => {
     const note: string = require(`../src/i18n/locales/${code}.json`).receipt.qrProof
     const view = { ...VIEW, qr: { payload: LINK, level: 'L' as const, note } }
     const lines = paperReceiptLayout(view).lines.filter(line => line.part === 'note')
     expect(lines.map(line => line.text).join(' ')).toBe(note)
     const [{ size }] = lines
-    if (textWidth(note, font.size.base) > INNER) {
-      // In two lines at every size, so it keeps the size of the lines around it.
-      expect([code, lines.length, size]).toEqual(['ru', 2, font.size.xl])
-      return
-    }
     expect(lines).toHaveLength(1)
     // The largest size at which it fits.
     expect(textWidth(note, size)).toBeLessThanOrEqual(INNER)
     expect(size === font.size.xl || textWidth(note, size + 1) > INNER).toBe(true)
     const [drawn] = draw({ view }).findAll(node => node.type === SvgText && node.props.testID === 'paper-receipt-note')
     expect(drawn!.props.fontSize).toBe(size)
+  })
+
+  test('a line under the QR too long for one line at every size keeps the size of the lines around it', () => {
+    const note = 'Scan to open the page that checks this proof here.'
+    expect(textWidth(note, font.size.base)).toBeGreaterThan(INNER)
+    const lines = paperReceiptLayout({ ...VIEW, qr: { payload: LINK, level: 'L', note } }).lines.filter(
+      line => line.part === 'note',
+    )
+    expect(lines.map(line => line.size)).toEqual([font.size.xl, font.size.xl])
+    expect(lines.map(line => line.text).join(' ')).toBe(note)
   })
 
   test('what the customer compares stands under the QR’s line, and where the QR would be without one', () => {
