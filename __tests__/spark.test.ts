@@ -25,6 +25,7 @@ import {
 } from '@breeztech/breez-sdk-spark-react-native'
 import { forgetLnAddress, lastLnAddress, rememberLnAddress } from '../src/wallet/lnAddressMemory'
 import { verifyLightningAddress } from '../src/wallet/lnaddress'
+import { clearDomainFor, setDomainFor } from '../src/wallet/lnurlDomainPref'
 import { clearDeletionMark } from '../src/wallet/deletionMark'
 import RNFS from 'react-native-fs'
 import { forgetPendingSends, readPendingSends } from '../src/wallet/pendingSends'
@@ -1205,6 +1206,20 @@ describe('connect config', () => {
 
       expect(configOfLastConnect().useDefaultExternalInputParsers).toBe(false)
       expect(configOfLastConnect().externalInputParsers).toEqual(SHOP_CODE_READERS)
+    }
+  })
+
+  test('asks the same readers where the wallet has a lightning domain', async () => {
+    await setDomainFor('config-probe', 'pay.example.com')
+    try {
+      await connectSpark(MNEMONIC, 'config-probe')
+
+      expect(configOfLastConnect().lnurlDomain).toBe('pay.example.com')
+      expect(configOfLastConnect().useDefaultExternalInputParsers).toBe(false)
+      expect(configOfLastConnect().externalInputParsers).toEqual(SHOP_CODE_READERS)
+    } finally {
+      await clearDomainFor('config-probe')
+      await connectSpark(MNEMONIC, 'primary')
     }
   })
 

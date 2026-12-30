@@ -196,8 +196,9 @@ What the app does with it (`src/wallet/bip353.ts`, `src/wallet/spark.ts`, `SendS
 ## Text the SDK does not read is matched against outside readers
 
 When `parse` recognises nothing in a text, it goes through `externalInputParsers` in order. Each whose pattern
-matches gets the whole text, percent encoded into its URL, until one answers with an LNURL or with anything else
-`parse` reads (`parse_external_input` in `common/src/input/parser/mod.rs` at 0.32.0). The SDK carries two such readers and uses
+matches gets the whole text, percent encoded into its URL. The first to answer ends the search, with an LNURL, with
+anything else `parse` reads, or with nothing, and a request that fails ends it with the error. The next is asked
+only when reading an answer throws (`parse_external_input` in `common/src/input/parser/mod.rs` at 0.32.0). The SDK carries two such readers and uses
 them unless `useDefaultExternalInputParsers` is false. The app turns that list off and writes the same two itself
 (`SHOP_CODE_READERS` in `spark.ts`), with every dot of a name escaped, on every connection. What they are for and
 what their host learns is in [trust-model.md](trust-model.md#a-shops-own-code).
