@@ -64,11 +64,13 @@ const REFUSED_LINE = {
 } as const
 
 // The code a frame is read as. With a receipt in it all of its codes go as one text, so two receipts are refused
-// together and one is found whatever stands beside it. Any other frame goes by its first code.
-function codeOf(values: string[], takesReceipts: boolean): string | undefined {
+// together and one is found whatever stands beside it. Where only a receipt is asked for, so is one that cannot be
+// checked, or the reason given would go by the order of the codes. Any other frame goes by its first code.
+function codeOf(values: string[], takes: 'payments' | 'receipts' | 'both'): string | undefined {
   const all = values.join('\n')
-  const kind = takesReceipts && values.length > 1 ? readReceiptText(all).kind : 'none'
-  return kind === 'receipt' || kind === 'several' ? all : values[0]
+  const kind = takes !== 'payments' && values.length > 1 ? readReceiptText(all).kind : 'none'
+  const whole = takes === 'receipts' ? kind !== 'none' : kind === 'receipt' || kind === 'several'
+  return whole ? all : values[0]
 }
 
 // ML Kit fails every frame while its module downloads, and VisionCamera 4.7.3 hands that to onError as
@@ -242,7 +244,7 @@ function ScanView(): React.JSX.Element {
     onCodeScanned: codes => {
       const value = codeOf(
         codes.flatMap(code => code.value || []),
-        params?.mode === undefined || receiptMode,
+        receiptMode ? 'receipts' : params?.mode === undefined ? 'both' : 'payments',
       )
       if (value) {
         if (readerDownloadingRef.current) {

@@ -6,8 +6,8 @@ on the device. The Spark network and the SDK have a trust model of their own, do
 <https://sdk-doc-spark.breez.technology/>. This page states what the optional server side that
 serves lightning addresses can and cannot do, and closes with the parts that sit outside it,
 namely passkey wallets, the update notice, the emergency exit relay, payment notices, conversions, the
-stable balance rewards, buying bitcoin, the transport to the gateway and iOS backups. Each of those names at
-its start the release it applies from.
+stable balance rewards, buying bitcoin, the two ways to check a receipt, the transport to the gateway and
+iOS backups. Each of those names at its start the release it applies from.
 
 ## When there is a server side at all
 
