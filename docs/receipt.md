@@ -128,11 +128,12 @@ address, and between letters only where one part is wider than the paper. A hash
 such mark and fills as many lines as it needs.
 
 The shop's line keeps to two lines of the paper, and shrinks from 20 dots to no less than 16 to stay in them. A
-phone that opens with a country code, an area code in parentheses or a zero stays whole on its line, and one
-that opens with another digit breaks as words do, since its groups cannot be told from a house number. A text
-whose words do not divide in two, such as three long ones or over 44 characters of Chinese, takes a third, since
-nothing is cut. Where the line reads right to left, each phone or tax number in it is held left to right
-(`holdNumbers` in `src/i18n/direction.ts`), or its groups come out from the last to the first.
+phone stays whole on its line when it opens with a country code, an area code in parentheses or a zero and has
+single spaces, dots or hyphens between its groups. Any other breaks as words do, since its groups cannot be told
+from a house number. A text whose words do not divide in two, such as three long ones or over 44 characters of
+Chinese, takes a third, since nothing is cut. Where the line reads right to left, a phone that opens in one of
+those ways, and any number written without spaces, is held left to right (`holdNumbers` in
+`src/i18n/direction.ts`), or its groups come out from the last to the first.
 
 A QR takes whole dots for each module and starts on a whole dot. One of 65 modules, as an invoice of about 400
 characters makes, takes five a module, with four modules of white or more on every side. The line under it

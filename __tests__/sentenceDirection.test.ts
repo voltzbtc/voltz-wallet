@@ -245,19 +245,29 @@ describe('a number in groups, in a line the person typed', () => {
   })
 
   test('one with a single group, and groups that may be two numbers, stay as typed', () => {
-    for (const line of ['רחוב הרצל 21', 'רחוב הרצל 21 (קומה 2)', 'شارع 21 2121212', 'رقم ٠١١ ٢١٢ ٣٤٥٦', '21, 22', '']) {
+    for (const line of ['רחוב הרצל 21', 'רחוב הרצל 21 (קומה 2)', 'רחוב הרצל 21 23', 'شارع 21 2121212', 'رقم ٠١١ ٢١٢ ٣٤٥٦', '21, 22', '']) {
       expect(holdNumbers(line)).toBe(line)
       expect(joinPhones(line)).toBe(line)
     }
   })
 
-  // The whole run would open with the house number or the tax number, which is no phone.
+  // The run opens with the house number, which is no phone.
   test.each([
     ['רחוב הרצל 21 ', '03 212 1212', ''],
     ['רחוב הרצל 21 ', '(03) 212 1212', ' קומה 2'],
+    ['רחוב הרצל 21 ', '03-2121212/3', ''],
+    ['רחוב הרצל 21 ', '03 212 1212 / 052 212 1212', ''],
+    ['רחוב הרצל 21/', '052 212 1212', ''],
+    ['רחוב הרצל 21/', '(03) 212 1212', ''],
     ['شارع 21 ', '+966 11 212 1212', ''],
-  ])('a phone right after a house number is held apart from it: %s', (before, phone, after) => {
+    ['شارع الحمرا 21 ', '03/212121', ''],
+    ['شارع الحمرا 21 - ', '01/212121', ''],
+  ])('a phone right after a house number is held to its end, apart from it: %s%s', (before, phone, after) => {
     expect(holdNumbers(before + phone + after)).toBe(before + wholeLTR(phone) + after)
+  })
+
+  test('a month after a slash opens no phone', () => {
+    expect(holdNumbers('יום 10/02 21')).toBe(`יום ${wholeLTR('10/02')} 21`)
   })
 
   test('a tax number and a phone with only a space between them are held one by one', () => {
@@ -272,6 +282,7 @@ describe('a number in groups, in a line the person typed', () => {
     expect(joined('(11) 2121-2121/(11) 92121-2121')).toBe('(11)~2121-2121/(11)~92121-2121')
     expect(joined('+49 30 212121 +44 (20) 2121 2121')).toBe('+49~30~212121 +44~(20)~2121~2121')
     expect(joined('01 21 21 21 21 - 06 21 21 21 21')).toBe('01~21~21~21~21 - 06~21~21~21~21')
+    expect(joined('21.212/0001-21 21 2121-2121')).toBe('21.212/0001-21 21 2121-2121')
     // Its zeros stand inside a number, and open none.
     expect(joined('Rua 2100 21')).toBe('Rua 2100 21')
   })
