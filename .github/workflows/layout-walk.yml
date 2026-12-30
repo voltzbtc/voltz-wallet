@@ -1,9 +1,10 @@
 name: layout-walk
 
-# Photographs one change before and after it, on an Android phone and an iPhone: a name, an address and a domain that
-# open with digits, placed in lines of Arabic, Hebrew and Urdu. The two commits are in layout-walk/configs.json. It
-# runs the app over a stand-in wallet with invented figures (layout-walk/), reads no secret and publishes nothing but
-# an artifact of photos, contact sheets and a manifest.
+# Photographs one change before and after it, on an Android phone and an iPhone, in lines of Arabic, Hebrew and Urdu
+# that hold a name, an address or a domain opening with digits, or an amount with a Latin unit. A line with a fiat
+# amount is there as the control and looks the same in both. The two commits are in layout-walk/configs.json. It runs
+# the app over a stand-in wallet with invented figures (layout-walk/), reads no secret and publishes nothing but an
+# artifact of photos, contact sheets and a manifest.
 #
 # It lives on the probe/rtl-names branch only.
 on:

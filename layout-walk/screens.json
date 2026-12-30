@@ -1,5 +1,5 @@
 {
- "note": "One entry per photo. `boot` and the rest of the state are written by standin/seed.js, `domain` puts the wallet on a domain of its own whose year is ending, `open` the route the walk opens. A driver then takes `steps`: await words, tap words, bring words into sight, scroll. `expect` has to be on screen for the photo to count, which it is by the words around a name and never by the order the name is drawn in. That order is for whoever looks at the pair.",
+ "note": "One entry per photo. `boot` and the rest of the state are written by standin/seed.js, `domain` puts the wallet on a domain of its own whose year is ending, `open` the route the walk opens. A driver then takes `steps`: await words, tap words, bring words into sight, scroll. `expect` has to be on screen for the photo to count, which it is by the words around a name or an amount and never by the order either is drawn in. That order is for whoever looks at the pair.",
  "screens": [
   {
    "name": "domain-ending-ar-dark",
@@ -420,6 +420,279 @@
      "key": "login.doneBody"
     }
    ]
+  },
+  {
+   "name": "receive-minimum-ar-dark",
+   "boot": "app",
+   "lang": "ar",
+   "theme": "dark",
+   "currency": "SAR",
+   "open": {
+    "route": "Receive"
+   },
+   "steps": [
+    {
+     "await": {
+      "text": "21@example.com"
+     }
+    },
+    {
+     "tap": {
+      "key": "receive.moreOptions"
+     }
+    },
+    {
+     "tap": {
+      "key": "receive.optionBitcoin"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "key": "receive.hintBitcoin"
+    },
+    {
+     "key": "receive.onchainMinimum"
+    }
+   ]
+  },
+  {
+   "name": "authorized-charge-ar-dark",
+   "boot": "app",
+   "lang": "ar",
+   "theme": "dark",
+   "currency": "SAR",
+   "allowances": true,
+   "open": {
+    "route": "AllowanceDetail",
+    "params": {
+     "readAt": 1798500000000,
+     "view": {
+      "id": "walk-allowance-1",
+      "ownerAddress": "spark1p21walkowner",
+      "spenderAddress": "spark1p21l2l2l2l2l2l2l2l2l2walk",
+      "tokenIdentifier": "btkn1xgrvjwey5ngcagvap2dzzvsy4uk8ua9x69k82dwvt5e7ef9drm9qztux87",
+      "maxPerPayment": "20000",
+      "maxTotal": "50000",
+      "spentAmount": "20000",
+      "expiryTime": "1800000000",
+      "createdAt": "1797000000",
+      "status": "active"
+     }
+    }
+   },
+   "expect": [
+    {
+     "key": "allowance.detail.used"
+    },
+    {
+     "key": "allowance.review.noInterval"
+    },
+    {
+     "key": "allowance.list.notUpdated"
+    }
+   ]
+  },
+  {
+   "name": "street-limit-ar-dark",
+   "boot": "app",
+   "lang": "ar",
+   "theme": "dark",
+   "currency": "SAR",
+   "street": 2100,
+   "open": {
+    "route": "StreetProtection"
+   },
+   "expect": [
+    {
+     "key": "street.sent"
+    },
+    {
+     "text": "لذا لا يمكن إرسال ما يتجاوز"
+    }
+   ]
+  },
+  {
+   "name": "receive-minimum-he-dark",
+   "boot": "app",
+   "lang": "he",
+   "theme": "dark",
+   "currency": "ILS",
+   "open": {
+    "route": "Receive"
+   },
+   "steps": [
+    {
+     "await": {
+      "text": "21@example.com"
+     }
+    },
+    {
+     "tap": {
+      "key": "receive.moreOptions"
+     }
+    },
+    {
+     "tap": {
+      "key": "receive.optionBitcoin"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "key": "receive.hintBitcoin"
+    },
+    {
+     "key": "receive.onchainMinimum"
+    }
+   ]
+  },
+  {
+   "name": "authorized-charge-he-dark",
+   "boot": "app",
+   "lang": "he",
+   "theme": "dark",
+   "currency": "ILS",
+   "allowances": true,
+   "open": {
+    "route": "AllowanceDetail",
+    "params": {
+     "readAt": 1798500000000,
+     "view": {
+      "id": "walk-allowance-1",
+      "ownerAddress": "spark1p21walkowner",
+      "spenderAddress": "spark1p21l2l2l2l2l2l2l2l2l2walk",
+      "tokenIdentifier": "btkn1xgrvjwey5ngcagvap2dzzvsy4uk8ua9x69k82dwvt5e7ef9drm9qztux87",
+      "maxPerPayment": "20000",
+      "maxTotal": "50000",
+      "spentAmount": "20000",
+      "expiryTime": "1800000000",
+      "createdAt": "1797000000",
+      "status": "active"
+     }
+    }
+   },
+   "expect": [
+    {
+     "key": "allowance.detail.used"
+    },
+    {
+     "key": "allowance.review.noInterval"
+    },
+    {
+     "key": "allowance.list.notUpdated"
+    }
+   ]
+  },
+  {
+   "name": "street-limit-he-dark",
+   "boot": "app",
+   "lang": "he",
+   "theme": "dark",
+   "currency": "ILS",
+   "street": 2100,
+   "open": {
+    "route": "StreetProtection"
+   },
+   "expect": [
+    {
+     "key": "street.sent"
+    },
+    {
+     "text": "ולכן שליחות מעל"
+    }
+   ]
+  },
+  {
+   "name": "receive-minimum-ur-dark",
+   "boot": "app",
+   "lang": "ur",
+   "theme": "dark",
+   "currency": "USD",
+   "open": {
+    "route": "Receive"
+   },
+   "steps": [
+    {
+     "await": {
+      "text": "21@example.com"
+     }
+    },
+    {
+     "tap": {
+      "key": "receive.moreOptions"
+     }
+    },
+    {
+     "tap": {
+      "key": "receive.optionBitcoin"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "key": "receive.hintBitcoin"
+    },
+    {
+     "key": "receive.onchainMinimum"
+    }
+   ]
+  },
+  {
+   "name": "authorized-charge-ur-dark",
+   "boot": "app",
+   "lang": "ur",
+   "theme": "dark",
+   "currency": "USD",
+   "allowances": true,
+   "open": {
+    "route": "AllowanceDetail",
+    "params": {
+     "readAt": 1798500000000,
+     "view": {
+      "id": "walk-allowance-1",
+      "ownerAddress": "spark1p21walkowner",
+      "spenderAddress": "spark1p21l2l2l2l2l2l2l2l2l2walk",
+      "tokenIdentifier": "btkn1xgrvjwey5ngcagvap2dzzvsy4uk8ua9x69k82dwvt5e7ef9drm9qztux87",
+      "maxPerPayment": "20000",
+      "maxTotal": "50000",
+      "spentAmount": "20000",
+      "expiryTime": "1800000000",
+      "createdAt": "1797000000",
+      "status": "active"
+     }
+    }
+   },
+   "expect": [
+    {
+     "key": "allowance.detail.used"
+    },
+    {
+     "key": "allowance.review.noInterval"
+    },
+    {
+     "key": "allowance.list.notUpdated"
+    }
+   ]
+  },
+  {
+   "name": "street-limit-ur-dark",
+   "boot": "app",
+   "lang": "ur",
+   "theme": "dark",
+   "currency": "USD",
+   "street": 210,
+   "open": {
+    "route": "StreetProtection"
+   },
+   "expect": [
+    {
+     "key": "street.sent"
+    },
+    {
+     "text": "سے زیادہ نہیں بھیجا جا سکتا"
+    }
+   ]
   }
  ],
  "leftOut": [
@@ -446,6 +719,18 @@
   {
    "name": "The largest text and the small windows",
    "why": "the order of a line does not change with its size"
+  },
+  {
+   "name": "A send review",
+   "why": "its fee stands alone in a row of its own, where the unit keeps its place before and after"
+  },
+  {
+   "name": "A refund",
+   "why": "its line with two amounts comes after an address is typed"
+  },
+  {
+   "name": "The list of authorized charges",
+   "why": "it reads a second account, which the stand-in refuses, and one charge opened by its route draws the same amounts"
   }
  ]
 }

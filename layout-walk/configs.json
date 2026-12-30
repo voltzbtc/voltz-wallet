@@ -2,9 +2,9 @@
  "note": "One entry per configuration, photographed once per entry of `variants`, which are commits whose src the walk is bundled from. `marker` is a word only the last of them has. `job` groups the ones that share a runner. `device` names a list under `devices`, and the first the runner offers is used and named in the manifest. `app` is how the prebuilt iOS app is patched before it is signed again: shipped is as built. `textSize` is the system's own name for an iPhone text size. `low` is a window that does not hold a whole verdict, where only what `expect` names is asked for. `buttons` asks for the three system buttons and refuses the photos without them. `suffix` ends the file name of each photo, before the variant's name.",
  "variants": {
   "before": "fdb4e6dea0fcd9b0de02f0a2cc3afaf8f7aee329",
-  "after": "b10efb55785b02501c70e7481e14edae0099618c"
+  "after": "06002f0d2ddc317653ee60afa7e129c94709565e"
  },
- "marker": "holdNamesInLine",
+ "marker": "holdPlacedInLine",
  "hingeNeeds": "27.3",
  "core": [],
  "only": {
@@ -42,7 +42,16 @@
     "data-deletion-ur-dark",
     "domain-move-ur-dark",
     "contact-removal-ur-dark",
-    "login-done-ur-dark"
+    "login-done-ur-dark",
+    "receive-minimum-ar-dark",
+    "authorized-charge-ar-dark",
+    "street-limit-ar-dark",
+    "receive-minimum-he-dark",
+    "authorized-charge-he-dark",
+    "street-limit-he-dark",
+    "receive-minimum-ur-dark",
+    "authorized-charge-ur-dark",
+    "street-limit-ur-dark"
    ]
   }
  ],
@@ -70,7 +79,16 @@
     "data-deletion-ur-dark",
     "domain-move-ur-dark",
     "contact-removal-ur-dark",
-    "login-done-ur-dark"
+    "login-done-ur-dark",
+    "receive-minimum-ar-dark",
+    "authorized-charge-ar-dark",
+    "street-limit-ar-dark",
+    "receive-minimum-he-dark",
+    "authorized-charge-he-dark",
+    "street-limit-he-dark",
+    "receive-minimum-ur-dark",
+    "authorized-charge-ur-dark",
+    "street-limit-ur-dark"
    ]
   }
  ]

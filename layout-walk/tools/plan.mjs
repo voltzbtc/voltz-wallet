@@ -14,6 +14,10 @@ export const configs = read(join(WALK, 'configs.json'))
 // XCUITest refuses some queries by text above 128 characters, and the start of a sentence names it.
 const LONGEST = 90
 
+// A value, with the unit a no-break space joins to it. An unseen mark closes the two on screen, so words that opened
+// with the unit would not be found there.
+const VALUE = /\{\{[^}]*\}\}(?:\u00a0(?:sats?|BTC))?/
+
 // A string with a value in it is looked for by its longest fixed part.
 export function words(marker, lang = 'en-US') {
   if (marker.text !== undefined) {
@@ -23,7 +27,7 @@ export function words(marker, lang = 'en-US') {
   if (typeof text !== 'string') {
     throw new Error(`no string ${marker.key} in ${lang}`)
   }
-  return text.split(/\{\{[^}]*\}\}/).map(part => part.trim()).sort((a, b) => b.length - a.length)[0].slice(0, LONGEST)
+  return text.split(VALUE).map(part => part.trim()).sort((a, b) => b.length - a.length)[0].slice(0, LONGEST)
 }
 
 // No photo may show recovery words, so no entry opens a route that draws them or taps the way to one.

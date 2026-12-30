@@ -1,6 +1,7 @@
 // The walk's stand-in for the wallet SDK. Every export is the real binding's except `connect`, which
-// answers with an instance that holds invented figures and reaches no network. A call it does not know is
-// refused, and none it knows sends anything, so no money can move.
+// answers with an instance that holds invented figures and reaches no network, and `SdkBuilder`, which is
+// refused. A call the instance does not know is refused, and none it knows sends anything, so no money can
+// move.
 import * as real from '@breeztech/breez-sdk-spark-react-native'
 import { walk } from './walk'
 import {
@@ -360,4 +361,12 @@ function instance() {
 
 export async function connect() {
   return instance()
+}
+
+// The account for authorized charges is opened through the builder, which is refused, so no second wallet connects.
+// A screen that reads that account says the read did not come and keeps what it was opened with.
+export class SdkBuilder {
+  constructor() {
+    throw new Error('walk stand-in: SdkBuilder')
+  }
 }
