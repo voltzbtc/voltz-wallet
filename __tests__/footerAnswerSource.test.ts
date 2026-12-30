@@ -20,9 +20,12 @@ const ACTIONS = new Set(['GradientButton', 'Touch'])
 // What the screen passes as that answer is then inside FooterAnswer and is not read; the component's
 // own source is held to the rule below, so the rule moves with it.
 const ACTIONS_WITH_ANSWER = new Set(['SaveFooter'])
-// Drawn in the place of the action while it is not known which one it is, at that action's size, so
-// nothing stands under it to be pushed off.
-const IN_THE_ACTIONS_PLACE = ['src/screens/LoginScreen.tsx Skeleton']
+// Drawn in the place of the action while the screen reads, at that action's size, so nothing stands
+// under it to be pushed off.
+const IN_THE_ACTIONS_PLACE = [
+  'src/screens/LoginScreen.tsx Skeleton',
+  'src/screens/ReceiptCheckScreen.tsx Skeleton',
+]
 
 function tsxFiles(dir: string): string[] {
   return readdirSync(dir).flatMap(name => {

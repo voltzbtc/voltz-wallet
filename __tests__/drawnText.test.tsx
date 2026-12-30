@@ -239,7 +239,7 @@ describe('the direction a line reads in', () => {
   test('is the language’s for what the app says, even opening with a Latin word', async () => {
     await speak('ur')
     const note = receiptQrNote('mempool', t)
-    expect(note).toMatch(/^QR /)
+    expect(note).toMatch(/^\u200FQR /)
     const view = viewIn()
     const lines = linesOf(<ReceiptCard view={{ ...view, qr: { ...view.qr!, note } }} width={280} label="receipt" />)
     expect(lines.map(line => line.text)).toContain(RLM + note)

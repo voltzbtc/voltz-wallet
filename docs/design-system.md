@@ -288,10 +288,13 @@ and 2 times on Android, and every screen is checked at both.
   keeps a 24pt digit inside a 44pt key; an avatar's initials are drawn to the disc and stop at
   `badgeMax` (1). The words typed on Import and their numbers stop at `crowdedMax` (2), past which the
   longest one no longer shows whole in its field. Titles and every other text keep scaling, save over a
-  keypad. Where `useSideBySide` answers false, the amount typed on the charge screen and in the amount
+  keypad and in the answer of a receipt's check. Where `useSideBySide` answers false, the amount typed on the charge screen and in the amount
   sheet stops at `aboveKeypadMax` (2), the charge title with it, and the sheet's title stops at
   `sheetTitleMax` (2.5), since the keys under them keep 44 and the button its whole size, and a taller
   line leaves the amount no room on a 375 by 667 window.
+  On the screen that checks a receipt the title of an answer with an amount stops at `answerMax` (2), the
+  amount with it, and from there the mark over them is the small one, so that both are whole before anyone
+  scrolls. A title there with no amount under it keeps scaling, and so does every other text.
 - **A money figure is drawn by `Figure` or `Amount`** (both in `Amount.tsx`), never by another text.
   `Figure` is a `Txt` on one line that shrinks to fit, and it gives way in a row (`flexShrink` 1,
   `minWidth` 0): React Native's default `flexShrink` is 0, so a figure beside a label that keeps its
@@ -455,6 +458,10 @@ adjacent font, with a weight matching the text's. There is no separate icon scal
 contextual.
 
 - An inline icon beside a 14pt label sits around 14 to 16; beside 16pt body text, around 18 to 22.
+- A `Notice`'s icon is 20 and opens its row at the default text size, over a body's first line by two points and
+  in the middle of a caption's. A larger text takes it along up to one and a half times
+  (`textScale.noticeIconMax`), in the middle of the first line. The leading of that line is read off the first
+  `Txt` the notice is given, so a notice opens with one.
 - An icon in a `GradientButton` is 18. Send and Receive, the two actions a wallet opens on, draw theirs at 22
   with a stroke of 3. `buttonIconSource.test.ts` reads every one.
 - Inside a selector, a mark follows the label the same way, 16 in a segment beside its 14pt label
@@ -615,6 +622,9 @@ placeholders shaped like the real content rather than a word.
 - Build the skeletons with the **same structure and height** as the ready state, so the layout does
   not jump when the data arrives. Home while loading is the balance bar, the button pills and asset
   rows with a circle and bars; History is rows shaped like transactions.
+- A screen that can end in several answers waits in the shape of the most common one. The check of a receipt
+  takes a payment received, with the note's three lines and the button in its place, and a row for the wallet
+  once it is named. No name is drawn before the answer is.
 - The camera's line is the one word on a load: while Scan checks a code it says so under the square,
   since the screen has no content whose shape a skeleton could take.
 - It is reusable, so any new screen with a loading state uses `Skeleton`. Do not reach for an

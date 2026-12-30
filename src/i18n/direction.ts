@@ -108,6 +108,22 @@ export function opensRTL(text: string): boolean {
   return first !== null && RTL_LETTER.test(first[0])
 }
 
+// A letter of a script that runs right to left, which a mark, a comma or a digit of that script is not.
+const hasRTLLetter = (text: string): boolean =>
+  Array.from(text).some(char => /\p{L}/u.test(char) && RTL_LETTER.test(char))
+
+// A resolved line of a right-to-left language, opened by a right-to-left mark where it would be laid out
+// the other way. Android and iOS both take a paragraph's direction from its first strong letter (UAX #9,
+// rules P2 and P3), so a sentence that opens with a Latin word or value, `Voltz ...` or `{{domain}} ...`,
+// has its pieces and its lines in the wrong order.
+//
+// Whether the line is a sentence of the language is read from its template. A value can bring letters and
+// marks of its own, a name, a riyal's symbol or the mark CLDR opens an amount with, and `1 BTC = {{price}}`
+// stays as it is with any of them.
+export function openLineRTL(line: string, template: string): string {
+  return opensRTL(line) || !hasRTLLetter(template.replace(ISOLATED, '')) ? line : RTL_MARK + line
+}
+
 // A currency sign set against its digits, which fallsApart leaves loose since it has no letter. In a
 // left-to-right line it reads as written. After an Arabic letter the digits become Arabic numbers (UAX #9,
 // rule W2), the sign no longer goes with them, and `€12.50` reads `12.50€`.
@@ -130,7 +146,7 @@ const escapeRe = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '
 // Over the whole line and not where the placeholder is filled in, which sees a value and never the line
 // it lands in. An isolate hides the mark from the paragraph (rules P2 and P3), so a line whose only strong
 // character is that mark, `≈ {{amount}}`, would turn around, and a line that already reads right is also
-// text that gets shared, which stays as it is.
+// text that gets shared, which stays as it is. It reads the line's direction, so it comes after openLineRTL.
 export function holdAmountsInLine(line: string, values: Readonly<Record<string, unknown>>): string {
   const runsRTL = opensRTL(line)
   const hasRTL = RTL_LETTER.test(line.replace(ISOLATED, ''))

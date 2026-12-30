@@ -1,3 +1,4 @@
+import { bech32, bech32m } from '@scure/base'
 import {
   BitcoinNetwork,
   connect,
@@ -313,12 +314,9 @@ describe('the steps of a recovery', () => {
 
 describe('a silent payment address at the end of an exit', () => {
   // recover_funds.rs refuses it, so the exit has to as well, before any fee is paid towards it.
-  test('is no destination', async () => {
-    sdk.parse.mockResolvedValueOnce({
-      tag: 'SilentPaymentAddress',
-      inner: [{ address: 'sp1qaddr', network: BitcoinNetwork.Bitcoin, source: {} }],
-    })
+  test('is no destination, and is refused unread', async () => {
     expect(await sparkExitDestination('sp1qaddr')).toEqual({ status: 'refused', reason: 'notAddress' })
+    expect(sdk.parse).not.toHaveBeenCalled()
   })
 })
 
@@ -428,14 +426,85 @@ describe('the destination of an exit', () => {
     },
   )
 
-  test.each(['SparkAddress', 'Bolt11Invoice', 'LightningAddress', 'Bip21'])('a %s is refused', async tag => {
-    parsesAs(BitcoinNetwork.Bitcoin, tag)
-    expect(await sparkExitDestination('text')).toEqual({ status: 'refused', reason: 'notAddress' })
+  test.each(['SilentPaymentAddress', 'SparkAddress', 'Bolt11Invoice', 'LightningAddress', 'CrossChainAddress', 'Bip21'])(
+    'text the SDK reads as a %s is refused',
+    async tag => {
+      parsesAs(BitcoinNetwork.Bitcoin, tag)
+      expect(await sparkExitDestination(OTHER)).toEqual({ status: 'refused', reason: 'notAddress' })
+    },
+  )
+
+  test('an address the SDK cannot read, as one with a letter changed, is refused', async () => {
+    const wrong = OTHER.replace(/q$/, 'p')
+    sdk.parse.mockRejectedValue(Object.assign(new Error('SdkError.InvalidInput'), { inner: ['nope'] }))
+    expect(await sparkExitDestination(wrong)).toEqual({ status: 'refused', reason: 'notAddress' })
+    expect(sdk.parse.mock.calls).toEqual([[wrong]])
   })
 
-  test('text the SDK cannot parse is refused', async () => {
-    sdk.parse.mockRejectedValue(Object.assign(new Error('SdkError.InvalidInput'), { inner: ['nope'] }))
-    expect(await sparkExitDestination('nonsense')).toEqual({ status: 'refused', reason: 'notAddress' })
+  // The mainnet vectors of BIP 173 and BIP 350, and base58check ones, the shortest included.
+  test.each([
+    ['P2PKH', '1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2'],
+    ['P2PKH of a hash of zeros', '1111111111111111111114oLvT2'],
+    ['P2SH', '3J98t1WpEZ73CNmQviecrnyiWrnqRhWNLy'],
+    ['P2WPKH in capitals', 'BC1QW508D6QEJXTDG4Y5R3ZARVARY0C5XW7KV8F3T4'],
+    ['P2WPKH', 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4'],
+    ['P2WSH', 'bc1qrp33g0q5c5txsp9arysrx4k6zdkfs4nce4xj0gdcccefvpysxf3qccfmv3'],
+    ['P2TR', 'bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vqzk5jj0'],
+    ['version 1 of 40 bytes', 'bc1pw508d6qejxtdg4y5r3zarvary0c5xw7kw508d6qejxtdg4y5r3zarvary0c5xw7kt5nd6y'],
+    ['version 2', 'bc1zw508d6qejxtdg4y5r3zarvaryvaxxpcs'],
+    ['version 16 in capitals', 'BC1SW50QGDZ25J'],
+  ])('%s reaches the SDK as typed and is answered as it reads', async (_name, text) => {
+    const read = /^bc1/i.test(text) ? text.toLowerCase() : text
+    parsesAs(BitcoinNetwork.Bitcoin, 'BitcoinAddress', read)
+    expect(await sparkExitDestination(text)).toEqual({ status: 'ok', address: read })
+    expect(sdk.parse.mock.calls).toEqual([[text]])
+  })
+
+  test('every witness version and program length reaches the SDK, in either case', async () => {
+    const program = (length: number) => Uint8Array.from({ length }, (_, i) => (i * 37 + length) % 256)
+    const lengths = Array.from({ length: 39 }, (_, i) => i + 2)
+    const v0 = [20, 32].map(length => bech32.encode('bc', [0, ...bech32.toWords(program(length))]))
+    const later = Array.from({ length: 16 }, (_, i) => i + 1).flatMap(version =>
+      lengths.map(length => bech32m.encode('bc', [version, ...bech32m.toWords(program(length))])),
+    )
+    const texts = [...v0, ...later].flatMap(address => [address, address.toUpperCase()])
+    parsesAs()
+    for (const text of texts) {
+      await sparkExitDestination(text)
+    }
+    expect(texts).toHaveLength(2 * (2 + 16 * 39))
+    expect(sdk.parse.mock.calls.map(([text]) => text)).toEqual(texts)
+  })
+
+  // `parse` asks a server about a name, a cashtag, an LNURL and the codes of its external readers, so none of
+  // them gets there, nor anything else that is no mainnet address in shape.
+  test.each([
+    ['a name', 'ana@example.com'],
+    ['a name with the bitcoin sign', '₿ana@example.com'],
+    ['a name that opens as an address does', '1ana@example.com'],
+    ['a cashtag', '$ana'],
+    ['a domain', 'example.com'],
+    ['a domain that opens as an address does', 'bc1q.example.com'],
+    ['an invoice', 'lnbc10u1pjexampleinvyce'],
+    ['an offer', 'lno1pqps7sjqpgtyzm3qv4uxzmtsd3jjqer9wd3hy6tsw35k7msjzfpy7nz5yqcny'],
+    ['an LNURL', 'lnurl1dp68gurn8ghj7um9wfmxjcm99e3k7mf0'],
+    ['an LNURL in capitals', 'LNURL1DP68GURN8GHJ7UM9WFMXJCM99E3K7MF0'],
+    ['a Spark address', 'spark1pgss9qe7ugrhm5qmz8ctjqhwcknq9vtg7zc2k8n4w'],
+    ['a shop code', '1234za.co.electrum.picknpay5678'],
+    ['a shop code with other marks for its dots', '1234za-co-electrum-picknpay5678'],
+    ['a coffee shop code', '3kjhwigroup.co4567'],
+    ['an Ethereum address', '0x52908400098527886E0F7030069857D2E4169EE7'],
+    ['a testnet address', 'tb1qrp33g0q5c5txsp9arysrx4k6zdkfs4nce4xj0gdcccefvpysxf3q0sl5k7'],
+    ['a regtest address', 'bcrt1qw508d6qejxtdg4y5r3zarvary0c5xw7kygt080'],
+    ['a testnet P2PKH', 'mipcBbFg9gMiCh81Kj8tqqdgoZub1ZJRfn'],
+    ['a testnet P2SH', '2MzQwSSnBHWHqSAqtTVQ6v47XtaisrJa1Vc'],
+    ['a segwit address in mixed case', 'bc1QW508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4'],
+    ['an address with a mark after it', OTHER + '.'],
+    ['nothing', ''],
+  ])('%s is refused unread', async (_name, text) => {
+    parsesAs()
+    expect(await sparkExitDestination(text)).toEqual({ status: 'refused', reason: 'notAddress' })
+    expect(sdk.parse).not.toHaveBeenCalled()
   })
 
   test("the wallet's own receive address is refused, in either case", async () => {

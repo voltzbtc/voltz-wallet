@@ -326,6 +326,9 @@ in `done` or `closed` stays until its screen is closed, and starting a new exit 
   is no export of it.
 - There is no hand signer for the fee address. A coin no child spends, such as a payment after the
   build, joins a later build, or stays there after `done` or `closed`, where that screen names it.
+- The destination is a bare mainnet Bitcoin address. Only text of that shape reaches the SDK's `parse`,
+  which reads it on the device, so a name, an LNURL or a shop's code is refused with no request sent and
+  no wait for a server. The length and the checksum stay the SDK's to check.
 - The destination is refused when it is the wallet's active on-chain address or any other this device
   handed out (`docs/onchain-address.md`). The list is on the device and refuses with the operators gone.
   The active address is read through them. When that read fails, or the list cannot be read or was once

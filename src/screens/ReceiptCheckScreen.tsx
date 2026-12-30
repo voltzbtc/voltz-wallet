@@ -1,5 +1,5 @@
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { StyleSheet, View, type DimensionValue, type ViewStyle } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
@@ -10,16 +10,20 @@ import { FigureRow, useListRow } from '../components/FigureRow'
 import { GradientButton } from '../components/GradientButton'
 import { MenuRow } from '../components/MenuRow'
 import { Notice } from '../components/Notice'
+import { Regroup } from '../components/Regroup'
 import { Screen } from '../components/Screen'
 import { ScreenTitle } from '../components/ScreenTitle'
 import { Skeleton } from '../components/Skeleton'
 import { SuccessMark } from '../components/SuccessMark'
 import { TabIcon } from '../components/TabIcon'
+import { useProvidedSizes } from '../components/Text'
 import { TransactionDetailSheet } from '../components/TransactionDetailSheet'
 import { Txt } from '../components/Txt'
+import { confirm } from '../hooks/useAmountLayout'
 import { useAnnounced } from '../hooks/useAnnounced'
 import { useReceiptCheck, type ReceiptCheck } from '../hooks/useReceiptCheck'
 import { useSelectedItem } from '../hooks/useSelectedItem'
+import { useSideBySide } from '../hooks/useSideBySide'
 import { useSwapGuard } from '../hooks/useSwapGuard'
 import { useColors } from '../hooks/useTheme'
 import { useWindowLayout } from '../hooks/useWindowLayout'
@@ -30,11 +34,12 @@ import { deviceDateTimePrefs } from '../wallet/deviceLocale'
 import { formatDate, formatTime, type DateTimePrefs } from '../wallet/history'
 import type { OwnPayment, ReceiptVerdict } from '../wallet/receiptCheck'
 import { sparkGetLinkedPayment } from '../wallet/spark'
-import { font, radius, rhythm, space, stackedFooter } from '../theme'
+import { font, radius, rhythm, space, stackedFooter, textScale } from '../theme'
 
 type Translate = (key: string, opts?: Record<string, unknown>) => string
 
-// Under this height the mark is the small one, so that what decides stays in sight over the footer.
+// Under this height the mark is the small one, so that what decides stays in sight over the footer. It is the small
+// one too where the title has grown as far as it goes.
 const LOW_WINDOW = 700
 const MARK_ICON = 32
 // How long View waits for the payment, which is on the device.
@@ -166,37 +171,88 @@ function spokenLine({ title, amountSat, facts, text, warning, notes }: Words, t:
 export function ReceiptCheckScreen(): React.JSX.Element {
   const { invoice, preimage } = useRoute<RouteProp<RootStackParamList, 'ReceiptCheck'>>().params
   const { retry, ...check } = useReceiptCheck(invoice, preimage)
-  return check.verdict ? <Result check={check} verdict={check.verdict} retry={retry} /> : <Reading />
+  return check.verdict ? <Result check={check} verdict={check.verdict} retry={retry} /> : <Reading named={check.walletName !== null} />
 }
 
 function useMarkSize(): 96 | 40 {
-  return useWindowLayout().height < LOW_WINDOW ? 40 : 96
+  const title = useProvidedSizes().growth(font.size.xxl)
+  return useWindowLayout().height < LOW_WINDOW || title >= textScale.answerMax ? 40 : 96
 }
 
-// The shape of the most common answer, with no word about waiting.
-function Reading(): React.JSX.Element {
+// How much of the note's width each of its lines takes.
+const NOTE_BARS = ['95%', '98%', '71%'] as const
+
+// The shape of a payment received, the most common answer, so that nothing moves when that one comes: its mark, its
+// title and amount, its facts, the row that opens the payment, the note and the button. It has no word, and nothing
+// in it answers a tap. A wallet that is named has its row, and the name is not drawn before there is an answer.
+function Reading({ named }: { named: boolean }): React.JSX.Element {
   const mark = useMarkSize()
+  const sizes = useProvidedSizes()
   const listRow = useListRow()
+  const body = sizes.line(font.size.base, font.leading.base)
+  const note = sizes.line(font.size.sm, font.leading.sm)
   return (
-    <Screen key="reading" layout="center" measure="step">
+    <Screen
+      key="reading"
+      layout="center"
+      measure="step"
+      footer={
+        <View style={styles.footer}>
+          <Skeleton height={confirm(sizes)} borderRadius={radius.md} />
+        </View>
+      }>
       <View testID="receipt-reading" style={[styles.hero, styles.paidHero]}>
         <Skeleton width={mark} height={mark} borderRadius={radius.full} />
         <View style={styles.bars}>
-          <Skeleton width="80%" height={font.leading.xxl} style={styles.centredBar} />
-          <Skeleton width="55%" height={font.leading.display} style={styles.centredBar} />
+          <Skeleton
+            width="77%"
+            height={sizes.drawn(font.size.xxl, textScale.answerMax) * font.naturalLine}
+            style={styles.centredBar}
+          />
+          <Skeleton
+            width="54%"
+            height={sizes.line(font.size.display, font.leading.display, textScale.answerMax)}
+            style={styles.centredBar}
+          />
         </View>
       </View>
-      <Card padding="inset" style={styles.stretched}>
-        <View style={[styles.barRow, listRow]}>
-          <Skeleton width="20%" height={font.leading.base} />
-          <Skeleton width="45%" height={font.leading.base} />
+      <View style={styles.under}>
+        <Card padding="inset">
+          <FactBars line={body} style={listRow} />
+          {named && <FactBars line={body} style={listRow} />}
+          <View style={[styles.barRow, styles.openRow]}>
+            <Bar width="20%" line={body} />
+            <Bar width="15%" line={body} />
+          </View>
+        </Card>
+        <View style={styles.noteBars}>
+          {NOTE_BARS.map(width => (
+            <Bar key={width} width={width} line={note} />
+          ))}
         </View>
-        <View style={[styles.barRow, styles.lastRow]}>
-          <Skeleton width="20%" height={font.leading.base} />
-          <Skeleton width="15%" height={font.leading.base} />
-        </View>
-      </Card>
+      </View>
     </Screen>
+  )
+}
+
+// A fact's label and its value, side by side or one under the other as FigureRow has them.
+function FactBars({ line, style }: { line: number; style: ViewStyle }): React.JSX.Element {
+  const sideBySide = useSideBySide()
+  return (
+    <Regroup style={[sideBySide ? styles.barRow : styles.barStack, style]}>
+      <Bar width="22%" line={line} />
+      <Bar width="47%" line={line} />
+    </Regroup>
+  )
+}
+
+// A bar in the middle of a box as tall as the line it stands for.
+function Bar({ width, line }: { width: DimensionValue; line: number }): React.JSX.Element {
+  const height = useProvidedSizes().drawn(font.size.base)
+  return (
+    <View style={[styles.bar, { width, height: line }]}>
+      <Skeleton height={height} />
+    </View>
   )
 }
 
@@ -220,6 +276,8 @@ function Result({
   const unknown = verdict.state === 'cannotTell'
   const facts: Fact[] =
     walletName === null ? words.facts : [...words.facts, { label: t('drawer.walletName'), value: walletName }]
+  // Read together with the amount, the title gives way to it, so that both are whole before anyone scrolls.
+  const cap = amountSat === undefined ? undefined : textScale.answerMax
   const hasCard = facts.length > 0 || payment !== undefined
   const bare = !hasCard && warning === undefined && notes.length === 0
 
@@ -277,9 +335,15 @@ function Result({
               alone={bare}
               title={title}
               subtitle={text}
+              maxFontSizeMultiplier={cap}
               figure={
                 amountSat === undefined ? undefined : (
-                  <Amount role="display" value={formatSats(amountSat)} unit={t('common.sats')} />
+                  <Amount
+                    role="display"
+                    value={formatSats(amountSat)}
+                    unit={t('common.sats')}
+                    maxFontSizeMultiplier={cap}
+                  />
                 )
               }
             />
@@ -364,9 +428,23 @@ const styles = StyleSheet.create({
   centredBar: {
     alignSelf: 'center',
   },
+  bar: {
+    justifyContent: 'center',
+  },
   barRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+  },
+  barStack: {
+    flexDirection: 'column',
+    gap: space.xs,
+  },
+  // As tall as the MenuRow it stands for.
+  openRow: {
+    paddingVertical: space.lg,
+  },
+  noteBars: {
+    alignItems: 'center',
   },
   // A row of the list with no line under it.
   lastRow: {

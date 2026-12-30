@@ -6451,6 +6451,12 @@ export type SparkExitDestination =
   | { status: 'refused'; reason: 'notAddress' | 'uri' | 'own' }
 
 const NOT_A_BARE_ADDRESS = /[:?=&\s]/
+
+// The shape of a mainnet address: bech32 data after `bc1`, all in one case, or base58 after the 1 of a P2PKH
+// or the 3 of a P2SH. The SDK reads such text on the device, and other text can send a request
+// (input/parser/mod.rs at 0.32.0), so only text of this shape reaches `parse`. The length and the checksum
+// are left to the SDK, so no address it reads is refused here.
+const BITCOIN_ADDRESS_TEXT = /^(?:bc1[02-9ac-hj-np-z]+|BC1[02-9AC-HJ-NP-Z]+|[13][1-9A-HJ-NP-Za-km-z]+)$/
 const OWN_ADDRESS_WAIT_MS = 10_000
 
 export async function sparkExitDestination(input: string): Promise<SparkExitDestination> {
@@ -6459,7 +6465,7 @@ export async function sparkExitDestination(input: string): Promise<SparkExitDest
     return { status: 'refused', reason: 'uri' }
   }
   const { sdk, walletId } = requireConnection()
-  const parsed = await sdk.parse(text).catch(() => null)
+  const parsed = BITCOIN_ADDRESS_TEXT.test(text) ? await sdk.parse(text).catch(() => null) : null
   if (parsed?.tag !== 'BitcoinAddress') {
     return { status: 'refused', reason: 'notAddress' }
   }

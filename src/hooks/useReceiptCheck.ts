@@ -21,8 +21,9 @@ import { loadRegistry } from '../wallet/walletRegistry'
 
 // How long a run reads before the screen says what it knows. What answers later is still taken.
 export const RECEIPT_WAIT_MS = 15_000
-// How long the wallet's own list may stay silent before it counts as a read that failed, so that the operators are
-// still asked inside the run. It is on the device and takes milliseconds.
+// How long a read of the device may stay silent before it counts as one that failed. For the wallet's own list, so
+// that the operators are still asked inside the run, and for the wallet's name, so that a screen reader is not kept
+// waiting for it. Both take milliseconds, and an answer that comes later is still taken.
 export const RECEIPT_LIST_WAIT_MS = 5_000
 
 export type ReceiptCheck = {
@@ -289,16 +290,22 @@ function startCheck(
       hush()
       draw(mine)
     }
-    const naming = activeWalletName().then(wallet => {
-      mine.wallet = wallet
-    })
     const speak = (): void => {
       if (mine === run) {
         mine.named = true
         draw(mine)
       }
     }
-    answerWithin(naming, RECEIPT_LIST_WAIT_MS).then(speak, speak)
+    const naming = activeWalletName().then(wallet => {
+      mine.wallet = wallet
+      speak()
+    })
+    const giveUp = (): void => {
+      if (!mine.named) {
+        speak()
+      }
+    }
+    answerWithin(naming, RECEIPT_LIST_WAIT_MS).then(giveUp, giveUp)
     readAll(mine).catch(quiet)
   }
 
