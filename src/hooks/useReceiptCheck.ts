@@ -32,7 +32,7 @@ export type ReceiptCheck = {
   walletId: string | null
   /** Null with one wallet in the session's list, which is all the decoy session has. */
   walletName: string | null
-  /** The verdict stands. Not yet for a proof that does not match while the wallet's list is out. */
+  /** The verdict stands, with its wallet's name. Not yet for a proof that does not match while the list is out. */
   settled: boolean
 }
 
@@ -40,6 +40,8 @@ type Run = {
   facts: ReceiptFacts
   walletId: string | null
   wallet: { id: string; name: string } | null
+  /** Whether the wallet's name was read, or was given up on. */
+  named: boolean
   verdict: ReceiptVerdict | null
   /** Whether the reads are in or the limit passed, so that the screen speaks. */
   told: boolean
@@ -81,12 +83,13 @@ function startCheck(
 ): { retry: () => void; stop: () => void } {
   let run: Run | null = null
   let limit: ReturnType<typeof setTimeout> | undefined
-  let ear: { off: (() => void) | null; shut: boolean } | null = null
+  // `deaf` is one whose registration was refused, as it is with nothing connected.
+  let ear: { off: (() => void) | null; shut: boolean; deaf: boolean } | null = null
 
   function draw(mine: Run): void {
     const { verdict, walletId, wallet, told } = mine
     const named = wallet && (walletId === null || wallet.id === walletId) ? wallet.name : null
-    show({ verdict, walletId, walletName: named, settled: told })
+    show({ verdict, walletId, walletName: named, settled: told && mine.named })
   }
 
   function hush(): void {
@@ -101,7 +104,7 @@ function startCheck(
   // run: a run ends by starting to hear, so the two would call each other without end.
   function listen(): void {
     hush()
-    const mine = { off: null as (() => void) | null, shut: false }
+    const mine = { off: null as (() => void) | null, shut: false, deaf: false }
     ear = mine
     sparkWatchReceipt(() => {
       if (!mine.shut && !rereadList() && run && !run.reading) {
@@ -114,7 +117,9 @@ function startCheck(
       }
       mine.off = off
       rereadList()
-    }, quiet)
+    }, () => {
+      mine.deaf = true
+    })
   }
 
   // The screen stays as it is while the read is out. False with no invoice read yet to look for.
@@ -133,7 +138,7 @@ function startCheck(
     draw(mine)
     if (!isOpen(mine.verdict)) {
       hush()
-    } else if (!ear) {
+    } else if (!ear || ear.deaf) {
       listen()
     }
     if (mine.verdict.state === 'onItsWay' && before !== 'onItsWay') {
@@ -266,6 +271,7 @@ function startCheck(
         : { connected: false, preimage, invoice: 'unanswered', list: null, lookup: null, found: [] },
       walletId: kept?.walletId ?? null,
       wallet: kept?.wallet ?? null,
+      named: kept?.named ?? false,
       verdict: kept?.verdict ?? null,
       told: kept?.told ?? false,
       reading: true,
@@ -283,12 +289,16 @@ function startCheck(
       hush()
       draw(mine)
     }
-    activeWalletName().then(wallet => {
+    const naming = activeWalletName().then(wallet => {
+      mine.wallet = wallet
+    })
+    const speak = (): void => {
       if (mine === run) {
-        mine.wallet = wallet
+        mine.named = true
         draw(mine)
       }
-    }, quiet)
+    }
+    answerWithin(naming, RECEIPT_LIST_WAIT_MS).then(speak, speak)
     readAll(mine).catch(quiet)
   }
 

@@ -82,7 +82,8 @@ function wordsOf(verdict: ReceiptVerdict, t: Translate, prefs: DateTimePrefs): W
         title: t('receiptCheck.mismatch'),
         text: t('receiptCheck.mismatchText'),
         facts: [],
-        payment: received ?? undefined,
+        // View says nothing of what it opens, so it stands only under the line that does.
+        payment: tied.length > 0 && received ? received : undefined,
         notes: tied,
       }
     }
@@ -222,7 +223,7 @@ function Result({
   const hasCard = facts.length > 0 || payment !== undefined
   const bare = !hasCard && warning === undefined && notes.length === 0
 
-  useAnnounced(settled ? spokenLine(words, t) : null)
+  useAnnounced(settled ? spokenLine({ ...words, facts }, t) : null)
 
   // A state's buttons can stand where another's stood, so a second tap on Try again answers nothing.
   const guard = useSwapGuard()
