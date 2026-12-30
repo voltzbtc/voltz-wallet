@@ -24,6 +24,7 @@ import { sparkClassify } from '../wallet/spark'
 import { MODULE_DOWNLOADING, qrImageAvailable, readQrFromGallery, type GalleryQr } from '../wallet/qrImage'
 import { isTokenIdentifier } from '../wallet/tokenPrefs'
 import { refuseSpender } from '../wallet/allowance'
+import { readReceiptText } from '../wallet/receiptCheck'
 import { TabIcon } from '../components/TabIcon'
 import { GradientButton } from '../components/GradientButton'
 import type { RootStackParamList } from '../navigation/RootNavigator'
@@ -49,6 +50,28 @@ const GALLERY_LINE = {
   failed: 'scan.galleryFailed',
   downloading: 'scan.moduleDownloading',
 } as const satisfies Record<GalleryIssue, string>
+
+// Why the last code was not taken, the first two in the words Send uses for the same text.
+const REFUSED_LINE = {
+  unrecognized: 'errors.invalidInput',
+  wrongNetwork: 'send.unsupported',
+  notSpark: 'scan.notSpark',
+  damaged: 'receiptCheck.damaged',
+  newer: 'receiptCheck.newer',
+  several: 'receiptCheck.several',
+  otherKind: 'receiptCheck.otherKind',
+  notReceipt: 'receiptCheck.notReceipt',
+} as const
+
+// The code a frame is read as. With a receipt in it all of its codes go as one text, so two receipts are refused
+// together and one is found whatever stands beside it. Where only a receipt is asked for, so is one that cannot be
+// checked, or the reason given would go by the order of the codes. Any other frame goes by its first code.
+function codeOf(values: string[], takes: 'payments' | 'receipts' | 'both'): string | undefined {
+  const all = values.join('\n')
+  const kind = takes !== 'payments' && values.length > 1 ? readReceiptText(all).kind : 'none'
+  const whole = takes === 'receipts' ? kind !== 'none' : kind === 'receipt' || kind === 'several'
+  return whole ? all : values[0]
+}
 
 // ML Kit fails every frame while its module downloads, and VisionCamera 4.7.3 hands that to onError as
 // an unknown error carrying the message as its own (CodeScannerPipeline.kt, invokeOnError).
@@ -81,6 +104,7 @@ function ScanView(): React.JSX.Element {
   const tokenMode = params?.mode === 'token'
   const walletMode = params?.mode === 'wallet'
   const sparkMode = params?.mode === 'spark'
+  const receiptMode = params?.mode === 'receipt'
   const { hasPermission, requestPermission } = useCameraPermission()
   const device = useCameraDevice('back')
   const isFocused = useIsFocused()
@@ -90,12 +114,15 @@ function ScanView(): React.JSX.Element {
   // A QR stays in frame across many callbacks, so only the first read may act.
   const handled = useRef(false)
   const [checking, setChecking] = useState(false)
-  // Why the last code was not taken, in the words Send uses for the same text.
-  const [invalid, setInvalid] = useState<'unrecognized' | 'wrongNetwork' | 'notSpark' | null>(null)
+  const [invalid, setInvalid] = useState<keyof typeof REFUSED_LINE | null>(null)
   const [manualOpen, setManualOpen] = useState(false)
   const [manualText, setManualText] = useState('')
   const { field: manualField, onShow: onManualShown } = useFocusOnShow(manualOpen)
-  const manualLabel = tokenMode ? t('addAsset.placeholder') : t('send.destinationPlaceholder')
+  const manualLabel = tokenMode
+    ? t('addAsset.placeholder')
+    : receiptMode
+      ? t('receiptCheck.screenTitle')
+      : t('send.destinationPlaceholder')
   // The download failure arrives on every frame, so the line is set once and not per frame.
   const [readerDownloading, setReaderDownloading] = useState(false)
   const readerDownloadingRef = useRef(false)
@@ -176,6 +203,18 @@ function ScanView(): React.JSX.Element {
       navigation.navigate('AddAsset', { scanned: raw })
       return
     }
+    // Before the classifier, which only knows what is paid, so no receipt and nothing in the receipt mode reaches
+    // Send. Without the mode, a text that is no receipt of the app goes on as any code does.
+    const receipt = readReceiptText(raw)
+    if (receipt.kind === 'receipt') {
+      navigation.replace('ReceiptCheck', { invoice: receipt.invoice, preimage: receipt.preimage })
+      return
+    }
+    if (receiptMode || (receipt.kind !== 'none' && receipt.kind !== 'otherKind')) {
+      setInvalid(receipt.kind === 'none' ? 'notReceipt' : receipt.kind)
+      handled.current = false
+      return
+    }
     setChecking(true)
     // Yield to the event loop so the "checking" state paints before classification runs.
     await new Promise<void>(resolve => setTimeout(resolve, 0))
@@ -203,7 +242,10 @@ function ScanView(): React.JSX.Element {
   const codeScanner = useCodeScanner({
     codeTypes: ['qr'],
     onCodeScanned: codes => {
-      const value = codes.find(c => c.value)?.value
+      const value = codeOf(
+        codes.flatMap(code => code.value || []),
+        receiptMode ? 'receipts' : params?.mode === undefined ? 'both' : 'payments',
+      )
       if (value) {
         if (readerDownloadingRef.current) {
           readerDownloadingRef.current = false
@@ -333,7 +375,7 @@ function ScanView(): React.JSX.Element {
                 ? t('scan.checking')
                 : readerDownloading
                   ? t('scan.moduleDownloading')
-                  : t(sparkMode ? 'scan.hint' : 'scan.instruction')}
+                  : t(sparkMode ? 'scan.hint' : receiptMode ? 'receiptCheck.point' : 'scan.instruction')}
             </Txt>
           </View>
         </View>
@@ -348,19 +390,7 @@ function ScanView(): React.JSX.Element {
       {/* The bar ends the screen, so it owns the bottom inset as Screen does, or on a phone with a
           home indicator the chips sit on top of it. */}
       <View style={[styles.bar, { paddingBottom: space.xl + insets.bottom }, sidePadding(page, 'column', styles.bar)]}>
-        <ErrorBox
-          message={
-            invalid === null || checking
-              ? null
-              : t(
-                  invalid === 'wrongNetwork'
-                    ? 'send.unsupported'
-                    : invalid === 'notSpark'
-                      ? 'scan.notSpark'
-                      : 'errors.invalidInput',
-                )
-          }
-        />
+        <ErrorBox message={invalid === null || checking ? null : t(REFUSED_LINE[invalid])} />
         <ErrorBox message={galleryIssue !== null ? t(GALLERY_LINE[galleryIssue]) : null} />
         <View style={styles.barRow}>
           <Touch onPress={pasteAndSubmit} feedback="surface" style={styles.chip}>

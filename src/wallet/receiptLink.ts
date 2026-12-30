@@ -1,3 +1,4 @@
+import { LANGUAGES } from '../i18n/languages'
 import { siteRoot } from '../i18n/legalLinks'
 
 // The link of a receipt's QR and text, to the site's page that checks a Lightning payment's proof against
@@ -17,7 +18,7 @@ import { siteRoot } from '../i18n/legalLinks'
 const FORMAT = '1'
 const PAGE = '/r'
 
-const BOLT11 = /^ln(?:bc|tb)[a-z0-9]+$/i
+export const BOLT11 = /^ln(?:bc|tb)[a-z0-9]+$/i
 const PREIMAGE = /^[0-9a-f]{64}$/i
 
 // Null for what the page cannot read: any code that is not a BOLT11 invoice, and a proof that is not 32 bytes
@@ -27,4 +28,33 @@ export function receiptLink(invoice: string, preimage: string, language: string)
     return null
   }
   return `${siteRoot(language)}${PAGE}#${FORMAT}.${invoice.toUpperCase()}.${preimage.toUpperCase()}`
+}
+
+export type ReceiptLinkRead =
+  | { kind: 'receipt'; invoice: string; preimage: string }
+  | { kind: 'newer' }
+  | { kind: 'damaged' }
+
+const PAGES = new Set(LANGUAGES.map(({ code }) => `${siteRoot(code)}${PAGE}`))
+
+// A receipt's link read back, its invoice and its proof in small letters. Null for a link to any other page.
+// What stands before the `#` is matched whole against the pages receiptLink writes, in either case and with or
+// without a last slash, so another scheme, a host that looks like the site's, a user, a port or a query is
+// another page.
+export function readReceiptLink(link: string): ReceiptLinkRead | null {
+  const [page, ...after] = link.toLowerCase().split('#')
+  if (!PAGES.has(page.replace(/\/$/, ''))) {
+    return null
+  }
+  const [format, invoice, preimage, ...more] = after.join('#').split('.')
+  if (!/^\d+$/.test(format) || invoice === undefined) {
+    return { kind: 'damaged' }
+  }
+  if (format !== FORMAT) {
+    return { kind: 'newer' }
+  }
+  if (more.length > 0 || preimage === undefined || !BOLT11.test(invoice) || !PREIMAGE.test(preimage)) {
+    return { kind: 'damaged' }
+  }
+  return { kind: 'receipt', invoice, preimage }
 }

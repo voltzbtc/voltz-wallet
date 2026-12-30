@@ -1,5 +1,6 @@
 import fs from 'fs'
 import path from 'path'
+import { opensRTL } from '../src/i18n/direction'
 
 // Every locale carries exactly en-US's keys, no em-dash, the same {{interpolation}} placeholders, and
 // none of the words that name custody or brokerage (docs/principles.md). Locale files are
@@ -986,6 +987,28 @@ test.each(codes)('%s says nothing was paid beside a receipt’s QR', code => {
   expect(strings['merchant.paid']).toMatch(paid)
   for (const key of BESIDE_QR) {
     expect([key, strings[key]]).toEqual([key, expect.not.stringMatching(paid)])
+  }
+})
+
+// A receipt this wallet does not know, or cannot look up yet, says nothing about whether it was paid. A title that
+// carries the word for paid, even denied, is read at a glance as an answer to that.
+test.each(codes)('%s titles a receipt it cannot find without the word for paid', code => {
+  const strings = load(code)
+  const paid = PAID[language(code)]
+  expect(strings['merchant.paid']).toMatch(paid)
+  for (const key of ['receiptCheck.notHere', 'receiptCheck.cannotTell']) {
+    expect([key, strings[key]]).toEqual([key, expect.not.stringMatching(paid)])
+  }
+})
+
+// Android gives a paragraph the direction of its first letter, so a right-to-left sentence that opens with a Latin
+// word has its lines the wrong way round, and a figure lands beside words it does not belong to. The receipt check
+// says which figure to compare, so none of its lines opens so. An amount filled in is held apart and does not count.
+test.each(['ar', 'he', 'ur'])('%s opens every line of the receipt check with a letter of its own', code => {
+  const lines = Object.entries(load(code)).filter(([key]) => key.startsWith('receiptCheck.'))
+  expect(lines.length).toBeGreaterThan(30)
+  for (const [key, line] of lines) {
+    expect([key, opensRTL(line.replace(/\{\{\w+\}\}/g, ''))]).toEqual([key, true])
   }
 })
 

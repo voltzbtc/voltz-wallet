@@ -6,8 +6,8 @@ on the device. The Spark network and the SDK have a trust model of their own, do
 <https://sdk-doc-spark.breez.technology/>. This page states what the optional server side that
 serves lightning addresses can and cannot do, and closes with the parts that sit outside it,
 namely passkey wallets, the update notice, the emergency exit relay, payment notices, conversions, the
-stable balance rewards, buying bitcoin, the transport to the gateway and iOS backups. Each of those names at
-its start the release it applies from.
+stable balance rewards, buying bitcoin, the two ways to check a receipt, the transport to the gateway and
+iOS backups. Each of those names at its start the release it applies from.
 
 ## When there is a server side at all
 
@@ -409,6 +409,20 @@ writes the link. Nothing is sent when a receipt is made.
   own invoice does.
 - **What is out of both hands.** The link stays in the history of the browser that opened it, which some browsers
   sync, and an app used to scan the code can send what it reads to its maker.
+
+## Checking a receipt in the app
+
+Not active in any released build yet.
+
+The app checks a receipt someone hands over against the wallet that is open
+([receipt.md](receipt.md#checking-a-receipt-in-the-app)). It reads the receipt and the wallet's own payments on the
+device.
+
+- **What the Spark operators learn.** That this wallet asked about a payment hash, and when. They are asked over the
+  wallet's own connection, and only when no completed payment in its record has that hash. For a receipt of another
+  wallet, that ties this one to a payment it had no part in.
+- **What stays on the device.** The proof, the invoice, its amount and its description, and what the check answers.
+- **What Voltz learns.** Nothing. Neither the gateway nor the site is asked.
 
 ## Authorized charges
 

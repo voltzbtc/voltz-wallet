@@ -84,6 +84,7 @@ import {
   SdkEvent_Tags,
   SendPaymentMethod_Tags,
   SendPaymentOptions,
+  SparkHtlcStatus,
   SparkMasterIdentityPublicKey,
   StableBalanceActiveLabel,
   WebhookEventType,
@@ -103,6 +104,7 @@ import {
   type ConversionSide,
   type CrossChainAcceptedAsset,
   type DepositInfo,
+  type HtlcPayment,
   type MaxFee,
   type PrepareRecoverFundsResponse,
   type RecoverFundsResponse,
@@ -249,6 +251,8 @@ import { allowanceLegIds, noteAllowanceLeg, type AllowanceLegIds } from './allow
 import { onSessionChanged } from './session'
 import { STABLE_BALANCE_LABEL, USDB } from './tokens'
 import { CHARGE_DESCRIPTION, CHARGE_EXPIRY_SECS, type ChargeRecord } from './merchant'
+import type { AskedPayment, HtlcState, OwnPayment, ReceiptInvoice } from './receiptCheck'
+import { BOLT11 } from './receiptLink'
 import { announceResumed } from './resumeNotice'
 import {
   depositMark,
@@ -3273,6 +3277,165 @@ export async function sparkFindChargeRecords(fromSec: number): Promise<ChargeRec
     if (payments.length < CHARGE_PAGE) {
       return records
     }
+  }
+}
+
+// The connection is not on the session's active wallet, or stopped being while a read was out, so what the read
+// says is about a wallet the person is not looking at.
+export class ReceiptWalletNotActive extends Error {
+  constructor() {
+    super('the connected wallet is not the active one')
+    this.name = 'ReceiptWalletNotActive'
+  }
+}
+
+/** What a read for a receipt answered, and the wallet it is about. */
+export type ReceiptRead<T> = { walletId: string; answer: T }
+
+// Every read for a receipt goes through here. A switch does not reconnect (docs/traps.md, 17), and in the decoy
+// session the SDK can still be on the wallet before it, so the wallet is held to the active one on both sides.
+async function readForReceipt<T>(read: (sdk: BreezSdkInterface) => Promise<T>): Promise<ReceiptRead<T>> {
+  const connection = requireConnection()
+  const { sdk, walletId } = connection
+  // The registry first, so a connection that moved while it was read is seen too.
+  const stillActive = async () => (await getActiveWalletId()) === walletId && live === connection
+  if (!(await stillActive())) {
+    throw new ReceiptWalletNotActive()
+  }
+  const answer = await read(sdk)
+  if (!(await stillActive())) {
+    throw new ReceiptWalletNotActive()
+  }
+  return { walletId, answer }
+}
+
+const PAYMENT_HASH = /^[0-9a-f]{64}$/i
+
+/**
+ * The invoice of a receipt, or null for one that does not read. The SDK reads a bare BOLT11 on the device and
+ * asks nobody (input/parser/mod.rs at 0.32.0), and any other text can send a request, so only one of that shape
+ * reaches it. It accepts an invoice changed after it was signed when no signer is named in it, so nothing here
+ * vouches for the amount.
+ */
+export async function sparkReadReceiptInvoice(invoice: string): Promise<ReceiptRead<ReceiptInvoice | null>> {
+  return readForReceipt(async sdk => {
+    const parsed = BOLT11.test(invoice) ? await sdk.parse(invoice).catch(() => null) : null
+    if (parsed?.tag !== 'Bolt11Invoice') {
+      return null
+    }
+    const { paymentHash, network, amountMsat, timestamp } = parsed.inner[0]
+    if (!PAYMENT_HASH.test(paymentHash)) {
+      return null
+    }
+    return {
+      invoice,
+      paymentHash,
+      mainnet: network === BitcoinNetwork.Bitcoin,
+      amountMsat: amountMsat ?? null,
+      madeAt: Number(timestamp),
+    }
+  })
+}
+
+const HTLC_STATE: Record<SparkHtlcStatus, HtlcState> = {
+  [SparkHtlcStatus.WaitingForPreimage]: 'held',
+  [SparkHtlcStatus.PreimageShared]: 'shared',
+  [SparkHtlcStatus.Returned]: 'returned',
+}
+
+// A record of the hash as the check reads it, or null for a record of another one or of none. A Lightning record
+// and a direct Spark HTLC both carry a hash. The status is the record's own: `legStatus` says when dollar mode is
+// done with a receive, and the money is in before that.
+function ownPaymentOf(p: Payment, hash: string): OwnPayment | null {
+  const details = p.details?.tag === 'Lightning' || p.details?.tag === 'Spark' ? p.details.inner : null
+  const htlc = details?.htlcDetails
+  if (htlc?.paymentHash?.toLowerCase() !== hash.toLowerCase()) {
+    return null
+  }
+  return {
+    id: p.id,
+    direction: p.paymentType === PaymentType.Receive ? 'received' : 'sent',
+    status: historyStatus(p.status),
+    amountSat: Number(p.amount),
+    madeAt: p.timestamp > 0n ? Number(p.timestamp) : null,
+    invoice: details && 'invoice' in details ? details.invoice : null,
+    htlc: HTLC_STATE[htlc.status] ?? null,
+  }
+}
+
+/**
+ * This wallet's payments of a hash, in every status and both ways, from its record on the device. One read with no
+ * limit, page, filter or time, for the reason sparkReadHistoryForExport gives and because each filter hides rows. A
+ * record is only as whole as the last sync, so finding none proves nothing. Rejects when it cannot be read.
+ */
+export async function sparkFindByPaymentHash(hash: string): Promise<ReceiptRead<OwnPayment[]>> {
+  return readForReceipt(async sdk => {
+    const { payments } = await sdk.listPayments({
+      typeFilter: undefined,
+      statusFilter: undefined,
+      assetFilter: undefined,
+      paymentDetailsFilter: undefined,
+      fromTimestamp: undefined,
+      toTimestamp: undefined,
+      offset: undefined,
+      limit: undefined,
+      sortAscending: undefined,
+    })
+    return payments.flatMap(p => ownPaymentOf(p, hash) ?? [])
+  })
+}
+
+// Throws on an item that is not what was asked for, so an answer that does not read is never taken as empty.
+function askedPaymentOf(p: HtlcPayment, hash: string): AskedPayment {
+  const htlc = HTLC_STATE[p.htlcDetails.status]
+  const known = p.paymentType === PaymentType.Receive || p.paymentType === PaymentType.Send
+  if (p.htlcDetails.paymentHash.toLowerCase() !== hash.toLowerCase() || !htlc || !known) {
+    throw new Error('unreadable answer to a payment hash')
+  }
+  return {
+    id: p.id,
+    direction: p.paymentType === PaymentType.Receive ? 'received' : 'sent',
+    amountSat: Number(p.amountSats),
+    madeAt: p.timestamp > 0n ? Number(p.timestamp) : null,
+    htlc,
+  }
+}
+
+/**
+ * This wallet's payments of a hash as the Spark operators hold them, which does not wait for the device's record to
+ * be whole. The hash is all it sends, to the operators the wallet already talks to. Rejects when they do not
+ * answer, or when the answer does not read. The SDK gives up after 60 s.
+ */
+export async function sparkAskPaymentHash(hash: string): Promise<ReceiptRead<AskedPayment[]>> {
+  return readForReceipt(async sdk => {
+    const { payments } = await sdk.fetchHtlcPayments({ paymentHash: hash })
+    return payments.map(p => askedPaymentOf(p, hash))
+  })
+}
+
+/** The device's record of a payment sparkAskPaymentHash named, or null when the record is not of that hash. */
+export async function sparkReadPaymentOfHash(paymentId: string, hash: string): Promise<ReceiptRead<OwnPayment | null>> {
+  return readForReceipt(async sdk => ownPaymentOf((await sdk.getPayment({ paymentId })).payment, hash))
+}
+
+/**
+ * Runs `onChange` at each Synced of the live connection and at each receive that succeeds on it, after either of
+ * which the record can hold a payment it lacked. Nothing of the event is handed on, since the record is what a
+ * receipt is judged by. Resolves to what stops it, and rejects with nothing connected.
+ */
+export async function sparkWatchReceipt(onChange: () => void): Promise<() => void> {
+  const connection = requireConnection()
+  let stopped = false
+  const off = await sparkAddEventListener(event => {
+    const received =
+      event.tag === SdkEvent_Tags.PaymentSucceeded && event.inner.payment.paymentType === PaymentType.Receive
+    if ((received || event.tag === SdkEvent_Tags.Synced) && !stopped && live === connection) {
+      onChange()
+    }
+  })
+  return () => {
+    stopped = true
+    off()
   }
 }
 

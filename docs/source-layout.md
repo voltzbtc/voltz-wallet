@@ -21,7 +21,10 @@ src/
     paymentNotice.ts    what an in-app payment notice says: the record's rail, the asset, the amount
     receipt.ts          what a payment's receipt may state, from the record alone, and a charge's, from the charge
                         and the record that paid it, and how its lines fit
-    receiptLink.ts      the link of a receipt's QR and text to the site's page that checks a Lightning proof, pure
+    receiptLink.ts      the link of a receipt's QR and text to the site's page that checks a Lightning proof, written
+                        and read back, pure
+    receiptCheck.ts     what the app may say of a receipt someone hands over: the receipt in a scanned code or a text,
+                        and the verdict from what the wallet and the operators hold for its hash, pure
     receiptOut.ts       how a receipt leaves the app beyond its image, the receipt bridge's one reader, for the PDF,
                         the print, the printer the counter prints on without the phone's print screen and
                         the lock state that shuts the phone's own screens there
@@ -103,6 +106,8 @@ src/
                         list and its detail stand side by side
     hooks/useSelectedItem.ts   the one holder of the payment an open detail shows, chosen by a row or found by a
                         link, and whether the list still holds it
+    hooks/useReceiptCheck.ts   the one owner of a receipt's check: its runs, what each waits for, whose answer is
+                        dropped, and which answers keep listening
     hooks/useFocusOnShow.ts   the keyboard for a sheet that opens on a field
     hooks/useScreenReader.ts   whether a screen reader is on, for a drawing that says less than its words
     hooks/usePinLayout.ts   how the PIN screen stands in the height it gets, and how tall its keys are

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { Platform, View } from 'react-native'
-import { useFocusEffect } from '@react-navigation/native'
+import { useFocusEffect, useNavigation } from '@react-navigation/native'
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { useTranslation } from 'react-i18next'
 import { FooterAnswer, Screen } from '../components/Screen'
 import { ScreenTitle } from '../components/ScreenTitle'
@@ -18,6 +19,7 @@ import { Skeleton } from '../components/Skeleton'
 import { Toggle } from '../components/Toggle'
 import { font, radius, rhythm, space, stackedFooter, touch } from '../theme'
 import { makeStyles } from '../hooks/useTheme'
+import type { RootStackParamList } from '../navigation/RootNavigator'
 import { useAccent } from '../wallet/dollarMode'
 import { resolveDisplayCurrency } from '../wallet/fiatDisplay'
 import { resolveDefaultFiat } from '../wallet/deviceLocale'
@@ -209,6 +211,7 @@ export function MerchantIntroScreen(): React.JSX.Element {
   const { t, i18n } = useTranslation()
   const { accent } = useAccent()
   const styles = useStyles()
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>()
   const [currency, setCurrency] = useState<string>(() => resolveDefaultFiat(i18n.language))
   // Null while the wallet's exit is read; only 'none' lets the start through.
   const [hold, setHold] = useState<SendHold | null>(null)
@@ -306,9 +309,18 @@ export function MerchantIntroScreen(): React.JSX.Element {
       <Txt role="caption" tone="muted" style={styles.tip}>
         {t(Platform.OS === 'ios' ? 'merchant.introPinIos' : 'merchant.introPinAndroid')}
       </Txt>
-      {counterHasReceipts() && (
-        <>
-          <SectionLabel style={styles.receiptsLabel}>{t('merchant.receipts')}</SectionLabel>
+      <SectionLabel style={styles.receiptsLabel}>{t('merchant.receipts')}</SectionLabel>
+      <View style={styles.receipts}>
+        {/* For the owner, before the phone is handed over: the counter has neither the camera nor the history. */}
+        <Card padding="inset">
+          <MenuRow
+            icon="scan"
+            label={t('receiptCheck.row')}
+            onPress={() => navigation.navigate('Scan', { mode: 'receipt' })}
+            divider={false}
+          />
+        </Card>
+        {counterHasReceipts() && (
           <Card gap="lg">
             {receipts.loaded ? (
               <>
@@ -385,8 +397,8 @@ export function MerchantIntroScreen(): React.JSX.Element {
               </View>
             )}
           </Card>
-        </>
-      )}
+        )}
+      </View>
     </Screen>
   )
 }
@@ -402,6 +414,9 @@ const useStyles = makeStyles(colors => ({
   receiptsLabel: {
     marginTop: rhythm.section,
     marginBottom: rhythm.sectionLabelToList,
+  },
+  receipts: {
+    gap: space.lg,
   },
   fieldSkeleton: {
     gap: space.sm,

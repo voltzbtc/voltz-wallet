@@ -34,6 +34,7 @@ import { ReceivedOverlayHost } from '../components/ReceivedOverlayHost'
 import { ReceiveScreen } from '../screens/ReceiveScreen'
 import { SendScreen } from '../screens/SendScreen'
 import { ScanScreen } from '../screens/ScanScreen'
+import { ReceiptCheckScreen } from '../screens/ReceiptCheckScreen'
 import { RedeemScreen } from '../screens/RedeemScreen'
 import { LoginScreen } from '../screens/LoginScreen'
 import { ConvertScreen } from '../screens/ConvertScreen'
@@ -112,8 +113,11 @@ export type RootStackParamList = {
   // A site's sign-in request (LUD-04), as scanned, pasted or opened.
   Login: { destination?: string } | undefined
   // `mode` diverts the result instead of routing a payment: 'token' returns the id to Add asset,
-  // 'wallet' returns a wallet key to the authorise screen, 'spark' a Spark address to the new authorization.
-  Scan: { mode?: 'token' | 'wallet' | 'spark'; domain?: string } | undefined
+  // 'wallet' returns a wallet key to the authorise screen, 'spark' a Spark address to the new authorization,
+  // 'receipt' opens the check of a receipt.
+  Scan: { mode?: 'token' | 'wallet' | 'spark' | 'receipt'; domain?: string } | undefined
+  // A receipt as readReceiptText read it. Each one is a route of its own, put in the camera's place.
+  ReceiptCheck: { invoice: string; preimage: string }
   Convert: undefined
   Notifications: undefined
   NotificationSettings: undefined
@@ -500,6 +504,11 @@ export function RootNavigator(): React.JSX.Element {
           name="Scan"
           component={ScanScreen}
           options={{ ...pushedScreenOptions, ...darkScreenOptions, title: t('scan.title') }}
+        />
+        <Stack.Screen
+          name="ReceiptCheck"
+          component={ReceiptCheckScreen}
+          options={{ ...pushedScreenOptions, title: t('receiptCheck.screenTitle') }}
         />
         <Stack.Screen
           name="Convert"
