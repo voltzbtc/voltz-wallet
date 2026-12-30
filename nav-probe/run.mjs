@@ -61,12 +61,18 @@ const windowOf = () => {
   }
 }
 
+// What the system's own bar decided about its buttons, from the services that draw it.
+const decided = () =>
+  (shell('dumpsys', 'activity', 'service', 'com.android.systemui').match(/[^\n]*(LightNavigationBar|NavigationLight|mDarkIntensity|darkIntensity|mNavbarColorManagedByIme|mTaskbar|isTaskbar)[^\n]*/g) ?? [])
+    .map(s => s.trim())
+    .slice(0, 14)
+
 const rows = []
 async function read(name, facts) {
-  const row = { name, ...facts, ...photo(name), ...windowOf(), config: shell('dumpsys', 'activity', PACKAGE).match(/mLastReportedConfiguration[^\n]*|uiMode[^\n]*/)?.[0] }
+  const row = { name, ...facts, ...photo(name), ...windowOf(), decided: decided(), night: shell('cmd', 'uimode', 'night').trim(), config: shell('dumpsys', 'activity', PACKAGE).match(/mLastReportedConfiguration[^\n]*|uiMode[^\n]*/)?.[0] }
   rows.push(row)
   writeFileSync(join(out, 'rows.json'), JSON.stringify(rows, null, 1))
-  const { attributes, bar, config, ...plain } = row
+  const { attributes, bar, config, decided: told, ...plain } = row
   console.log(JSON.stringify(plain))
   console.log('   ', attributes.join(' | '))
 }
@@ -79,6 +85,11 @@ for (const nav of ['buttons', 'gestures']) {
   for (const phone of ['light', 'dark']) {
     shell('cmd', 'uimode', 'night', phone === 'dark' ? 'yes' : 'no')
     await sleep(2000)
+    // The control: a screen of the system's own, which follows the phone's mode, in the same bar.
+    shell('am', 'force-stop', 'com.android.settings')
+    shell('am', 'start', '-W', '-a', 'android.settings.SETTINGS')
+    await sleep(8000)
+    await read(`api${api}-${nav}-phone-${phone}-control-settings`, { nav, phone, theme: 'control' })
     for (const theme of ['light', 'dark', 'system']) {
       shell('am', 'force-stop', PACKAGE)
       shell('run-as', PACKAGE, 'sh', '-c', `'mkdir -p files && echo "{\\"appearance\\":\\"${theme}\\"}" > files/settings.json'`)
@@ -105,4 +116,4 @@ for (const nav of ['buttons', 'gestures']) {
   }
 }
 console.log(`${rows.length} rows`)
-process.exitCode = rows.length === 20 ? 0 : 1
+process.exitCode = rows.length === 24 ? 0 : 1
