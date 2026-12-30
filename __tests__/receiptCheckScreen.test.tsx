@@ -14,6 +14,7 @@ import { ReceiptCheckScreen, VIEW_WAIT_MS } from '../src/screens/ReceiptCheckScr
 import type { HistoryItem } from '../src/wallet/payment'
 import type { AskedPayment, OwnPayment, ReceiptInvoice } from '../src/wallet/receiptCheck'
 import { setSession } from '../src/wallet/session'
+import { loadWalletMeta } from '../src/wallet/walletMeta'
 import {
   ReceiptWalletNotActive,
   connectActiveSpark,
@@ -451,6 +452,14 @@ describe('each state', () => {
     ReactTestRenderer.act(() => Dimensions.set({ window }))
   })
 
+  test('a payment with no time under a proof that does not match draws neither its line nor View', async () => {
+    mismatched([own({ madeAt: null })])()
+    const tree = await open()
+    expect(state(tree)).toBe('mismatch')
+    expect(words(tree)).not.toContain('tied to this code')
+    expect(pressable(tree, VIEW)).toBeUndefined()
+  })
+
   test('a record with no time draws no date, and never 1970', async () => {
     lists.mockResolvedValue(of([own({ madeAt: null })]))
     const tree = await open()
@@ -886,6 +895,31 @@ describe('what keeps listening', () => {
     expect(state(tree)).toBe('received')
   })
 
+  test('a registration refused with nothing connected is made again once there is a connection', async () => {
+    connects.mockRejectedValueOnce(new Error('no network'))
+    watches.mockRejectedValueOnce(new Error('not connected'))
+    lookups.mockResolvedValue(of([asked()]))
+    const tree = await open()
+    expect(says(tree, 'offline')).toBe(true)
+    expect(mockEars.size).toBe(0)
+    await act(() => mockConnected.forEach(cb => cb()))
+    expect(state(tree)).toBe('onItsWay')
+    expect(mockEars.size).toBe(1)
+    lists.mockResolvedValue(of([own()]))
+    await event()
+    expect(state(tree)).toBe('received')
+  })
+
+  test('a registration refused after the reads is made again on the next connection', async () => {
+    watches.mockRejectedValueOnce(new Error('not connected'))
+    lists.mockResolvedValue(of([own({ status: 'pending' })]))
+    const tree = await open()
+    expect(state(tree)).toBe('onItsWay')
+    expect(mockEars.size).toBe(0)
+    await act(() => mockConnected.forEach(cb => cb()))
+    expect(mockEars.size).toBe(1)
+  })
+
   test('a payment on its way asks for one sync', async () => {
     lookups.mockResolvedValue(of([asked()]))
     await open()
@@ -964,6 +998,23 @@ describe('a screen reader', () => {
         new RegExp(`^Received in this wallet, ${amount}, Made on, 12/30/2026 · \\d\\d:\\d\\d, Compare the amount .* paid or for what\\.$`),
       ),
     ])
+  })
+
+  test('hears which wallet it is where there is another, in the same line', async () => {
+    await wallets([A, B], 'w_a')
+    lists.mockResolvedValue(of([own()]))
+    await open()
+    expect(said).toHaveLength(1)
+    expect(said[0]).toMatch(/^Received in this wallet, .*, Wallet, Shop, Compare /)
+  })
+
+  test('is told without the name when the name stays silent', async () => {
+    jest.mocked(loadWalletMeta).mockReturnValueOnce(never())
+    await wallets([A, B], 'w_a')
+    await open()
+    expect(said).toEqual([])
+    await pass(RECEIPT_LIST_WAIT_MS)
+    expect(said).toEqual([expect.stringMatching(/^Not in this wallet, That /)])
   })
 
   test('hears the text of a miss with its title', async () => {

@@ -231,6 +231,16 @@ describe('the mode that asks for a receipt', () => {
     expect(texts(tree)).not.toContain(i18n.t('receiptCheck.notReceipt'))
   })
 
+  test.each([
+    ['first', [mempoolTxUrl(TXID), INVOICE]],
+    ['last', [INVOICE, mempoolTxUrl(TXID)]],
+  ])('an on-chain receipt beside another code gives its own reason, standing %s', async (_name, values) => {
+    const tree = await render()
+    await frame(tree, ...values)
+    expect(left()).toEqual([])
+    expect(texts(tree)).toContain(i18n.t('receiptCheck.otherKind'))
+  })
+
   test('the camera reads on after a refused code', async () => {
     const tree = await render()
     await frame(tree, INVOICE)
