@@ -1,0 +1,1931 @@
+{
+ "note": "One entry per photo. `boot` and the rest of the state are written by standin/seed.js, `receipt` names what the wallet answers (standin/receipts.js), `paste` what the clipboard holds, `open` the route the walk opens. A driver then takes `steps`: await words, tap words, bring words into sight, scroll. `expect` has to be on screen for the photo to count, `exactly` as a whole label, `also` only where the window is not a low one, and `absent` nowhere on it.",
+ "screens": [
+  {
+   "name": "opening-top-pt-BR-dark",
+   "boot": "app",
+   "lang": "pt-BR",
+   "theme": "dark",
+   "currency": "BRL",
+   "open": {
+    "route": "MerchantIntro"
+   },
+   "expect": [
+    {
+     "key": "merchant.introTitle"
+    }
+   ]
+  },
+  {
+   "name": "opening-row-pt-BR-dark",
+   "boot": "app",
+   "lang": "pt-BR",
+   "theme": "dark",
+   "currency": "BRL",
+   "open": {
+    "route": "MerchantIntro"
+   },
+   "steps": [
+    {
+     "await": {
+      "key": "merchant.introTitle"
+     }
+    },
+    {
+     "bring": {
+      "key": "receiptCheck.row"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "key": "receiptCheck.row"
+    }
+   ]
+  },
+  {
+   "name": "camera-pt-BR-dark",
+   "boot": "app",
+   "lang": "pt-BR",
+   "theme": "dark",
+   "currency": "BRL",
+   "open": {
+    "route": "Scan",
+    "params": {
+     "mode": "receipt"
+    }
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.point"
+    }
+   ]
+  },
+  {
+   "name": "camera-damaged-pt-BR-dark",
+   "boot": "app",
+   "lang": "pt-BR",
+   "theme": "dark",
+   "currency": "BRL",
+   "open": {
+    "route": "Scan",
+    "params": {
+     "mode": "receipt"
+    }
+   },
+   "paste": "damaged",
+   "steps": [
+    {
+     "await": {
+      "key": "receiptCheck.point"
+     }
+    },
+    {
+     "tap": {
+      "key": "scan.paste"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "key": "receiptCheck.point"
+    },
+    {
+     "key": "receiptCheck.damaged"
+    }
+   ]
+  },
+  {
+   "name": "camera-newer-pt-BR-dark",
+   "boot": "app",
+   "lang": "pt-BR",
+   "theme": "dark",
+   "currency": "BRL",
+   "open": {
+    "route": "Scan",
+    "params": {
+     "mode": "receipt"
+    }
+   },
+   "paste": "newer",
+   "steps": [
+    {
+     "await": {
+      "key": "receiptCheck.point"
+     }
+    },
+    {
+     "tap": {
+      "key": "scan.paste"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "key": "receiptCheck.point"
+    },
+    {
+     "key": "receiptCheck.newer"
+    }
+   ]
+  },
+  {
+   "name": "camera-two-receipts-pt-BR-dark",
+   "boot": "app",
+   "lang": "pt-BR",
+   "theme": "dark",
+   "currency": "BRL",
+   "open": {
+    "route": "Scan",
+    "params": {
+     "mode": "receipt"
+    }
+   },
+   "paste": "several",
+   "steps": [
+    {
+     "await": {
+      "key": "receiptCheck.point"
+     }
+    },
+    {
+     "tap": {
+      "key": "scan.paste"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "key": "receiptCheck.point"
+    },
+    {
+     "key": "receiptCheck.several"
+    }
+   ]
+  },
+  {
+   "name": "camera-other-kind-pt-BR-dark",
+   "boot": "app",
+   "lang": "pt-BR",
+   "theme": "dark",
+   "currency": "BRL",
+   "open": {
+    "route": "Scan",
+    "params": {
+     "mode": "receipt"
+    }
+   },
+   "paste": "other-kind",
+   "steps": [
+    {
+     "await": {
+      "key": "receiptCheck.point"
+     }
+    },
+    {
+     "tap": {
+      "key": "scan.paste"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "key": "receiptCheck.point"
+    },
+    {
+     "key": "receiptCheck.otherKind"
+    }
+   ]
+  },
+  {
+   "name": "camera-not-a-receipt-pt-BR-dark",
+   "boot": "app",
+   "lang": "pt-BR",
+   "theme": "dark",
+   "currency": "BRL",
+   "open": {
+    "route": "Scan",
+    "params": {
+     "mode": "receipt"
+    }
+   },
+   "paste": "not-a-receipt",
+   "steps": [
+    {
+     "await": {
+      "key": "receiptCheck.point"
+     }
+    },
+    {
+     "tap": {
+      "key": "scan.paste"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "key": "receiptCheck.point"
+    },
+    {
+     "key": "receiptCheck.notReceipt"
+    }
+   ]
+  },
+  {
+   "name": "received-pt-BR-dark",
+   "boot": "app",
+   "lang": "pt-BR",
+   "theme": "dark",
+   "currency": "BRL",
+   "receipt": "received",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.received"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.compare"
+    },
+    {
+     "text": "Loja"
+    },
+    {
+     "key": "receiptCheck.view"
+    }
+   ],
+   "absent": [
+    {
+     "key": "receiptCheck.noAmount"
+    }
+   ]
+  },
+  {
+   "name": "received-no-amount-pt-BR-dark",
+   "boot": "app",
+   "lang": "pt-BR",
+   "theme": "dark",
+   "currency": "BRL",
+   "receipt": "received-no-amount",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.received"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.noAmount"
+    },
+    {
+     "key": "receiptCheck.compare"
+    },
+    {
+     "text": "Loja"
+    }
+   ],
+   "absent": []
+  },
+  {
+   "name": "other-amount-pt-BR-dark",
+   "boot": "app",
+   "lang": "pt-BR",
+   "theme": "dark",
+   "currency": "BRL",
+   "receipt": "other-amount",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.otherAmount"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.otherAmountWarning"
+    },
+    {
+     "text": "Loja"
+    },
+    {
+     "key": "receiptCheck.view"
+    }
+   ],
+   "absent": []
+  },
+  {
+   "name": "on-its-way-pt-BR-dark",
+   "boot": "app",
+   "lang": "pt-BR",
+   "theme": "dark",
+   "currency": "BRL",
+   "receipt": "on-its-way",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.onItsWay"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.onItsWayText"
+    },
+    {
+     "text": "Loja"
+    }
+   ],
+   "absent": [
+    {
+     "key": "receiptCheck.otherAmountWarning"
+    }
+   ]
+  },
+  {
+   "name": "not-completed-pt-BR-dark",
+   "boot": "app",
+   "lang": "pt-BR",
+   "theme": "dark",
+   "currency": "BRL",
+   "receipt": "not-completed",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.notCompleted"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.notCompletedText"
+    },
+    {
+     "text": "Loja"
+    }
+   ],
+   "absent": [
+    {
+     "key": "receiptCheck.historyIncomplete"
+    }
+   ]
+  },
+  {
+   "name": "not-completed-incomplete-pt-BR-dark",
+   "boot": "app",
+   "lang": "pt-BR",
+   "theme": "dark",
+   "currency": "BRL",
+   "receipt": "not-completed-incomplete",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.notCompleted"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.notCompletedText"
+    },
+    {
+     "key": "receiptCheck.historyIncomplete"
+    },
+    {
+     "text": "Loja"
+    }
+   ],
+   "absent": []
+  },
+  {
+   "name": "sent-pt-BR-dark",
+   "boot": "app",
+   "lang": "pt-BR",
+   "theme": "dark",
+   "currency": "BRL",
+   "receipt": "sent",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.sent"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.sentText"
+    },
+    {
+     "text": "Loja"
+    },
+    {
+     "key": "receiptCheck.view"
+    }
+   ],
+   "absent": []
+  },
+  {
+   "name": "tried-to-send-pt-BR-dark",
+   "boot": "app",
+   "lang": "pt-BR",
+   "theme": "dark",
+   "currency": "BRL",
+   "receipt": "tried-to-send",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.triedToSend"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.triedToSendText"
+    },
+    {
+     "text": "Loja"
+    }
+   ],
+   "absent": []
+  },
+  {
+   "name": "mismatch-pt-BR-dark",
+   "boot": "app",
+   "lang": "pt-BR",
+   "theme": "dark",
+   "currency": "BRL",
+   "receipt": "mismatch",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.mismatch"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.mismatchText"
+    },
+    {
+     "text": "Loja"
+    }
+   ],
+   "absent": [
+    {
+     "key": "receiptCheck.mismatchReceived"
+    }
+   ]
+  },
+  {
+   "name": "mismatch-received-pt-BR-dark",
+   "boot": "app",
+   "lang": "pt-BR",
+   "theme": "dark",
+   "currency": "BRL",
+   "receipt": "mismatch-received",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.mismatch"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.mismatchText"
+    },
+    {
+     "key": "receiptCheck.mismatchReceived"
+    },
+    {
+     "key": "receiptCheck.view"
+    },
+    {
+     "text": "Loja"
+    }
+   ],
+   "absent": []
+  },
+  {
+   "name": "test-network-pt-BR-dark",
+   "boot": "app",
+   "lang": "pt-BR",
+   "theme": "dark",
+   "currency": "BRL",
+   "receipt": "test-network",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.testnet"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.testnetText"
+    },
+    {
+     "text": "Loja"
+    }
+   ],
+   "absent": []
+  },
+  {
+   "name": "not-here-pt-BR-dark",
+   "boot": "app",
+   "lang": "pt-BR",
+   "theme": "dark",
+   "currency": "BRL",
+   "receipt": "not-here",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.notHere"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.notHereText"
+    },
+    {
+     "text": "Loja"
+    }
+   ],
+   "absent": []
+  },
+  {
+   "name": "cannot-tell-offline-pt-BR-dark",
+   "boot": "app",
+   "lang": "pt-BR",
+   "theme": "dark",
+   "currency": "BRL",
+   "receipt": "cannot-tell-offline",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.cannotTell"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.offline"
+    },
+    {
+     "text": "Loja"
+    },
+    {
+     "key": "common.retry"
+    }
+   ],
+   "absent": []
+  },
+  {
+   "name": "cannot-tell-failed-read-pt-BR-dark",
+   "boot": "app",
+   "lang": "pt-BR",
+   "theme": "dark",
+   "currency": "BRL",
+   "receipt": "cannot-tell-failed-read",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.cannotTell"
+    }
+   ],
+   "also": [
+    {
+     "key": "receipt.checkFailed"
+    },
+    {
+     "text": "Loja"
+    }
+   ],
+   "absent": []
+  },
+  {
+   "name": "cannot-tell-not-updated-pt-BR-dark",
+   "boot": "app",
+   "lang": "pt-BR",
+   "theme": "dark",
+   "currency": "BRL",
+   "receipt": "cannot-tell-not-updated",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.cannotTell"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.notUpdated"
+    },
+    {
+     "text": "Loja"
+    }
+   ],
+   "absent": []
+  },
+  {
+   "name": "reading-pt-BR-dark",
+   "boot": "app",
+   "lang": "pt-BR",
+   "theme": "dark",
+   "currency": "BRL",
+   "receipt": "reading",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [],
+   "exactly": [
+    {
+     "key": "receiptCheck.screenTitle"
+    }
+   ],
+   "absent": [
+    {
+     "key": "receiptCheck.other"
+    },
+    {
+     "key": "receiptCheck.cannotTell"
+    }
+   ]
+  },
+  {
+   "name": "path-1-camera-pt-BR-dark",
+   "boot": "app",
+   "lang": "pt-BR",
+   "theme": "dark",
+   "currency": "BRL",
+   "open": {
+    "route": "MerchantIntro"
+   },
+   "receipt": "received",
+   "paste": "receipt",
+   "steps": [
+    {
+     "await": {
+      "key": "merchant.introTitle"
+     }
+    },
+    {
+     "tap": {
+      "key": "receiptCheck.row"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "key": "receiptCheck.point"
+    }
+   ],
+   "absent": []
+  },
+  {
+   "name": "path-2-result-pt-BR-dark",
+   "boot": "app",
+   "lang": "pt-BR",
+   "theme": "dark",
+   "currency": "BRL",
+   "open": {
+    "route": "MerchantIntro"
+   },
+   "receipt": "received",
+   "paste": "receipt",
+   "steps": [
+    {
+     "await": {
+      "key": "merchant.introTitle"
+     }
+    },
+    {
+     "tap": {
+      "key": "receiptCheck.row"
+     }
+    },
+    {
+     "await": {
+      "key": "receiptCheck.point"
+     }
+    },
+    {
+     "tap": {
+      "key": "scan.paste"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "key": "receiptCheck.received"
+    },
+    {
+     "text": "Loja"
+    }
+   ],
+   "absent": [
+    {
+     "key": "receiptCheck.point"
+    }
+   ]
+  },
+  {
+   "name": "path-3-payment-pt-BR-dark",
+   "boot": "app",
+   "lang": "pt-BR",
+   "theme": "dark",
+   "currency": "BRL",
+   "open": {
+    "route": "MerchantIntro"
+   },
+   "receipt": "received",
+   "paste": "receipt",
+   "steps": [
+    {
+     "await": {
+      "key": "merchant.introTitle"
+     }
+    },
+    {
+     "tap": {
+      "key": "receiptCheck.row"
+     }
+    },
+    {
+     "await": {
+      "key": "receiptCheck.point"
+     }
+    },
+    {
+     "tap": {
+      "key": "scan.paste"
+     }
+    },
+    {
+     "await": {
+      "key": "receiptCheck.received"
+     }
+    },
+    {
+     "tap": {
+      "key": "receiptCheck.view"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "text": "Dois cafés e um bolo"
+    }
+   ],
+   "absent": []
+  },
+  {
+   "name": "path-4-closed-pt-BR-dark",
+   "boot": "app",
+   "lang": "pt-BR",
+   "theme": "dark",
+   "currency": "BRL",
+   "open": {
+    "route": "MerchantIntro"
+   },
+   "receipt": "received",
+   "paste": "receipt",
+   "steps": [
+    {
+     "await": {
+      "key": "merchant.introTitle"
+     }
+    },
+    {
+     "tap": {
+      "key": "receiptCheck.row"
+     }
+    },
+    {
+     "await": {
+      "key": "receiptCheck.point"
+     }
+    },
+    {
+     "tap": {
+      "key": "scan.paste"
+     }
+    },
+    {
+     "await": {
+      "key": "receiptCheck.received"
+     }
+    },
+    {
+     "tap": {
+      "key": "receiptCheck.view"
+     }
+    },
+    {
+     "await": {
+      "text": "Dois cafés e um bolo"
+     }
+    },
+    {
+     "tap": {
+      "key": "history.detail.close"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "key": "receiptCheck.received"
+    },
+    {
+     "key": "receiptCheck.view"
+    }
+   ],
+   "absent": [
+    {
+     "text": "Dois cafés e um bolo"
+    }
+   ]
+  },
+  {
+   "name": "path-5-another-pt-BR-dark",
+   "boot": "app",
+   "lang": "pt-BR",
+   "theme": "dark",
+   "currency": "BRL",
+   "open": {
+    "route": "MerchantIntro"
+   },
+   "receipt": "received",
+   "paste": "receipt",
+   "steps": [
+    {
+     "await": {
+      "key": "merchant.introTitle"
+     }
+    },
+    {
+     "tap": {
+      "key": "receiptCheck.row"
+     }
+    },
+    {
+     "await": {
+      "key": "receiptCheck.point"
+     }
+    },
+    {
+     "tap": {
+      "key": "scan.paste"
+     }
+    },
+    {
+     "await": {
+      "key": "receiptCheck.received"
+     }
+    },
+    {
+     "tap": {
+      "key": "receiptCheck.view"
+     }
+    },
+    {
+     "await": {
+      "text": "Dois cafés e um bolo"
+     }
+    },
+    {
+     "tap": {
+      "key": "history.detail.close"
+     }
+    },
+    {
+     "await": {
+      "key": "receiptCheck.received"
+     }
+    },
+    {
+     "tap": {
+      "key": "receiptCheck.other"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "key": "receiptCheck.point"
+    }
+   ],
+   "absent": [
+    {
+     "key": "receiptCheck.received"
+    }
+   ]
+  },
+  {
+   "name": "received-pt-BR-light",
+   "boot": "app",
+   "lang": "pt-BR",
+   "theme": "light",
+   "currency": "BRL",
+   "receipt": "received",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.received"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.compare"
+    },
+    {
+     "text": "Loja"
+    },
+    {
+     "key": "receiptCheck.view"
+    }
+   ],
+   "absent": [
+    {
+     "key": "receiptCheck.noAmount"
+    }
+   ]
+  },
+  {
+   "name": "other-amount-pt-BR-light",
+   "boot": "app",
+   "lang": "pt-BR",
+   "theme": "light",
+   "currency": "BRL",
+   "receipt": "other-amount",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.otherAmount"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.otherAmountWarning"
+    },
+    {
+     "text": "Loja"
+    },
+    {
+     "key": "receiptCheck.view"
+    }
+   ],
+   "absent": []
+  },
+  {
+   "name": "not-here-pt-BR-light",
+   "boot": "app",
+   "lang": "pt-BR",
+   "theme": "light",
+   "currency": "BRL",
+   "receipt": "not-here",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.notHere"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.notHereText"
+    },
+    {
+     "text": "Loja"
+    }
+   ],
+   "absent": []
+  },
+  {
+   "name": "received-en-US-dark",
+   "boot": "app",
+   "lang": "en-US",
+   "theme": "dark",
+   "receipt": "received",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.received"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.compare"
+    },
+    {
+     "text": "Loja"
+    },
+    {
+     "key": "receiptCheck.view"
+    }
+   ],
+   "absent": [
+    {
+     "key": "receiptCheck.noAmount"
+    }
+   ]
+  },
+  {
+   "name": "other-amount-en-US-dark",
+   "boot": "app",
+   "lang": "en-US",
+   "theme": "dark",
+   "receipt": "other-amount",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.otherAmount"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.otherAmountWarning"
+    },
+    {
+     "text": "Loja"
+    },
+    {
+     "key": "receiptCheck.view"
+    }
+   ],
+   "absent": []
+  },
+  {
+   "name": "not-here-en-US-dark",
+   "boot": "app",
+   "lang": "en-US",
+   "theme": "dark",
+   "receipt": "not-here",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.notHere"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.notHereText"
+    },
+    {
+     "text": "Loja"
+    }
+   ],
+   "absent": []
+  },
+  {
+   "name": "cannot-tell-not-updated-en-US-dark",
+   "boot": "app",
+   "lang": "en-US",
+   "theme": "dark",
+   "receipt": "cannot-tell-not-updated",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.cannotTell"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.notUpdated"
+    },
+    {
+     "text": "Loja"
+    }
+   ],
+   "absent": []
+  },
+  {
+   "name": "mismatch-en-US-dark",
+   "boot": "app",
+   "lang": "en-US",
+   "theme": "dark",
+   "receipt": "mismatch",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.mismatch"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.mismatchText"
+    },
+    {
+     "text": "Loja"
+    }
+   ],
+   "absent": [
+    {
+     "key": "receiptCheck.mismatchReceived"
+    }
+   ]
+  },
+  {
+   "name": "received-de-dark",
+   "boot": "app",
+   "lang": "de",
+   "theme": "dark",
+   "receipt": "received",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.received"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.compare"
+    },
+    {
+     "text": "Loja"
+    },
+    {
+     "key": "receiptCheck.view"
+    }
+   ],
+   "absent": [
+    {
+     "key": "receiptCheck.noAmount"
+    }
+   ]
+  },
+  {
+   "name": "other-amount-de-dark",
+   "boot": "app",
+   "lang": "de",
+   "theme": "dark",
+   "receipt": "other-amount",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.otherAmount"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.otherAmountWarning"
+    },
+    {
+     "text": "Loja"
+    },
+    {
+     "key": "receiptCheck.view"
+    }
+   ],
+   "absent": []
+  },
+  {
+   "name": "not-here-de-dark",
+   "boot": "app",
+   "lang": "de",
+   "theme": "dark",
+   "receipt": "not-here",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.notHere"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.notHereText"
+    },
+    {
+     "text": "Loja"
+    }
+   ],
+   "absent": []
+  },
+  {
+   "name": "cannot-tell-not-updated-de-dark",
+   "boot": "app",
+   "lang": "de",
+   "theme": "dark",
+   "receipt": "cannot-tell-not-updated",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.cannotTell"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.notUpdated"
+    },
+    {
+     "text": "Loja"
+    }
+   ],
+   "absent": []
+  },
+  {
+   "name": "mismatch-de-dark",
+   "boot": "app",
+   "lang": "de",
+   "theme": "dark",
+   "receipt": "mismatch",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.mismatch"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.mismatchText"
+    },
+    {
+     "text": "Loja"
+    }
+   ],
+   "absent": [
+    {
+     "key": "receiptCheck.mismatchReceived"
+    }
+   ]
+  },
+  {
+   "name": "received-tr-dark",
+   "boot": "app",
+   "lang": "tr",
+   "theme": "dark",
+   "receipt": "received",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.received"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.compare"
+    },
+    {
+     "text": "Loja"
+    },
+    {
+     "key": "receiptCheck.view"
+    }
+   ],
+   "absent": [
+    {
+     "key": "receiptCheck.noAmount"
+    }
+   ]
+  },
+  {
+   "name": "other-amount-tr-dark",
+   "boot": "app",
+   "lang": "tr",
+   "theme": "dark",
+   "receipt": "other-amount",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.otherAmount"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.otherAmountWarning"
+    },
+    {
+     "text": "Loja"
+    },
+    {
+     "key": "receiptCheck.view"
+    }
+   ],
+   "absent": []
+  },
+  {
+   "name": "not-here-tr-dark",
+   "boot": "app",
+   "lang": "tr",
+   "theme": "dark",
+   "receipt": "not-here",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.notHere"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.notHereText"
+    },
+    {
+     "text": "Loja"
+    }
+   ],
+   "absent": []
+  },
+  {
+   "name": "cannot-tell-not-updated-tr-dark",
+   "boot": "app",
+   "lang": "tr",
+   "theme": "dark",
+   "receipt": "cannot-tell-not-updated",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.cannotTell"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.notUpdated"
+    },
+    {
+     "text": "Loja"
+    }
+   ],
+   "absent": []
+  },
+  {
+   "name": "mismatch-tr-dark",
+   "boot": "app",
+   "lang": "tr",
+   "theme": "dark",
+   "receipt": "mismatch",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.mismatch"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.mismatchText"
+    },
+    {
+     "text": "Loja"
+    }
+   ],
+   "absent": [
+    {
+     "key": "receiptCheck.mismatchReceived"
+    }
+   ]
+  },
+  {
+   "name": "received-ja-dark",
+   "boot": "app",
+   "lang": "ja",
+   "theme": "dark",
+   "receipt": "received",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.received"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.compare"
+    },
+    {
+     "text": "Loja"
+    },
+    {
+     "key": "receiptCheck.view"
+    }
+   ],
+   "absent": [
+    {
+     "key": "receiptCheck.noAmount"
+    }
+   ]
+  },
+  {
+   "name": "other-amount-ja-dark",
+   "boot": "app",
+   "lang": "ja",
+   "theme": "dark",
+   "receipt": "other-amount",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.otherAmount"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.otherAmountWarning"
+    },
+    {
+     "text": "Loja"
+    },
+    {
+     "key": "receiptCheck.view"
+    }
+   ],
+   "absent": []
+  },
+  {
+   "name": "not-here-ja-dark",
+   "boot": "app",
+   "lang": "ja",
+   "theme": "dark",
+   "receipt": "not-here",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.notHere"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.notHereText"
+    },
+    {
+     "text": "Loja"
+    }
+   ],
+   "absent": []
+  },
+  {
+   "name": "cannot-tell-not-updated-ja-dark",
+   "boot": "app",
+   "lang": "ja",
+   "theme": "dark",
+   "receipt": "cannot-tell-not-updated",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.cannotTell"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.notUpdated"
+    },
+    {
+     "text": "Loja"
+    }
+   ],
+   "absent": []
+  },
+  {
+   "name": "mismatch-ja-dark",
+   "boot": "app",
+   "lang": "ja",
+   "theme": "dark",
+   "receipt": "mismatch",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.mismatch"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.mismatchText"
+    },
+    {
+     "text": "Loja"
+    }
+   ],
+   "absent": [
+    {
+     "key": "receiptCheck.mismatchReceived"
+    }
+   ]
+  },
+  {
+   "name": "received-ar-dark",
+   "boot": "app",
+   "lang": "ar",
+   "theme": "dark",
+   "receipt": "received",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.received"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.compare"
+    },
+    {
+     "text": "Loja"
+    },
+    {
+     "key": "receiptCheck.view"
+    }
+   ],
+   "absent": [
+    {
+     "key": "receiptCheck.noAmount"
+    }
+   ]
+  },
+  {
+   "name": "other-amount-ar-dark",
+   "boot": "app",
+   "lang": "ar",
+   "theme": "dark",
+   "receipt": "other-amount",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.otherAmount"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.otherAmountWarning"
+    },
+    {
+     "text": "Loja"
+    },
+    {
+     "key": "receiptCheck.view"
+    }
+   ],
+   "absent": []
+  },
+  {
+   "name": "not-here-ar-dark",
+   "boot": "app",
+   "lang": "ar",
+   "theme": "dark",
+   "receipt": "not-here",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.notHere"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.notHereText"
+    },
+    {
+     "text": "Loja"
+    }
+   ],
+   "absent": []
+  },
+  {
+   "name": "cannot-tell-not-updated-ar-dark",
+   "boot": "app",
+   "lang": "ar",
+   "theme": "dark",
+   "receipt": "cannot-tell-not-updated",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.cannotTell"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.notUpdated"
+    },
+    {
+     "text": "Loja"
+    }
+   ],
+   "absent": []
+  },
+  {
+   "name": "mismatch-ar-dark",
+   "boot": "app",
+   "lang": "ar",
+   "theme": "dark",
+   "receipt": "mismatch",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.mismatch"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.mismatchText"
+    },
+    {
+     "text": "Loja"
+    }
+   ],
+   "absent": [
+    {
+     "key": "receiptCheck.mismatchReceived"
+    }
+   ]
+  },
+  {
+   "name": "received-ur-dark",
+   "boot": "app",
+   "lang": "ur",
+   "theme": "dark",
+   "receipt": "received",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.received"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.compare"
+    },
+    {
+     "text": "Loja"
+    },
+    {
+     "key": "receiptCheck.view"
+    }
+   ],
+   "absent": [
+    {
+     "key": "receiptCheck.noAmount"
+    }
+   ]
+  },
+  {
+   "name": "other-amount-ur-dark",
+   "boot": "app",
+   "lang": "ur",
+   "theme": "dark",
+   "receipt": "other-amount",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.otherAmount"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.otherAmountWarning"
+    },
+    {
+     "text": "Loja"
+    },
+    {
+     "key": "receiptCheck.view"
+    }
+   ],
+   "absent": []
+  },
+  {
+   "name": "not-here-ur-dark",
+   "boot": "app",
+   "lang": "ur",
+   "theme": "dark",
+   "receipt": "not-here",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.notHere"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.notHereText"
+    },
+    {
+     "text": "Loja"
+    }
+   ],
+   "absent": []
+  },
+  {
+   "name": "cannot-tell-not-updated-ur-dark",
+   "boot": "app",
+   "lang": "ur",
+   "theme": "dark",
+   "receipt": "cannot-tell-not-updated",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.cannotTell"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.notUpdated"
+    },
+    {
+     "text": "Loja"
+    }
+   ],
+   "absent": []
+  },
+  {
+   "name": "mismatch-ur-dark",
+   "boot": "app",
+   "lang": "ur",
+   "theme": "dark",
+   "receipt": "mismatch",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.mismatch"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.mismatchText"
+    },
+    {
+     "text": "Loja"
+    }
+   ],
+   "absent": [
+    {
+     "key": "receiptCheck.mismatchReceived"
+    }
+   ]
+  },
+  {
+   "name": "received-pt-BR-dark-end",
+   "boot": "app",
+   "lang": "pt-BR",
+   "theme": "dark",
+   "currency": "BRL",
+   "receipt": "received",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "steps": [
+    {
+     "await": {
+      "key": "receiptCheck.received"
+     }
+    },
+    {
+     "scroll": "down",
+     "times": 4
+    }
+   ],
+   "expect": [
+    {
+     "key": "receiptCheck.compare"
+    }
+   ]
+  },
+  {
+   "name": "other-amount-pt-BR-dark-end",
+   "boot": "app",
+   "lang": "pt-BR",
+   "theme": "dark",
+   "currency": "BRL",
+   "receipt": "other-amount",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "steps": [
+    {
+     "await": {
+      "key": "receiptCheck.otherAmount"
+     }
+    },
+    {
+     "scroll": "down",
+     "times": 4
+    }
+   ],
+   "expect": [
+    {
+     "key": "receiptCheck.otherAmountWarning"
+    }
+   ]
+  },
+  {
+   "name": "not-here-pt-BR-dark-end",
+   "boot": "app",
+   "lang": "pt-BR",
+   "theme": "dark",
+   "currency": "BRL",
+   "receipt": "not-here",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "steps": [
+    {
+     "await": {
+      "key": "receiptCheck.notHere"
+     }
+    },
+    {
+     "scroll": "down",
+     "times": 4
+    }
+   ],
+   "expect": [
+    {
+     "key": "receiptCheck.notHereText"
+    }
+   ]
+  }
+ ],
+ "leftOut": [
+  {
+   "name": "The camera picture",
+   "why": "a simulator has no camera, so the picture behind the square is a plain grey on both systems, and a code is fed by Paste and never by the lens"
+  },
+  {
+   "name": "Gallery and Type",
+   "why": "they hand their text to the same function as Paste"
+  },
+  {
+   "name": "A receipt that is unreadable past the camera",
+   "why": "the camera refuses it with the damaged line, which is photographed"
+  },
+  {
+   "name": "On its way with another amount",
+   "why": "it is the on its way screen with the warning of another amount, each photographed on its own"
+  }
+ ]
+}

@@ -1,0 +1,271 @@
+name: layout-walk
+
+# Photographs the check of a receipt on an Android phone and an iPhone: the row that opens it, the camera, every
+# verdict, and the way from one to the next. It runs the app over a stand-in wallet with invented figures
+# (layout-walk/), reads no secret and publishes nothing but an artifact of photos, contact sheets and a manifest.
+#
+# It lives on the probe/receipt-own branch only.
+on:
+  push:
+    branches: [probe/receipt-own]
+  workflow_dispatch:
+
+# The token reads the checkout and the artifact of the build below, and writes nothing.
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: receipt-own
+  cancel-in-progress: true
+
+env:
+  # The Release build of the app for the iOS simulator, made by ios-check. It holds the native code, so a
+  # native change needs a newer run here. Its JavaScript is replaced by the walk's.
+  APP_RUN: '52440976297'
+  APP_ARTIFACT: VoltzWallet-xcode-27.3-simulator
+  # The domain the stand-in's lightning address is on. It is reserved and serves nothing.
+  BREEZ_LNURL_DOMAIN: example.com
+  WALK_TRACE: '1'
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      ios: ${{ steps.jobs.outputs.ios }}
+      android: ${{ steps.jobs.outputs.android }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci --ignore-scripts
+      - name: every string the walk looks for exists
+        run: node layout-walk/tools/plan.mjs
+      - name: the jobs this run needs
+        id: jobs
+        run: node layout-walk/tools/plan.mjs --jobs >> "$GITHUB_OUTPUT"
+      # Before any device is taken: the stand-in answers every screen and the words looked for are the ones
+      # it draws.
+      - name: every screen draws its words over the stand-in wallet
+        run: npx jest --config layout-walk/check/jest.config.js --ci --forceExit
+      - name: bundle the walk for both systems
+        run: |
+          set -euo pipefail
+          for platform in ios android; do
+            out="walk-bundle/$platform"
+            mkdir -p "$out/assets"
+            npx react-native bundle --config layout-walk/metro.config.js --platform "$platform" --dev false \
+              --minify false --reset-cache --entry-file layout-walk/entry.js \
+              --bundle-output "$out/main.js" --assets-dest "$out/assets"
+            # The real SDK binding is in the bundle for its types and enums, and the stand-in is what answers.
+            grep -q 'walk stand-in' "$out/main.js"
+            node_modules/hermes-compiler/hermesc/linux64-bin/hermesc -emit-binary -max-diagnostic-width=80 \
+              -O -w -out "$out/main.jsbundle" "$out/main.js"
+            rm "$out/main.js"
+            ls -la "$out"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: walk-bundle
+          path: walk-bundle
+          retention-days: 1
+          if-no-files-found: error
+
+  ios:
+    needs: bundle
+    if: ${{ needs.bundle.outputs.ios != '[]' }}
+    runs-on: xcode-27
+    timeout-minutes: 130
+    # Two machines at most, since every pull request waits for the same few.
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        job: ${{ fromJSON(needs.bundle.outputs.ios) }}
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+      - name: fetch the prebuilt app and the walk's bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run download "$APP_RUN" -R "$GITHUB_REPOSITORY" -n "$APP_ARTIFACT" -D "$RUNNER_TEMP/app"
+          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n walk-bundle -D "$RUNNER_TEMP/bundle"
+          cd "$RUNNER_TEMP/app"
+          find . -name '*.zip' -exec ditto -x -k {} . \;
+          test -d VoltzWallet.app
+      # The hinge moves only on a runtime whose test daemon takes it, which starts at iOS 27.3, and the image
+      # stops at 27.2. Without it the closed posture is still photographed and the others are listed as not.
+      - name: the iOS runtime that moves the hinge
+        if: ${{ matrix.job == 'duo' }}
+        continue-on-error: true
+        timeout-minutes: 30
+        run: |
+          set -uo pipefail
+          need=$(node -p "require('./layout-walk/configs.json').hingeNeeds")
+          here() { xcrun simctl list runtimes -j | jq -e --arg v "$need" 'any(.runtimes[]; .isAvailable and .platform == "iOS" and .version == $v)'; }
+          df -h /System/Volumes/Data | tail -1
+          if ! here; then
+            xcodebuild -downloadPlatform iOS -buildVersion "$need" -architectureVariant arm64 > "$RUNNER_TEMP/runtime.log" 2>&1
+            tr '\r' '\n' < "$RUNNER_TEMP/runtime.log" | tail -5
+          fi
+          xcrun simctl list runtimes
+          df -h /System/Volumes/Data | tail -1
+          here
+      # The limit is on the step, below the job's, so what was photographed by then is still uploaded.
+      - name: walk
+        timeout-minutes: 95
+        run: |
+          node layout-walk/ios/run.mjs "${{ matrix.job }}" "$RUNNER_TEMP/app/VoltzWallet.app" \
+            "$RUNNER_TEMP/bundle/ios" "$RUNNER_TEMP/work" "$RUNNER_TEMP/photos"
+      # Photos and reports, by name. A result bundle, a video or a diagnostic never leaves the runner.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: walk-part-ios-${{ matrix.job }}
+          path: |
+            ${{ runner.temp }}/photos/*/*.jpg
+            ${{ runner.temp }}/photos/*/report.json
+          retention-days: 1
+
+  android-app:
+    needs: bundle
+    if: ${{ needs.bundle.outputs.android != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: '17'
+      # Toolchains this build never touches. device-smoke says why the room is needed.
+      - name: make room
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/ndk /opt/ghc /usr/local/.ghcup \
+                      /usr/share/swift /usr/local/share/powershell /usr/local/lib/node_modules
+          df -h / | tail -1
+      - run: npm ci --ignore-scripts
+      - run: npm run native:fetch
+      # Placeholders, so the build has push notifications off and holds no Firebase file.
+      - run: node scripts/firebase-config.mjs
+      - name: put the walk's bundle in the app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n walk-bundle -D "$RUNNER_TEMP/bundle"
+          mkdir -p android/app/src/main/assets
+          cp "$RUNNER_TEMP/bundle/android/main.jsbundle" android/app/src/main/assets/index.android.bundle
+          cp -R "$RUNNER_TEMP/bundle/android/assets/." android/app/src/main/res/
+      - run: ./gradlew assembleDebug --no-daemon -PreactNativeArchitectures=x86_64,arm64-v8a
+        working-directory: android
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: walk-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 1
+          if-no-files-found: error
+
+  android:
+    needs: [bundle, android-app]
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    strategy:
+      fail-fast: false
+      matrix:
+        job: ${{ fromJSON(needs.bundle.outputs.android) }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+      # Opens the hardware acceleration the runner has to its own user. device-smoke says why.
+      - name: let the emulator use the hardware that is already there
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: fetch the app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n walk-apk -D "$RUNNER_TEMP/apk"
+      # v2.38.0, pinned by commit because the action is not from GitHub.
+      - uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        timeout-minutes: 95
+        with:
+          # The first versions that draw every app edge to edge are 35 and 36, and only there are the insets real.
+          # The table of text sizes begins at 34 and changed by 36, and 33 has none.
+          api-level: ${{ endsWith(matrix.job, '-33') && 33 || endsWith(matrix.job, '-34') && 34 || 36 }}
+          arch: x86_64
+          ram-size: 4096M
+          disable-animations: true
+          script: |
+            adb install -r "$RUNNER_TEMP/apk/app-debug.apk"
+            node layout-walk/android/run.mjs "${{ matrix.job }}" "$RUNNER_TEMP/photos"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: walk-part-android-${{ matrix.job }}
+          path: |
+            ${{ runner.temp }}/photos/*/*.png
+            ${{ runner.temp }}/photos/*/report.json
+            ${{ runner.temp }}/photos/*/*.xml
+            ${{ runner.temp }}/photos/*/*.log
+          retention-days: 1
+
+  sheets:
+    needs: [bundle, ios, android]
+    # It runs on whatever arrived, so a device that failed is a line in the manifest and not a lost run.
+    if: ${{ !cancelled() && needs.bundle.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick fonts-dejavu-core
+      - name: fetch the photos
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/parts"
+          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -p 'walk-part-*' -D "$RUNNER_TEMP/parts" || true
+      - run: node layout-walk/tools/sheets.mjs "$RUNNER_TEMP/parts" "$RUNNER_TEMP/layout-walk"
+      - run: cat "$RUNNER_TEMP/layout-walk/manifest.md" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: layout-walk
+          path: ${{ runner.temp }}/layout-walk
+          retention-days: 14
+          if-no-files-found: error
+      # Red when any photo is missing or failed its check, so a gap is never read as a full set.
+      - name: every photo was taken and showed its screen
+        run: |
+          jq -e '.totals.missing == 0 and .totals.failed == 0' "$RUNNER_TEMP/layout-walk/manifest.json"
