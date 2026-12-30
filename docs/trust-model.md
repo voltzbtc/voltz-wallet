@@ -6,8 +6,8 @@ on the device. The Spark network and the SDK have a trust model of their own, do
 <https://sdk-doc-spark.breez.technology/>. This page states what the optional server side that
 serves lightning addresses can and cannot do, and closes with the parts that sit outside it,
 namely passkey wallets, the update notice, the emergency exit relay, payment notices, conversions, the
-stable balance rewards, buying bitcoin, the two ways to check a receipt, the transport to the gateway and
-iOS backups. Each of those names at its start the release it applies from.
+stable balance rewards, buying bitcoin, a shop's own code, the two ways to check a receipt, the transport to
+the gateway and iOS backups. Each of those names at its start the release it applies from.
 
 ## When there is a server side at all
 
@@ -365,6 +365,30 @@ Spark transfer shows the receiver the paying wallet's Spark identity, the key it
 made from, and with it whatever Spark shows publicly for that key; the review says so before anything
 is sent. The project runs nothing on this path and receives nothing of it. What the record lists is
 public, and the address the app pays is what the review shows before anything is sent.
+
+## A shop's own code
+
+Applies from release 1.0.1. Read in the SDK's code at the 0.32.0 tag (`parse_external_input` in
+`common/src/input/parser/mod.rs`) and measured on 30/12/2026 with a throwaway wallet and public test codes.
+
+Some shops in South Africa show a code of their own at the till, which is no invoice and no address. The
+wallet cannot read one itself, so the SDK asks `cryptoqr.net`, run by
+[MoneyBadger](https://www.moneybadger.co.za/), which answers a Pick n Pay code with a Lightning charge for the
+total. Its reader for the coffee chain answered nothing when this was measured. The project runs nothing on this
+path and receives nothing of it.
+
+- **When it is asked.** Only about text that the wallet does not read as an invoice, an address, an LNURL or a
+  name, and that contains `za.co.electrum.picknpay` (Pick n Pay's tills), `wigroup.co` or `yoyogroup.co` (the
+  bills of a coffee chain), whether it was scanned, pasted, typed or opened from a link. No other text is sent to
+  this host. Builds that used the SDK's own list, before the app wrote these names itself, took any character for
+  a dot of the first.
+- **What it gets.** The whole text of the code, in the address of an HTTPS GET, with the device's IP address,
+  the time and the SDK's User-Agent. A code scanned is asked about by Scan, by Send as it opens, and once more when
+  the amount is confirmed, and then the same host is asked for the invoice of that amount. Nothing in these
+  requests names the wallet, its keys, its addresses or its balance.
+- **What it decides.** The total and the invoice. For a charge, which is what it answers a till code with, the
+  review names `cryptoqr.net` as the payee, with the words of its invoice, the amount and the fee, and nothing is
+  paid before the person confirms there.
 
 ## A Lightning card in charge mode
 

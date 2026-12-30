@@ -595,6 +595,9 @@ export const defaultConfig = jest.fn(() => ({
   // The SDK's defaults (LeafOptimizationConfig in the binding): on, multiplicity 1.
   leafOptimizationConfig: { autoEnabled: true, multiplicity: 1 },
   preferSparkOverLightning: false,
+  // The SDK asks its own outside readers unless told not to (sdk/mod.rs, default_config).
+  useDefaultExternalInputParsers: true,
+  externalInputParsers: undefined as unknown[] | undefined,
 }))
 
 export const Network = { Mainnet: 0, Regtest: 1 } as const

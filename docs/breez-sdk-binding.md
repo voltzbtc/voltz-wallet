@@ -193,6 +193,38 @@ What the app does with it (`src/wallet/bip353.ts`, `src/wallet/spark.ts`, `SendS
 - **Contacts** keep the name as typed, without the `₿` (the SDK's contact rule refuses it), so a record
   that changes is followed at the next send.
 
+## Text the SDK does not read is matched against outside readers
+
+When `parse` recognises nothing in a text, it goes through `externalInputParsers` in order. Each whose pattern
+matches gets the whole text, percent encoded into its URL. The first to answer ends the search, with an LNURL, with
+anything else `parse` reads, or with nothing, and a request that fails ends it with the error. The next is asked
+only when reading an answer throws (`parse_external_input` in `common/src/input/parser/mod.rs` at 0.32.0). The SDK carries two such readers and uses
+them unless `useDefaultExternalInputParsers` is false. The app turns that list off and writes the same two itself
+(`SHOP_CODE_READERS` in `spark.ts`), with every dot of a name escaped, on every connection. What they are for and
+what their host learns is in [trust-model.md](trust-model.md#a-shops-own-code).
+
+What SDK 0.32.0 answered in Node on 30/12/2026, to a throwaway wallet that paid nothing, the same with either list
+save for the last row:
+
+| input | the reader | `parse` |
+| --- | --- | --- |
+| a public test code of a Pick n Pay till | 200 in 0.2 to 0.6 s | `LnurlPay`, domain `cryptoqr.net`, 117 sats least and most, no comment |
+| the same in capitals | not asked, since the pattern is case sensitive | `InvalidInput("invalid input")` |
+| a `wigroup.co` or `yoyogroup.co` bill | 502 from the host's CDN | `InvalidInput("invalid input")` |
+| the first with another character for each dot of the name | asked by the SDK's list, never by the app's | `InvalidInput` either way |
+
+`prepareLnurlPay` on the first answered 117 sats, a fee of 3 and an invoice described as `MBadger:
+cryptoqrtestscan - R1.00` that lives 54 s. The answer carries one amount, so the keypad opens on Send with the same
+figure as its least and its most, and the person types it.
+
+A reader that cannot be reached fails the parse with `Service connectivity error: ...`, and one that refuses a code
+with `Lnurl error: endpoint error: ...`. `spark.ts` reads both as `other`, so Scan and Send say the code is not
+recognised. The request runs under the SDK's 60 s timeout.
+
+`__tests__/shopCodeReaders.test.ts` holds the app's list against the SDK's. The binding does not export that list, so
+the test reads it in the native library where one is installed, and holds the SDK version everywhere else, CI
+included. An upgrade turns it red until the list is read again.
+
 ## Private mode is set once by the SDK and kept by the app
 
 `private_enabled_default` (true by default) turns Spark private mode on at the first connect of a

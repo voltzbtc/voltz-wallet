@@ -25,6 +25,7 @@ import {
 } from '@breeztech/breez-sdk-spark-react-native'
 import { forgetLnAddress, lastLnAddress, rememberLnAddress } from '../src/wallet/lnAddressMemory'
 import { verifyLightningAddress } from '../src/wallet/lnaddress'
+import { clearDomainFor, setDomainFor } from '../src/wallet/lnurlDomainPref'
 import { clearDeletionMark } from '../src/wallet/deletionMark'
 import RNFS from 'react-native-fs'
 import { forgetPendingSends, readPendingSends } from '../src/wallet/pendingSends'
@@ -104,6 +105,7 @@ import {
   sparkFollowSend,
   sparkSentRail,
   sparkAddEventListener,
+  SHOP_CODE_READERS,
 } from '../src/wallet/spark'
 import { ensureRegistered, getActiveWalletId } from '../src/wallet/walletRegistry'
 import { loadPassphraseFor } from '../src/wallet/seed'
@@ -1195,6 +1197,30 @@ describe('connect config', () => {
     expect(configOfLastConnect().preferSparkOverLightning).toBe(false)
 
     await connectSpark(MNEMONIC, 'primary')
+  })
+
+  // The SDK's own readers take any character for a dot of a shop's name (docs/trust-model.md).
+  test("asks the app's outside readers about a code it does not read, and none of the SDK's own", async () => {
+    for (const walletId of ['config-probe', 'primary']) {
+      await connectSpark(MNEMONIC, walletId)
+
+      expect(configOfLastConnect().useDefaultExternalInputParsers).toBe(false)
+      expect(configOfLastConnect().externalInputParsers).toEqual(SHOP_CODE_READERS)
+    }
+  })
+
+  test('asks the same readers where the wallet has a lightning domain', async () => {
+    await setDomainFor('config-probe', 'pay.example.com')
+    try {
+      await connectSpark(MNEMONIC, 'config-probe')
+
+      expect(configOfLastConnect().lnurlDomain).toBe('pay.example.com')
+      expect(configOfLastConnect().useDefaultExternalInputParsers).toBe(false)
+      expect(configOfLastConnect().externalInputParsers).toEqual(SHOP_CODE_READERS)
+    } finally {
+      await clearDomainFor('config-probe')
+      await connectSpark(MNEMONIC, 'primary')
+    }
   })
 
   test('opts into cross-chain sends and keeps the SDK slippage defaults', async () => {
