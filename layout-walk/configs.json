@@ -25,16 +25,25 @@
   ],
   "only": {
     "configs": [
-      "android-33-low-412x452-font-2",
-      "android-33-low-360x385-font-2",
-      "android-36-low-412x452-font-2",
-      "android-36-low-360x385-font-2"
+      "iphone-small-portrait",
+      "iphone-large-portrait",
+      "android-phone",
+      "android-terminal",
+      "android-phone-font-2.0",
+      "android-foldable-open"
     ],
     "screens": [
-      "charge-pt-failed",
-      "charge-de-failed",
-      "charge-ar-failed",
-      "send-pt-over"
+      "charge-pt-intro",
+      "charge-pt-intro-end",
+      "charge-ar-intro-end",
+      "charge-pt-paid",
+      "charge-pt-receipt",
+      "charge-pt-receipt-end",
+      "charge-ar-receipt",
+      "charge-ar-receipt-end",
+      "charge-de-receipt-end",
+      "receipt-share",
+      "receipt-pt-share"
     ]
   },
   "devices": {

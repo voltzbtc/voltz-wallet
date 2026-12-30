@@ -7,7 +7,7 @@ name: layout-walk
 # It lives on the probe/layout-walk branch only. To photograph other code, merge that code into the branch.
 on:
   push:
-    branches: [probe/low-refusal]
+    branches: [probe/receipt-proof]
   workflow_dispatch:
 
 # The token reads the checkout and the artifact of the build below, and writes nothing.
@@ -16,13 +16,13 @@ permissions:
   actions: read
 
 concurrency:
-  group: low-refusal
+  group: receipt-proof
   cancel-in-progress: true
 
 env:
   # The Release build of the app for the iOS simulator, made by ios-check. It holds the native code, so a
   # native change needs a newer run here. Its JavaScript is replaced by the walk's.
-  APP_RUN: '51518631941'
+  APP_RUN: '52440976297'
   APP_ARTIFACT: VoltzWallet-xcode-27.3-simulator
   # The domain the stand-in's lightning address is on. It is reserved and serves nothing.
   BREEZ_LNURL_DOMAIN: example.com

@@ -4,8 +4,8 @@
 import * as real from '@breeztech/breez-sdk-spark-react-native'
 import { walk } from './walk'
 import {
-  BALANCE_SATS, BITCOIN_ADDRESS, chargeOf, CONTACTS, DEPIX, DOMAIN, HASH, INVOICE, LN_NAME, PUBKEY, RATES, SPARK_ADDRESS,
-  TOKENS, USDB, metadataOf,
+  BALANCE_SATS, BITCOIN_ADDRESS, chargeOf, CONTACTS, DEPIX, DOMAIN, HASH, INVOICE, LN_NAME, PREIMAGE, PUBKEY, RATES,
+  SPARK_ADDRESS, TOKENS, USDB, metadataOf,
 } from './figures'
 
 export * from '@breeztech/breez-sdk-spark-react-native'
@@ -26,7 +26,7 @@ const lightning = (description, invoice = INVOICE) =>
     description,
     invoice,
     destinationPubkey: `03${'21'.repeat(32)}`,
-    htlcDetails: { paymentHash: HASH, preimage: undefined, expiryTime: 0n, status: real.SparkHtlcStatus.PreimageShared },
+    htlcDetails: { paymentHash: HASH, preimage: PREIMAGE, expiryTime: 0n, status: real.SparkHtlcStatus.PreimageShared },
     lnurlPayInfo: undefined,
     lnurlWithdrawInfo: undefined,
     lnurlReceiveMetadata: undefined,

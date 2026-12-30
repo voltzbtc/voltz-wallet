@@ -51,7 +51,7 @@ export async function seedState(screen) {
   await markBiometricOffered()
   await setFavourites(PRIMARY_ID, CONTACTS.slice(0, 5).map(c => c.id))
   await saveReceiptPrefs(PRIMARY_ID, {
-    shopName: 'Corner Bakery', phoneScreens: true,
+    shopName: 'Corner Bakery', shopLine: 'Rua das Laranjeiras, 21, (21) 2121-2121', phoneScreens: true,
     // Only iOS lets a printer be picked ahead. Android opens its print screen each time.
     printer: Platform.OS === 'ios' ? { url: 'ipp://printer.example/ipp/print', name: 'Counter printer' } : null,
   })

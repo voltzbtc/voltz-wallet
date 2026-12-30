@@ -2504,6 +2504,171 @@
       ],
       "lang": "pt-BR",
       "currency": "BRL"
+    },
+    {
+      "name": "charge-pt-intro-end",
+      "boot": "app",
+      "open": {
+        "route": "MerchantIntro"
+      },
+      "lang": "pt-BR",
+      "currency": "BRL",
+      "steps": [
+        {
+          "scroll": "down",
+          "times": 3
+        }
+      ],
+      "expect": [
+        {
+          "key": "merchant.shopLine"
+        }
+      ]
+    },
+    {
+      "name": "charge-ar-intro-end",
+      "boot": "app",
+      "open": {
+        "route": "MerchantIntro"
+      },
+      "lang": "ar",
+      "currency": "BRL",
+      "steps": [
+        {
+          "scroll": "down",
+          "times": 3
+        }
+      ],
+      "expect": [
+        {
+          "key": "merchant.shopLine"
+        }
+      ]
+    },
+    {
+      "name": "charge-pt-receipt-end",
+      "boot": "charge",
+      "charge": "paid",
+      "lang": "pt-BR",
+      "currency": "BRL",
+      "steps": [
+        {
+          "tap": {
+            "key": "merchant.sendReceipt"
+          }
+        },
+        {
+          "scroll": "down",
+          "times": 3
+        }
+      ],
+      "expect": [
+        {
+          "key": "merchant.sendPhoto"
+        }
+      ]
+    },
+    {
+      "name": "charge-ar-receipt",
+      "boot": "charge",
+      "charge": "paid",
+      "lang": "ar",
+      "currency": "BRL",
+      "steps": [
+        {
+          "tap": {
+            "key": "merchant.sendReceipt"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "key": "merchant.sendPhoto"
+        }
+      ]
+    },
+    {
+      "name": "charge-ar-receipt-end",
+      "boot": "charge",
+      "charge": "paid",
+      "lang": "ar",
+      "currency": "BRL",
+      "steps": [
+        {
+          "tap": {
+            "key": "merchant.sendReceipt"
+          }
+        },
+        {
+          "scroll": "down",
+          "times": 3
+        }
+      ],
+      "expect": [
+        {
+          "key": "merchant.sendPhoto"
+        }
+      ]
+    },
+    {
+      "name": "charge-de-receipt-end",
+      "boot": "charge",
+      "charge": "paid",
+      "lang": "de",
+      "currency": "BRL",
+      "steps": [
+        {
+          "tap": {
+            "key": "merchant.sendReceipt"
+          }
+        },
+        {
+          "scroll": "down",
+          "times": 3
+        }
+      ],
+      "expect": [
+        {
+          "key": "merchant.sendPhoto"
+        }
+      ]
+    },
+    {
+      "name": "receipt-pt-share",
+      "boot": "app",
+      "open": {
+        "route": "Main",
+        "params": {
+          "screen": "Tabs",
+          "params": {
+            "screen": "History"
+          }
+        }
+      },
+      "steps": [
+        {
+          "await": {
+            "key": "history.yesterday"
+          }
+        },
+        {
+          "tap": {
+            "key": "history.sent"
+          }
+        },
+        {
+          "tap": {
+            "key": "receipt.share"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "key": "receipt.shareImage"
+        }
+      ],
+      "lang": "pt-BR",
+      "currency": "BRL"
     }
   ],
   "leftOut": [

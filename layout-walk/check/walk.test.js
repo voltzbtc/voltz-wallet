@@ -16,9 +16,14 @@ const UNSEEN = {
   wallets: 'the wallet list is mocked',
   scan: 'the camera is mocked',
   'charge-paid-printed': 'the receipt is drawn by native code',
+  'charge-pt-intro-end': 'the receipt is drawn by native code',
   'charge-paid-no-answer': 'the receipt is drawn by native code',
   'charge-pt-paid-no-answer': 'the receipt is drawn by native code',
   'charge-ar-failed': 'a change of direction starts the app again',
+  'charge-ar-intro-end': 'a change of direction starts the app again',
+  'charge-ar-receipt': 'a change of direction starts the app again',
+  'charge-ar-receipt-end': 'a change of direction starts the app again',
+  'receipt-pt-share': 'the tabs sit in the mocked drawer',
 }
 // Named apart from process, since the app's Babel configuration writes process.env values into the code it
 // compiles, and a cached file would keep the first run's.

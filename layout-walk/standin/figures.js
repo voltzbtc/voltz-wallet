@@ -1,16 +1,15 @@
 // Every figure and name the walk shows. All invented, with amounts around 21, one frozen rate table and
-// names under example.com, which is reserved. The invoice is the example BOLT11 publishes, and the
+// names under example.com, which is reserved. The invoice is the one the tests carry with its proof, and the
 // on-chain address the one BIP-173 publishes.
 import { DEPIX, USDB } from '../../src/wallet/tokens'
 
+export { HASH, INVOICE, PREIMAGE } from '../../__tests__/support/receiptProof'
+
 export const DOMAIN = 'example.com'
 export const LN_NAME = 'twentyone'
-export const INVOICE =
-  'lnbc2500u1pvjluezsp5zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zygspp5qqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqypqdq5xysxxatsyp3k7enxv4jsxqzpu9qrsgquk0rl77nj30yxdy8j9vdx85fkpmdla2087ne0xh8nhedh8w27kyke0lp53ut353s06fv3qfegext0eh0ymjpf39tuven09sam30g4vg'
 export const BITCOIN_ADDRESS = 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4'
 export const SPARK_ADDRESS = `spark1p${'2l'.repeat(38)}walk`
 export const PUBKEY = `02${'21'.repeat(32)}`
-export const HASH = '0001020304050607080900010203040506070809000102030405060708090102'
 
 export const RATES = {
   USD: 48628.89, EUR: 41512.36, GBP: 35718.21, BRL: 263841.52, ILS: 155612.45, SAR: 182358.34, JPY: 7421021.21, CHF: 38617.94,
