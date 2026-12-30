@@ -12,6 +12,10 @@ export function smallerRefusal(points: number, share: number): number {
   return Math.min(points, Math.max(LEAST_REFUSAL, points * Math.sqrt(share) * LAST_LINE))
 }
 
+// How far a text may pass its place and count as whole. Both are laid on whole pixels, so at a density of 2.625 a
+// place of 44 can be told as 43.81, and a text that fits it would come down for the difference.
+const PIXEL_SLACK = 0.5
+
 // The size of a refusal that has to be whole in its place, since it says why the button is off or what the last
 // press came to. `place` names what a size holds for, and another place, or the same one grown taller, starts
 // from the full size. Null is a refusal that keeps its size. Shrunk to a number of lines instead, a text can fall
@@ -41,7 +45,7 @@ export function useRefusalSize(place: string | number | null): {
         setSmaller(null)
         return true
       }
-      if (content <= box || points <= LEAST_REFUSAL) {
+      if (content <= box + PIXEL_SLACK || points <= LEAST_REFUSAL) {
         return false
       }
       setSmaller({ place, points: smallerRefusal(points, box / content), box })

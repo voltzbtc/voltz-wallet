@@ -1367,6 +1367,25 @@ describe('a refusal in the least, where the scroll under the figure is one line 
     expect(drawn(told())).toEqual(saidIn(once * Math.sqrt(44 / 60) * 0.95))
   })
 
+  test('keeps its size where whole pixels take up to half a point from its place, and comes down past that', async () => {
+    await open(LOWEST)
+    await walkTo(tree, 'failed')
+    // 44 points at a density of 2.625 are 115.5 pixels, laid on 115.
+    await area(115 / 2.625)
+    await laid(40)
+    expect(drawn(told())).toEqual(saidIn(28))
+    await area(43.5)
+    expect(drawn(told())).toEqual(saidIn(28))
+    await area(43.45)
+    const once = 28 * Math.sqrt(43.45 / 44) * 0.95
+    expect(drawn(told())).toEqual(saidIn(once))
+    // The size it came down to is held to the same.
+    await laid(39.9)
+    expect(drawn(told())).toEqual(saidIn(once))
+    await laid(40)
+    expect(drawn(told())).toEqual(saidIn(once * Math.sqrt(43.45 / 44) * 0.95))
+  })
+
   test('has its size back for another sentence, in another window and at another text size', async () => {
     const shrunk = async () => {
       await area(44)

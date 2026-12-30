@@ -629,6 +629,20 @@ test('a refusal that passes its place in a narrow half is drawn smaller, and onl
   }
 })
 
+test('a refusal that passes its place in a narrow half by half a point or less keeps its size', async () => {
+  const tree = mount(NARROW)
+  await type(tree, '999999')
+  for (const [box, points] of [
+    [67.81, 14],
+    [67.5, 14],
+    [67.45, 14 * Math.sqrt(67.45 / 68) * 0.95],
+  ] as const) {
+    lay(tree, box, 68)
+    expect(drawnAt(tree)).toEqual(saidIn(points))
+  }
+  ReactTestRenderer.act(() => tree.unmount())
+})
+
 test('a refusal drawn smaller in a narrow half has its size back in every other window', async () => {
   const tree = mount(NARROW)
   await type(tree, '999999')
