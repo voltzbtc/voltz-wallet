@@ -43,6 +43,7 @@ export const __sdkInstance = {
   getPayment: jest.fn(async () => ({
     payment: { id: 'p0', paymentType: 1, status: 0, amount: 0n, fees: 0n, timestamp: 0n, method: 5 },
   })),
+  fetchHtlcPayments: jest.fn(async (_request: unknown) => ({ payments: [] as unknown[] })),
   refundPendingConversions: jest.fn(async () => ({ refunded: 0, skipped: 0, failed: 0 })),
   listFiatRates: jest.fn(async () => ({ rates: [] })),
   listFiatCurrencies: jest.fn(async () => ({ currencies: [] })),
@@ -607,6 +608,7 @@ export enum BitcoinNetwork {
 }
 export const PaymentStatus = { Completed: 0, Pending: 1, Failed: 2 } as const
 export const PaymentType = { Send: 0, Receive: 1 } as const
+export const SparkHtlcStatus = { WaitingForPreimage: 0, PreimageShared: 1, Returned: 2 } as const
 export const PaymentMethod = {
   Lightning: 0,
   Spark: 1,
