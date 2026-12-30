@@ -8,8 +8,8 @@ import { isDataLine } from '../src/i18n'
 // list in src/i18n/index.ts, or said by asData. This reads each call of an exit and follows its text back, through
 // the constants, the assignments, the state and the helpers of the same file, to the `t` behind it.
 //
-// Not read: a text that arrives in a property or from an awaited call, one that another file composes with `t` of
-// its own, what a field is filled with, and an exit called by a name that is not in EXITS.
+// It does not read a text that arrives in a property or from an awaited call, one that another file composes with
+// `t` of its own, what a field is filled with, or an exit called by a name that is not in EXITS.
 
 const ROOT = path.join(__dirname, '..', 'src')
 
