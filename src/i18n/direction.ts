@@ -65,7 +65,7 @@ export function holdDirection(text: string): string {
 // (UAX #9, first strong isolate). Loose in a right-to-left sentence, a Latin name that opens with a digit
 // or ends in a mark comes apart, so `2 Irmaos` reads `Irmaos 2`. Only for what is drawn: the value that
 // is copied, shared, saved or put in a field is the name itself, since the marks are invisible and would
-// stay in the paste. A name that `t` places in a line is held there (holdNamesInLine), so this is for one
+// stay in the paste. A name that `t` places in a line is held there (holdPlacedInLine), so this is for one
 // drawn outside a line, or put in a list that is a value of one.
 export function holdName(name: string): string {
   return I18nManager.isRTL ? holdWhole(name) : name
@@ -142,12 +142,14 @@ const hasLTRLetter = (text: string): boolean =>
 const escapeRe = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 // A resolved line of a right-to-left language, with each amount of a currency held whole where the line
-// would take it apart, so its symbol keeps the side it has on a line of its own. An amount that reads right
-// to left by itself, by the mark CLDR opens it with (ar and he) or by an Arabic symbol (the riyal in ur),
-// turns around in a line that runs left to right, as one that opens with `1 BTC` does, and one whose symbol
-// is a loose word (`CHF`) parts from it beside other Latin text. It is held in its own direction (UAX #9,
-// isolates). A sign that itself runs right to left (`؋`) keeps its digits and stays loose, since it may be
-// all that says which way the line runs.
+// would take it apart, so its symbol keeps the side it has on a line of its own. An amount in sats or in a
+// token is held by its place in the template, with the names (holdPlacedInLine).
+//
+// An amount that reads right to left by itself, by the mark CLDR opens it with (ar and he) or by an Arabic
+// symbol (the riyal in ur), turns around in a line that runs left to right, as one that opens with `1 BTC`
+// does, and one whose symbol is a loose word (`CHF`) parts from it beside other Latin text. It is held in its
+// own direction (UAX #9, isolates). A sign that itself runs right to left (`؋`) keeps its digits and stays
+// loose, since it may be all that says which way the line runs.
 //
 // Over the whole line and not where the placeholder is filled in, which sees a value and never the line
 // it lands in. An isolate hides the mark from the paragraph (rules P2 and P3), so a line whose only strong
@@ -203,6 +205,38 @@ const NAME_PLACEHOLDERS: ReadonlySet<string> = new Set([
   'target',
 ])
 
+// The placeholders that carry an amount with its unit, or a figure with its unit after it in the template. The
+// ones beyond MONEY_PLACEHOLDERS carry a token's alone. By name, so a count, a date or a time is never one.
+const AMOUNT_PLACEHOLDERS: readonly string[] = [
+  ...MONEY_PLACEHOLDERS,
+  'total',
+  'used',
+  'per',
+  'balance',
+  'rest',
+  'remaining',
+]
+
+const UNIT_PLACEHOLDERS: readonly string[] = ['ticker', 'asset', 'token']
+
+const PLACEHOLDER = /\{\{(\w+)\}\}/g
+
+// What of a template is held where it stands. A name, or a figure that is a value or is written in the template,
+// with the unit that a no-break space joins to it and the sign before it. A hyphen is no sign here, since Hebrew
+// joins a preposition to a figure with one (`ל-{{amount}}`), and held with the figure it would read as a minus.
+const PLACED = new RegExp(
+  `\\{\\{(${[...NAME_PLACEHOLDERS].join('|')})\\}\\}` +
+    `|(?:[\u2248+\u2212]\\s?)?(?:\\{\\{(?:${AMOUNT_PLACEHOLDERS.join('|')})\\}\\}|[0-9][0-9.,]*)` +
+    `(?:\\u00A0(?:\\{\\{(?:${UNIT_PLACEHOLDERS.join('|')})\\}\\}|[A-Za-z]+))?`,
+  'g',
+)
+
+// An amount in sats or in a token, as withUnit writes it and with its sign, or with the dots of a hidden one in the
+// place of its digits. What follows the figure is a unit when it is more than another group of digits, and no list,
+// since `rest` also carries one of names. A currency's amount is not one, since the languages that run from the right
+// open theirs with a mark or with the symbol.
+const AMOUNT_WITH_UNIT = /^(?:[\u2248+\-\u2212]\s?)*[0-9\u2022][0-9\u2022.,\s]*\s(?![0-9.,\s]*$)[^\s,\u060C][^,\u060C]*$/
+
 const BARE_NUMBER = /^[0-9]*$/
 const OPENS_WITH_LETTER = /^\p{L}/u
 const CLOSES_WITH_LETTER_OR_DIGIT = /[\p{L}0-9]\p{M}*$/u
@@ -234,35 +268,45 @@ function joinsWhatFollows(name: string, after: string): boolean {
   return DIRECTION_CONTROL.test(name) || (RTL_LETTER.test(end) && next !== null && !hasLTRLetter(next[0]))
 }
 
-// A resolved line of a right-to-left language, with each name, address, domain or host held as holdName holds it
-// where the line would take it apart. Only there, so a line whose names read whole carries no unseen character.
+// A resolved line of a right-to-left language, with each name, address, domain or host, and each amount in sats or
+// in a token, held as holdName holds a name where the line would take it apart. Only there, so a line whose values
+// read whole carries no unseen character.
+//
+// An amount reads left to right on a line of its own. After a letter that runs the other way, or in a line that
+// does, its digits no longer go with the letters of the unit (UAX #9, rules W7 and N1), and `21 sats` reads
+// `sats 21`. A line that runs from the right holds every one, whatever stands before it, since what does is often
+// another value. A line that is the amount and nothing else is already its own.
 //
 // The line is read against its template, which says where each value stands, since a name as short as `.` is also
-// found in the words around it. A value that its caller or the template already holds is left as it is. An isolate
-// hides the name from the paragraph (rules P2 and P3), so a line whose side came from the name alone is opened by a
-// mark of that side.
-export function holdNamesInLine(line: string, template: string, values: Readonly<Record<string, unknown>>): string {
+// found in the words around it, and `1` in `21`. A value that its caller or the template already holds is left as it
+// is. An isolate hides what it holds from the paragraph (rules P2 and P3), so a line whose side came from there alone
+// is opened by a mark of that side.
+export function holdPlacedInLine(line: string, template: string, values: Readonly<Record<string, unknown>>): string {
   const runsRTL = opensRTL(line) || isSentence(template)
+  // With the values as i18next placed them, the pieces of an amount held, or as the callers wrote them.
+  const filled = (part: string, asPlaced: boolean): string =>
+    part.replace(PLACEHOLDER, (match, name: string) =>
+      values[name] === undefined ? match : String(holdMoneyPlaceholder(values[name], name, asPlaced)),
+    )
   let read = ''
   let held = ''
   let from = 0
-  for (const match of template.matchAll(/\{\{(\w+)\}\}/g)) {
-    const placeholder = match[1]!
-    const before = template.slice(from, match.index)
-    const value = holdMoneyPlaceholder(values[placeholder], placeholder, true)
-    const placed = value === undefined ? match[0] : String(value)
+  for (const match of template.matchAll(PLACED)) {
+    const [piece, name] = match
+    const before = filled(template.slice(from, match.index), true)
+    const placed = filled(piece, true)
+    const written = filled(piece, false)
     read += before + placed
     held += before
-    const isName = NAME_PLACEHOLDERS.has(placeholder) && typeof value === 'string'
+    from = match.index + piece.length
     const parts =
-      isName &&
-      !ISOLATE.test(placed) &&
-      !OPENS_ISOLATE.test(held) &&
-      (runsRTL || opensRTL(placed) ? !readsWhole(placed) : joinsWhatFollows(placed, line.slice(read.length)))
-    held += parts ? holdWhole(placed) : placed
-    from = match.index + match[0].length
+      name === undefined
+        ? AMOUNT_WITH_UNIT.test(written) && !opensRTL(written) && (runsRTL || hasRTLLetter(held.replace(ISOLATED, '')))
+        : typeof values[name] === 'string' &&
+          (runsRTL || opensRTL(written) ? !readsWhole(written) : joinsWhatFollows(written, line.slice(read.length)))
+    held += parts && !ISOLATE.test(written) && !OPENS_ISOLATE.test(held) ? holdWhole(written) : placed
   }
-  const rest = template.slice(from)
+  const rest = filled(template.slice(from), true)
   if (read + rest !== line) {
     return line
   }

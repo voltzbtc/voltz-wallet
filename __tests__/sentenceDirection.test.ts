@@ -262,6 +262,14 @@ function everyFilled(file: object): { key: string; template: string; values: Rec
   })
 }
 
+// The line with each amount in sats held where it stands, with its unit and the sign before it, and so the figures
+// that a template writes before a ticker. One that the template holds stays as it is.
+const unitsHeld = (line: string) =>
+  line.replace(
+    /(?<![\u2068\d.,])(?:[≈+] )?(?:1\u00A0234 sats(?:\u00A0(?:sats?|Alice|سارة|דנה|21))?|10?\u00A0[A-Za-z]+)/g,
+    amount => `\u2068${amount}\u2069`,
+  )
+
 // A phone gives a paragraph the direction of its first strong letter, so a sentence that opens with a Latin word
 // or value would have its pieces and its lines the wrong way round.
 describe('a line of a right-to-left language', () => {
@@ -277,8 +285,9 @@ describe('a line of a right-to-left language', () => {
     const opened = new Set<string>()
     for (const { key, template, values } of everyFilled(file)) {
       const line = i18n.t(key, values)
-      const loose = i18n.t(key, { ...values, applyPostProcessor: false })
+      const filled = i18n.t(key, { ...values, applyPostProcessor: false })
       const own = NATIVE_LETTER.test(template) && !isPush(key) && !CSV_CELL.test(key) && !INVITATION.test(key)
+      const loose = own || opensRTL(filled) ? unitsHeld(filled) : filled
       const turned = own && !opensRTL(loose)
       if (line !== holdAmountsInLine(turned ? RLM + loose : loose, values)) {
         wrong.push([key, line])
@@ -287,7 +296,7 @@ describe('a line of a right-to-left language', () => {
       if (own && !line.split('\n').every(paragraph => paragraph === '' || opensRTL(paragraph))) {
         wrong.push([key, line])
       }
-      if (turned) {
+      if (own && !opensRTL(filled)) {
         opened.add(key)
       }
     }
