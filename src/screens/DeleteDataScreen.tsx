@@ -3,6 +3,7 @@ import { Linking, Platform, StyleSheet, View } from 'react-native'
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { useTranslation } from 'react-i18next'
+import { asData } from '../i18n/direction'
 import {
   activeDeletionView,
   liveDeletionDeps,
@@ -136,7 +137,7 @@ export function DeleteDataScreen(): React.JSX.Element {
   // about one set of charges never sits beside another.
   const mailSupport = (p: DeletionPreview) => {
     const body = satsReferences(p).join(', ')
-    mail.open(helpMailUrl(t('deleteData.title'), body), body, body)
+    mail.open(helpMailUrl(asData(t)('deleteData.title'), body), body, body)
   }
   const [view, setView] = useState<DeletionView | null>(null)
   // The wallet's passkey stays in the person's account, which nothing here can reach.

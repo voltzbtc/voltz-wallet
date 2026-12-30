@@ -1,7 +1,7 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
 import { GradientButton } from '../src/components/GradientButton'
-import { AccessibilityInfo, StyleSheet, Text, TextInput } from 'react-native'
+import { AccessibilityInfo, I18nManager, Share, StyleSheet, Text, TextInput } from 'react-native'
 import Clipboard from '@react-native-clipboard/clipboard'
 import '../src/i18n'
 import i18n from 'i18next'
@@ -53,12 +53,12 @@ async function settle(tree?: ReactTestRenderer.ReactTestRenderer): Promise<void>
   }
 }
 
-async function atTheSteps(): Promise<ReactTestRenderer.ReactTestRenderer> {
+async function atTheSteps(isRoot = false): Promise<ReactTestRenderer.ReactTestRenderer> {
   jest.mocked(claimDomain).mockResolvedValue({
-    host: 'pay.bakery.com.br',
+    host: isRoot ? 'bakery.com.br' : 'pay.bakery.com.br',
     provider: 'hostinger',
     supportsRoot: false,
-    isRoot: false,
+    isRoot,
     target: 'saas.usevoltz.app',
     state: 'awaiting_dns',
   })
@@ -74,7 +74,7 @@ async function atTheSteps(): Promise<ReactTestRenderer.ReactTestRenderer> {
   await ReactTestRenderer.act(async () => {
     tree.root
       .findAll(node => typeof node.props.onPress === 'function')
-      .find(node => node.findAllByType(Text).some(text => text.props.children === 'Continue'))!
+      .find(node => node.findAllByType(Text).some(text => text.props.children === i18n.t('useDomain.continue')))!
       .props.onPress()
   })
   await settle(tree)
@@ -143,6 +143,28 @@ describe('the name and target rows', () => {
     expect(mono).toHaveLength(2)
     expect(mono[1]).toContain('saas.usevoltz.app')
   })
+})
+
+// The steps are drawn, and they are also sent to whoever runs the site, who types them into a DNS panel.
+it.each(['ar', 'he', 'ur'])('holds the name of the root on screen in %s, and sends the steps with nothing unseen', async lng => {
+  await i18n.changeLanguage(lng)
+  const direction = jest.replaceProperty(I18nManager, 'isRTL', true)
+  const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' } as never)
+  try {
+    const tree = await atTheSteps(true)
+    const line = (value: string) => i18n.t('useDomain.stepLine', { label: i18n.t('useDomain.stepName'), value })
+    expect(texts(tree)).toContain(line('\u2068@\u2069'))
+    const send = tree.root.findAllByType(GradientButton).find(n => n.props.label === i18n.t('useDomain.sendSteps'))!
+    await ReactTestRenderer.act(async () => send.props.onPress())
+    const { message } = share.mock.calls[0]![0] as { message: string }
+    expect(message.split('\n')).toContain(line('@').replace(/^\u200F/, ''))
+    expect(message).toContain('saas.usevoltz.app')
+    expect(message).not.toMatch(/[\u200E\u200F\u2066-\u2069]/)
+  } finally {
+    share.mockRestore()
+    direction.restore()
+    await i18n.changeLanguage('en-US')
+  }
 })
 
 // Buttons shrink under a finger and cards that are choices do not flash, one answer each.

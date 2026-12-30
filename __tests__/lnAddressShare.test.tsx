@@ -397,6 +397,29 @@ describe('sending', () => {
     })
   })
 
+  // Urdu opens the invitation with the address itself, and it is pasted from its first character.
+  test('in Urdu both go out opening with the address, with no unseen character', async () => {
+    const digits: SparkLnAddress = { username: '21', address: '21@usevoltz.app', lnurl: 'lnurl1digits' }
+    jest.mocked(sparkEnsureLnAddress).mockResolvedValue(digits)
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' } as never)
+    await i18n.changeLanguage('ur')
+    try {
+      const tree = await render()
+      await press(tree, i18n.t('receive.share'))
+      await press(tree, i18n.t('receive.lnShareText'))
+      await press(tree, i18n.t('receive.lnShareCard'))
+      const sent = share.mock.calls.map(([content]) => (content as { message: string }).message)
+      expect(sent).toHaveLength(2)
+      for (const message of sent) {
+        expect(message.startsWith(digits.address)).toBe(true)
+        expect(message).not.toMatch(/[\u200E\u200F\u2066-\u2069]/)
+      }
+      expect(share.mock.calls[1]![1]).toEqual({ subject: expect.not.stringMatching(/[\u200E\u200F\u2066-\u2069]/) })
+    } finally {
+      await i18n.changeLanguage('en-US')
+    }
+  })
+
   // A name on a domain of its own has no page on the site, so its text and its card carry the address alone.
   test.each([
     ['text', 'receive.lnShareText'],

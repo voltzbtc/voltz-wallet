@@ -2,8 +2,9 @@ import fs from 'fs'
 import path from 'path'
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { DeviceEventEmitter, Text } from 'react-native'
+import { DeviceEventEmitter, I18nManager, Text } from 'react-native'
 import '../src/i18n'
+import { SignInFacts } from '../src/components/SignInTarget'
 import { LoginScreen } from '../src/screens/LoginScreen'
 import { Notice } from '../src/components/Notice'
 import { SuccessMark } from '../src/components/SuccessMark'
@@ -228,6 +229,19 @@ describe('the wallet that signs (I3, D2)', () => {
     jest.mocked(sparkParseLnurlAuth).mockResolvedValue(read({ walletId: 'second' }))
     const tree = await render()
     expect(texts(tree)).toEqual(expect.arrayContaining(['With', 'Savings']))
+  })
+
+  test('is said in one piece beside its label in a language that reads right to left', async () => {
+    const direction = jest.replaceProperty(I18nManager, 'isRTL', true)
+    const wallet = { name: '21 Club', color: '#f7931a', imagePath: null, imageCrop: null, monogram: '2' }
+    let tree!: ReactTestRenderer.ReactTestRenderer
+    await ReactTestRenderer.act(async () => {
+      tree = ReactTestRenderer.create(<SignInFacts domain="stacker.news" wallet={wallet} />)
+    })
+    direction.restore()
+    const labels = tree.root.findAll(n => typeof n.props.accessibilityLabel === 'string').map(n => n.props.accessibilityLabel)
+    expect(labels).toContain('With, \u206821 Club\u2069')
+    ReactTestRenderer.act(() => tree.unmount())
   })
 
   test('a list that cannot be read names none and still signs in', async () => {

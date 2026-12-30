@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { AccessibilityInfo, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
+import { asData } from '../i18n/direction'
 import QRCode from 'react-native-qrcode-svg'
 import Clipboard from '@react-native-clipboard/clipboard'
 import {
@@ -218,18 +219,18 @@ export function StableReceivePanel({ coin, onShareable, heldAtPress }: Props): R
     return () => clearInterval(timer)
   }, [quote])
 
-  const sendLine = quote
-    ? t('receive.sendExactly', {
-        amount: localizeAmount(quote.sendAmount),
-        asset: quote.asset,
-        chain: chainDisplayName(quote.chain),
-      })
-    : null
+  const asked = quote && {
+    amount: localizeAmount(quote.sendAmount),
+    asset: quote.asset,
+    chain: chainDisplayName(quote.chain),
+  }
+  const sendLine = asked && t('receive.sendExactly', asked)
+  const sharedLine = asked && asData(t)('receive.sendExactly', asked)
   const expired = quote !== null && quote.expiresAtMs <= now
   // An expired address still takes money at an uncertain price, so it is not shared either.
   useEffect(() => {
-    onShareable(quote && sendLine && !expired ? `${sendLine}\n${quote.address}` : null)
-  }, [quote, sendLine, expired, onShareable])
+    onShareable(quote && sharedLine && !expired ? `${sharedLine}\n${quote.address}` : null)
+  }, [quote, sharedLine, expired, onShareable])
 
   // The sheet hands the amount in the route's base units, so the figure quoted is the one typed, at
   // every place the coin holds.

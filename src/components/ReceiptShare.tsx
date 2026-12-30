@@ -3,8 +3,9 @@ import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type Svg from 'react-native-svg'
 import { useTranslation } from 'react-i18next'
+import { asData } from '../i18n/direction'
 import { exportSizeFor, RECEIPT_PREFIX, shareAddressText, shareCardImage, sharePdfFile } from '../wallet/addressCard'
-import { RECEIPT_WIDTH, receiptText, type Receipt } from '../wallet/receipt'
+import { RECEIPT_WIDTH, receiptText, receiptTitle, type Receipt } from '../wallet/receipt'
 import { canMakePdf, printReceipt, receiptPdfName, writeReceiptPdf } from '../wallet/receiptOut'
 import type { TextSizes } from '../textSize'
 import { font, space, touch } from '../theme'
@@ -86,10 +87,12 @@ export function ReceiptShare({ receipt, madeAt }: Props): React.JSX.Element {
   const room = line === null ? tallest : Math.max(tallest - answerHeight - space.lg, tallest * PREVIEW_UNDER_ANSWER)
   const width = Math.min(window.width - space.lg * 2, PREVIEW_MAX, (room * RECEIPT_WIDTH) / height)
   const label = t('receipt.cardLabel', { title: view.title, amount: receipt.amount })
+  // For what leaves with the receipt, and never for what is drawn.
+  const said = asData(t)
 
   const shareText = (): Promise<void> =>
     share('text', async () => {
-      await shareAddressText(receiptText(receipt, t))
+      await shareAddressText(receiptText(receipt, said))
       return null
     })
 
@@ -97,7 +100,7 @@ export function ReceiptShare({ receipt, madeAt }: Props): React.JSX.Element {
     share('image', async live => {
       const png = await drawnPng((fromCopy ? exportCopy : preview).current, exportSize)
       if (live()) {
-        await shareCardImage(png, receiptText(receipt, t), t('receipt.share'), RECEIPT_PREFIX, live)
+        await shareCardImage(png, receiptText(receipt, said), said('receipt.share'), RECEIPT_PREFIX, live)
       }
       return null
     })
@@ -110,7 +113,7 @@ export function ReceiptShare({ receipt, madeAt }: Props): React.JSX.Element {
       }
       const file = await writeReceiptPdf(png, receiptPdfName(madeAt * 1000))
       if (live()) {
-        await sharePdfFile(file, receiptText(receipt, t), t('receipt.share'), view.title)
+        await sharePdfFile(file, receiptText(receipt, said), said('receipt.share'), receiptTitle(receipt, said))
       }
       return null
     })

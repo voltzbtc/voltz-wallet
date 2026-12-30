@@ -3,7 +3,7 @@ import { AppState } from 'react-native'
 import { initReactI18next } from 'react-i18next'
 import * as RNLocalize from 'react-native-localize'
 import { setLocalCurrency, setNumberLanguage } from '../wallet/fiat'
-import { holdAmountsInLine, holdMoneyPlaceholder, openLineRTL } from './direction'
+import { holdAmountsInLine, holdMoneyPlaceholder, holdPlacedInLine, LEAVES_AS_DATA, openLineRTL } from './direction'
 import { isRTL } from './languages'
 import { installPluralRules } from './pluralRules'
 
@@ -85,34 +85,56 @@ const moneyHeld: FormatterModule = {
   add: () => undefined,
   addCached: () => undefined,
   format: (value, _format, lng, options) =>
-    holdMoneyPlaceholder(value, options?.interpolationkey, lng !== undefined && isRTL(lng)) as string,
+    holdMoneyPlaceholder(
+      value,
+      options?.interpolationkey,
+      lng !== undefined && isRTL(lng) && options?.[LEAVES_AS_DATA] !== true,
+    ) as string,
 }
 
-// Lines that leave as data rather than as text to read, which take no invisible mark. The wording of a push
-// (`push.*`) is part of the statement the device signs for the gateway, and these are cells of the history's CSV.
-const CSV_CELLS: ReadonlySet<string> = new Set([
+// Lines that leave as data rather than as text to read, which take no unseen character. The wording of a push
+// (`push.*`) is part of the statement the device signs for the gateway.
+const DATA_LINES: ReadonlySet<string> = new Set([
+  // Cells of the history's CSV.
   'history.export.quotedOutgoing',
   'history.export.unknownOutgoing',
   'history.export.conversionInPayment',
   'history.export.refundOfSend',
   'history.export.refundedSend',
   'history.export.notReturned',
+  // Shared, and pasted from there into a wallet, a server's settings or a mail.
+  'receive.lnShareMessage',
+  'receive.lnShareMessageLink',
+  'useDomain.siteNote',
+  'withdrawal.receiptRef',
+  // Mailed to support, which looks the payment up by what it carries.
+  'recover.mailSubject',
+  'recover.mailBody',
+  'recover.mailNoReference',
+  'recover.mailRecordUnread',
+  // Put in the field where a wallet is renamed, and compared with what comes back.
+  'drawer.walletName',
 ])
-const isData = (key: string): boolean => key.startsWith('push.') || CSV_CELLS.has(key)
+export const isDataLine = (key: string): boolean => key.startsWith('push.') || DATA_LINES.has(key)
 
-// Runs on every line once its values are in, the one place where the template, the amounts and the line they
-// stand in are all known. The line takes its direction first, since the amounts are held by it (openLineRTL
-// and holdAmountsInLine in direction.ts).
+// Runs on every line once its values are in, the one place where the template, the values and the line they
+// stand in are all known. The names and the amounts in sats or in a token are held first, since where they stand is
+// read from the template, then the line takes its direction, and the amounts of a currency are held by it
+// (holdPlacedInLine, openLineRTL and holdAmountsInLine in direction.ts).
 const lineDirected: PostProcessorModule = {
   type: 'postProcessor',
   name: 'lineDirected',
   process: (line, _key, options) => {
-    if (options.lng === undefined || !isRTL(options.lng)) {
+    if (options.lng === undefined || !isRTL(options.lng) || options[LEAVES_AS_DATA] === true) {
       return line
     }
     const { res: template, usedKey } = options.i18nResolved as { res?: unknown; usedKey: string }
-    const opened = typeof template === 'string' && !isData(usedKey) ? openLineRTL(line, template) : line
-    return holdAmountsInLine(opened, options)
+    if (isDataLine(usedKey)) {
+      return line
+    }
+    const directed =
+      typeof template === 'string' ? openLineRTL(holdPlacedInLine(line, template, options), template) : line
+    return holdAmountsInLine(directed, options)
   },
 }
 

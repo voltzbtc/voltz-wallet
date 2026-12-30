@@ -28,6 +28,7 @@ export function leadingInput(): TextStyle | undefined {
 }
 
 const RTL_MARK = '\u200F'
+const LTR_MARK = '\u200E'
 const LTR_ISOLATE = '\u2066'
 const RTL_ISOLATE = '\u2067'
 const FIRST_STRONG_ISOLATE = '\u2068'
@@ -64,10 +65,13 @@ export function holdDirection(text: string): string {
 // (UAX #9, first strong isolate). Loose in a right-to-left sentence, a Latin name that opens with a digit
 // or ends in a mark comes apart, so `2 Irmaos` reads `Irmaos 2`. Only for what is drawn: the value that
 // is copied, shared, saved or put in a field is the name itself, since the marks are invisible and would
-// stay in the paste.
+// stay in the paste. A name that `t` places in a line is held there (holdPlacedInLine), so this is for one
+// drawn outside a line, or put in a list that is a value of one.
 export function holdName(name: string): string {
-  return I18nManager.isRTL ? `${FIRST_STRONG_ISOLATE}${name}${POP_ISOLATE}` : name
+  return I18nManager.isRTL ? holdWhole(name) : name
 }
+
+const holdWhole = (name: string): string => `${FIRST_STRONG_ISOLATE}${name}${POP_ISOLATE}`
 
 // The placeholders that carry money in every locale, held where i18next fills them in, so a figure
 // placed inside a translated sentence keeps its pieces in a right-to-left paragraph without each call
@@ -121,8 +125,10 @@ const hasRTLLetter = (text: string): boolean =>
 // marks of its own, a name, a riyal's symbol or the mark CLDR opens an amount with, and `1 BTC = {{price}}`
 // stays as it is with any of them.
 export function openLineRTL(line: string, template: string): string {
-  return opensRTL(line) || !hasRTLLetter(template.replace(ISOLATED, '')) ? line : RTL_MARK + line
+  return opensRTL(line) || !isSentence(template) ? line : RTL_MARK + line
 }
+
+const isSentence = (template: string): boolean => hasRTLLetter(template.replace(ISOLATED, ''))
 
 // A currency sign set against its digits, which fallsApart leaves loose since it has no letter. In a
 // left-to-right line it reads as written. After an Arabic letter the digits become Arabic numbers (UAX #9,
@@ -136,12 +142,14 @@ const hasLTRLetter = (text: string): boolean =>
 const escapeRe = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 // A resolved line of a right-to-left language, with each amount of a currency held whole where the line
-// would take it apart, so its symbol keeps the side it has on a line of its own. An amount that reads right
-// to left by itself, by the mark CLDR opens it with (ar and he) or by an Arabic symbol (the riyal in ur),
-// turns around in a line that runs left to right, as one that opens with `1 BTC` does, and one whose symbol
-// is a loose word (`CHF`) parts from it beside other Latin text. It is held in its own direction (UAX #9,
-// isolates). A sign that itself runs right to left (`؋`) keeps its digits and stays loose, since it may be
-// all that says which way the line runs.
+// would take it apart, so its symbol keeps the side it has on a line of its own. An amount in sats or in a
+// token is held by its place in the template, with the names (holdPlacedInLine).
+//
+// An amount that reads right to left by itself, by the mark CLDR opens it with (ar and he) or by an Arabic
+// symbol (the riyal in ur), turns around in a line that runs left to right, as one that opens with `1 BTC`
+// does, and one whose symbol is a loose word (`CHF`) parts from it beside other Latin text. It is held in its
+// own direction (UAX #9, isolates). A sign that itself runs right to left (`؋`) keeps its digits and stays
+// loose, since it may be all that says which way the line runs.
 //
 // Over the whole line and not where the placeholder is filled in, which sees a value and never the line
 // it lands in. An isolate hides the mark from the paragraph (rules P2 and P3), so a line whose only strong
@@ -176,6 +184,155 @@ export function holdAmountsInLine(line: string, values: Readonly<Record<string, 
     // The mark stays outside too where it may be what makes the line run right to left.
     return `${runsRTL ? RTL_MARK : ''}${RTL_ISOLATE}${amount}${POP_ISOLATE}`
   })
+}
+
+// The placeholders that carry a name, an address, a domain or a host in every locale, and a wallet's short id,
+// which stands in for its name. By name, as the money ones are: a key, a payment reference or a DNS value is not
+// one, and neither is a phrase or a figure that carries a name of its own.
+const NAME_PLACEHOLDERS: ReadonlySet<string> = new Set([
+  'name',
+  'wallet',
+  'last',
+  'id',
+  'fingerprint',
+  'subject',
+  'provider',
+  'address',
+  'support',
+  'domain',
+  'host',
+  'suggestion',
+  'target',
+])
+
+// The placeholders that carry an amount with its unit, or a figure with its unit after it in the template. The
+// ones beyond MONEY_PLACEHOLDERS carry a token's alone. By name, so a count, a date or a time is never one.
+const AMOUNT_PLACEHOLDERS: readonly string[] = [
+  ...MONEY_PLACEHOLDERS,
+  'total',
+  'used',
+  'per',
+  'balance',
+  'rest',
+  'remaining',
+]
+
+const UNIT_PLACEHOLDERS: readonly string[] = ['ticker', 'asset', 'token']
+
+const PLACEHOLDER = /\{\{(\w+)\}\}/g
+
+// What of a template is held where it stands. A name, or a figure that is a value or is written in the template,
+// with the unit that a no-break space joins to it and the sign before it. A hyphen is no sign here, since Hebrew
+// joins a preposition to a figure with one (`ל-{{amount}}`), and held with the figure it would read as a minus.
+const PLACED = new RegExp(
+  `\\{\\{(${[...NAME_PLACEHOLDERS].join('|')})\\}\\}` +
+    `|(?:[\u2248+\u2212]\\s?)?(?:\\{\\{(?:${AMOUNT_PLACEHOLDERS.join('|')})\\}\\}|[0-9][0-9.,]*)` +
+    `(?:\\u00A0(?:\\{\\{(?:${UNIT_PLACEHOLDERS.join('|')})\\}\\}|[A-Za-z]+))?`,
+  'g',
+)
+
+// An amount in sats or in a token, as withUnit writes it and with its sign, or with the dots of a hidden one in the
+// place of its digits. What follows the figure is a unit when it is more than another group of digits, and no list,
+// since `rest` also carries one of names. A currency's amount from formatFiat is not one, since the languages that
+// run from the right open theirs with a mark or with the symbol. A price the store wrote is one when its symbol
+// closes it (`4,99 €`), and it reads in a sentence as the store shows it.
+const AMOUNT_WITH_UNIT = /^(?:[\u2248+\-\u2212]\s?)*[0-9\u2022][0-9\u2022.,\s]*\s(?![0-9.,\s]*$)[^\s,\u060C][^,\u060C]*$/
+
+const BARE_NUMBER = /^[0-9]*$/
+const OPENS_WITH_LETTER = /^\p{L}/u
+const CLOSES_WITH_LETTER_OR_DIGIT = /[\p{L}0-9]\p{M}*$/u
+const LETTER_OR_DIGIT = /[\p{L}\p{Nd}]/u
+const DIRECTION_CONTROL = /[\u200E\u200F\u061C\u202A-\u202E]/
+const OPENS_ISOLATE = /[\u2066-\u2068]$/
+
+// Whether a name reads in its own order whatever stands beside it. A bare number does, and so does a name whose
+// letters all run one way, when it opens with a letter and closes with one or with a digit, since what stands
+// between them takes their direction (UAX #9, rules W7 and N1). A digit or a mark at an end takes the line's, so
+// `21@usevoltz.app` reads `usevoltz.app@21` and `Ana!` reads `!Ana` in a line that runs from the right.
+function readsWhole(name: string): boolean {
+  if (BARE_NUMBER.test(name)) {
+    return true
+  }
+  const oneWay = !DIRECTION_CONTROL.test(name) && !(RTL_LETTER.test(name) && hasLTRLetter(name))
+  return oneWay && OPENS_WITH_LETTER.test(name) && CLOSES_WITH_LETTER_OR_DIGIT.test(name)
+}
+
+// Whether the end of a name that reads left to right, in a line that does too, joins what follows it. What stands
+// after its last left-to-right letter does when it runs the other way and so does the next word, or that one is a
+// number. A control the name carries acts on the rest of the line.
+function joinsWhatFollows(name: string, after: string): boolean {
+  let end = ''
+  for (const char of name) {
+    end = hasLTRLetter(char) ? '' : end + char
+  }
+  const next = LETTER_OR_DIGIT.exec(after)
+  return DIRECTION_CONTROL.test(name) || (RTL_LETTER.test(end) && next !== null && !hasLTRLetter(next[0]))
+}
+
+// A resolved line of a right-to-left language, with each name, address, domain or host, and each amount in sats or
+// in a token, held as holdName holds a name where the line would take it apart. Only there, so a line whose values
+// read whole carries no unseen character.
+//
+// An amount reads left to right on a line of its own. After a letter that runs the other way, or in a line that
+// does, its digits no longer go with the letters of the unit (UAX #9, rules W7 and N1), and `21 sats` reads
+// `sats 21`. A line that runs from the right holds every one, whatever stands before it, since what does is often
+// another value. A line that is the amount and nothing else is already its own.
+//
+// The line is read against its template, which says where each value stands, since a name as short as `.` is also
+// found in the words around it, and `1` in `21`. A value that its caller or the template already holds is left as it
+// is. An isolate hides what it holds from the paragraph (rules P2 and P3), so a line whose side came from there alone
+// is opened by a mark of that side.
+export function holdPlacedInLine(line: string, template: string, values: Readonly<Record<string, unknown>>): string {
+  const runsRTL = opensRTL(line) || isSentence(template)
+  // With the values as i18next placed them, the pieces of an amount held, or as the callers wrote them.
+  const filled = (part: string, asPlaced: boolean): string =>
+    part.replace(PLACEHOLDER, (match, name: string) =>
+      values[name] === undefined ? match : String(holdMoneyPlaceholder(values[name], name, asPlaced)),
+    )
+  let read = ''
+  let held = ''
+  let from = 0
+  for (const match of template.matchAll(PLACED)) {
+    const [piece, name] = match
+    const before = filled(template.slice(from, match.index), true)
+    const placed = filled(piece, true)
+    const written = filled(piece, false)
+    read += before + placed
+    held += before
+    from = match.index + piece.length
+    const parts =
+      name === undefined
+        ? AMOUNT_WITH_UNIT.test(written) && !opensRTL(written) && (runsRTL || hasRTLLetter(held.replace(ISOLATED, '')))
+        : typeof values[name] === 'string' &&
+          (runsRTL || opensRTL(written) ? !readsWhole(written) : joinsWhatFollows(written, line.slice(read.length)))
+    held += parts && !ISOLATE.test(written) && !OPENS_ISOLATE.test(held) ? holdWhole(written) : placed
+  }
+  const rest = filled(template.slice(from), true)
+  if (read + rest !== line) {
+    return line
+  }
+  held += rest
+  return opensRTL(held) === runsRTL ? held : (runsRTL ? RTL_MARK : LTR_MARK) + held
+}
+
+const ISOLATES = /[\u2066-\u2069]/g
+
+// A figure held for the screen, as it was written, for a text that leaves the app as data. The marks CLDR writes
+// in it are its own and stay.
+export function withoutIsolates(figure: string): string {
+  return figure.replace(ISOLATES, '')
+}
+
+type Translate = (key: string, values?: Record<string, unknown>) => string
+
+// The option of a call of `t` whose line leaves the app as data.
+export const LEAVES_AS_DATA = 'leavesAsData'
+
+// `t` for a line that leaves the app, through Share, mail, the clipboard, a file or a field, and is drawn as well.
+// It places the values as they are and opens no line, since an unseen character stays in what is pasted. A line
+// that only leaves is on the list in index.ts instead, whichever `t` says it.
+export function asData(t: Translate): Translate {
+  return (key, values) => t(key, { ...values, [LEAVES_AS_DATA]: true })
 }
 
 // A figure on a line of its own, with its symbol and its sign held where the line reads right to left.

@@ -3,6 +3,7 @@ import { SpendNotNoted, classifyWalletError, walletErrorKey } from '../wallet/er
 import { AccessibilityInfo, Share, View } from 'react-native'
 import { useRoute, type RouteProp } from '@react-navigation/native'
 import { useTranslation } from 'react-i18next'
+import { asData, holdName } from '../i18n/direction'
 import Clipboard from '@react-native-clipboard/clipboard'
 import {
   claimDomain,
@@ -186,6 +187,18 @@ function leftSlot(prev: Awaiting | null, reference: string, left: PurchaseLeft):
 // slot, or its year shows.
 function heardLeft(purchase: PendingPurchase, left: PurchaseLeft): (prev: Awaiting | null) => Awaiting | null {
   return prev => leftSlot(prev ?? { ...purchase, line: 'waiting' }, purchase.reference, left)
+}
+
+// The record to create, a line for each field. A field and its value go through one key, so each language writes the
+// pair with its own punctuation.
+function dnsSteps(name: string, target: string, t: (key: string, values?: Record<string, unknown>) => string): string[] {
+  const field = (label: string, value: string) => t('useDomain.stepLine', { label: t(label), value })
+  return [
+    t('useDomain.stepFirst'),
+    field('useDomain.stepType', 'CNAME'),
+    field('useDomain.stepName', name),
+    field('useDomain.stepTarget', target),
+  ]
 }
 
 export function UseMyDomainScreen(): React.JSX.Element {
@@ -1463,14 +1476,8 @@ export function UseMyDomainScreen(): React.JSX.Element {
           domain: renewal.host,
           date: formatDate(renewal.expiresAt, prefs),
         })
-  // A field and its value through one key, so each language writes the pair with its own punctuation.
-  const field = (label: string, value: string) => t('useDomain.stepLine', { label: t(label), value })
-  const steps = [
-    t('useDomain.stepFirst'),
-    field('useDomain.stepType', 'CNAME'),
-    field('useDomain.stepName', name),
-    field('useDomain.stepTarget', target),
-  ]
+  // Held on screen alone, since what is copied or sent goes into a DNS panel as it is.
+  const steps = dnsSteps(holdName(name), holdName(target), t)
 
   // The check and the word replace the copy mark only on screen, so a screen reader is told as well.
   function copyStep(index: number, value: string) {
@@ -1944,11 +1951,12 @@ export function UseMyDomainScreen(): React.JSX.Element {
             label={t('useDomain.sendSteps')}
             variant="secondary"
             icon={<TabIcon name="share" color={colors.text} size={18} />}
-            onPress={() =>
-              Share.share({ message: `${t('useDomain.stepsTitle')}\n\n${steps.join('\n')}` }).catch(
-                () => undefined,
-              )
-            }
+            onPress={() => {
+              const said = asData(t)
+              Share.share({
+                message: `${said('useDomain.stepsTitle')}\n\n${dnsSteps(name, target, said).join('\n')}`,
+              }).catch(() => undefined)
+            }}
           />
 
           <StatusLine

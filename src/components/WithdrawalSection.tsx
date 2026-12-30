@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Linking, Share, StyleSheet, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
+import { asData } from '../i18n/direction'
 import { currentDeps, type PurchaseDeps } from '../wallet/namePurchase'
 import { onSparkConnected, sparkConnectedWalletId, sparkOwnSparkAddress } from '../wallet/spark'
 import { getActiveWalletId } from '../wallet/walletRegistry'
@@ -18,7 +19,7 @@ import {
   type WalletPurchase,
   type WithdrawReceipt,
 } from '../wallet/withdrawal'
-import { formatDate, formatTime } from '../wallet/history'
+import { formatDate, formatTime, type DateTimePrefs } from '../wallet/history'
 import { formatSats } from '../wallet/amount'
 import { deviceDateTimePrefs } from '../wallet/deviceLocale'
 import { space } from '../theme'
@@ -54,7 +55,31 @@ async function readPurchases(): Promise<Read | null> {
   return { owner: { walletId, deps }, purchases }
 }
 
-type ItemOf = (purchase: WalletPurchase) => string
+type Translate = (key: string, values?: Record<string, unknown>) => string
+
+function itemOf(purchase: WalletPurchase, t: Translate): string {
+  return purchase.kind === 'name'
+    ? t('withdrawal.itemName', { name: `${purchase.subject}@${purchase.domain}` })
+    : t('withdrawal.itemYear', { host: purchase.subject })
+}
+
+// What the receipt says, on screen and in the text it is saved as.
+function receiptLines(
+  receipt: WithdrawReceipt,
+  purchase: WalletPurchase,
+  prefs: DateTimePrefs,
+  t: Translate,
+): { received: string; item: string; next: string } {
+  const date = (s: number) => formatDate(s, prefs)
+  const time = (s: number) => formatTime(s, prefs)
+  const item = itemOf(purchase, t)
+  const next = receiptNextLine(receipt, { item, date, time })
+  return {
+    received: t('withdrawal.receipt', { date: date(receipt.requestedAt), time: time(receipt.requestedAt) }),
+    item,
+    next: t(next.key, next.params),
+  }
+}
 
 // Apple's own page for asking a refund, where a purchase made in the App Store can be asked about from
 // any device (the delete data screen links it too).
@@ -128,11 +153,6 @@ export function WithdrawalSection({ kind, readKey }: { kind: PurchaseKind; readK
     [],
   )
 
-  const itemOf: ItemOf = purchase =>
-    purchase.kind === 'name'
-      ? t('withdrawal.itemName', { name: `${purchase.subject}@${purchase.domain}` })
-      : t('withdrawal.itemYear', { host: purchase.subject })
-
   // Apple's sheet answers the same purchase whether the receipt or the section opened it, so the
   // section keeps the last answer either way, for the line under a withdrawal waiting on Apple.
   const noteSheet = (paymentRef: string, result: RefundSheetResult | 'opening'): void => {
@@ -167,7 +187,7 @@ export function WithdrawalSection({ kind, readKey }: { kind: PurchaseKind; readK
   return (
     <View style={styles.section}>
       {shown.map(purchase => {
-        const item = itemOf(purchase)
+        const item = itemOf(purchase, t)
         const format = { item, date: (s: number) => formatDate(s, prefs), time: (s: number) => formatTime(s, prefs) }
         if (purchase.withdrawal === null) {
           return (
@@ -220,7 +240,6 @@ export function WithdrawalSection({ kind, readKey }: { kind: PurchaseKind; readK
       })}
       <WithdrawalSheet
         target={open}
-        itemOf={itemOf}
         onClose={() => {
           setOpen(null)
           setOwn(n => n + 1)
@@ -241,7 +260,6 @@ const APPLE_LINES: Record<RefundSheetResult, string> = {
 
 type SheetProps = {
   target: { owner: Owner; purchase: WalletPurchase } | null
-  itemOf: ItemOf
   onClose: () => void
   onReceived: (receipt: WithdrawReceipt) => void
   onAppleSheet: (paymentRef: string, result: RefundSheetResult | 'opening') => void
@@ -249,7 +267,7 @@ type SheetProps = {
 
 // The confirmation, then the receipt. Opened with the purchase and the wallet that read it; a
 // request is signed by that wallet or not at all.
-function WithdrawalSheet({ target, itemOf, onClose, onReceived, onAppleSheet }: SheetProps): React.JSX.Element {
+function WithdrawalSheet({ target, onClose, onReceived, onAppleSheet }: SheetProps): React.JSX.Element {
   const { t } = useTranslation()
   const prefs = useMemo(() => deviceDateTimePrefs(), [])
   // Unchecked on every opening; only a tick sends 1.
@@ -275,7 +293,7 @@ function WithdrawalSheet({ target, itemOf, onClose, onReceived, onAppleSheet }: 
     return <Sheet visible={false} onClose={onClose} closeLabel={t('common.close')}>{null}</Sheet>
   }
   const { owner, purchase } = target
-  const item = itemOf(purchase)
+  const item = itemOf(purchase, t)
 
   const showApple = (transactionId: string): void => {
     const at = opening.current
@@ -336,16 +354,8 @@ function WithdrawalSheet({ target, itemOf, onClose, onReceived, onAppleSheet }: 
     }
   }
 
-  const receiptLine = receipt
-    ? t('withdrawal.receipt', {
-        date: formatDate(receipt.requestedAt, prefs),
-        time: formatTime(receipt.requestedAt, prefs),
-      })
-    : ''
-
   const format = { item, date: (s: number) => formatDate(s, prefs), time: (s: number) => formatTime(s, prefs) }
-  const next = receipt ? receiptNextLine(receipt, format) : null
-  const nextText = next ? t(next.key, next.params) : ''
+  const shown = receipt && receiptLines(receipt, purchase, prefs, t)
   // Apple's sheet is the way to Apple only while the withdrawal waits on Apple; a repeat that answers
   // an ended one opens nothing.
   const appleRequested = receipt !== null && receipt.channel === 'apple' && receipt.state === 'requested'
@@ -355,7 +365,8 @@ function WithdrawalSheet({ target, itemOf, onClose, onReceived, onAppleSheet }: 
     if (!receipt) {
       return
     }
-    const message = [receiptLine, item, nextText, t('withdrawal.receiptRef', { ref: receipt.paymentRef })].join('\n')
+    const saved = receiptLines(receipt, purchase, prefs, asData(t))
+    const message = [saved.received, saved.item, saved.next, t('withdrawal.receiptRef', { ref: receipt.paymentRef })].join('\n')
     Share.share({ message }).catch(() => undefined)
   }
 
@@ -389,10 +400,10 @@ function WithdrawalSheet({ target, itemOf, onClose, onReceived, onAppleSheet }: 
       ) : (
         <SheetBody key="receipt">
           <Txt role="bodyStrong" testID="withdrawal-receipt">
-            {receiptLine}
+            {shown?.received}
           </Txt>
           <Txt role="body" tone="muted" testID="withdrawal-next">
-            {nextText}
+            {shown?.next}
           </Txt>
           {appleRequested && apple !== null && apple !== 'opening' && (
             <Txt role="caption" tone="default">

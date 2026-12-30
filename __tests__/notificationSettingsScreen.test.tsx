@@ -1,6 +1,6 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { Linking } from 'react-native'
+import { I18nManager, Linking } from 'react-native'
 import i18n from '../src/i18n'
 import { NotificationSettingsScreen } from '../src/screens/NotificationSettingsScreen'
 import { MenuRow } from '../src/components/MenuRow'
@@ -117,6 +117,17 @@ describe('the line under the intro', () => {
     expect(between(await render())).toEqual(['请分别打开一次钱包「Savings」、「Travel」和「Rent」，让它们也能收到通知。'])
     await language('ja')
     expect(between(await render())).toEqual(['ウォレット「Savings」「Travel」と「Rent」も通知を受け取れるよう、それぞれ一度開いてください。'])
+  })
+
+  test.each(['ar', 'he', 'ur'])('keeps each name of a list in one piece in %s', async code => {
+    toOpen.mockResolvedValue(['21 Club', 'Ana!', '(loja)'])
+    await language(code)
+    const direction = jest.replaceProperty(I18nManager, 'isRTL', true)
+    const [line] = between(await render())
+    direction.restore()
+    for (const name of ['21 Club', 'Ana!', '(loja)']) {
+      expect(line).toContain(`\u2068${name}\u2069`)
+    }
   })
 
   test('beside a decoy PIN says only the open wallet notifies, and reads no list', async () => {

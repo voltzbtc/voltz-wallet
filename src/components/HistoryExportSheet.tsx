@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { View } from 'react-native'
 import { useTranslation } from 'react-i18next'
+import { asData } from '../i18n/direction'
 import { Sheet } from './Sheet'
 import { Txt } from './Txt'
 import { FigureRow, useListRow } from './FigureRow'
@@ -123,7 +124,7 @@ export function HistoryExportSheet({ visible, onClose }: Props): React.JSX.Eleme
         refundedSend: chain => t('history.export.refundedSend', { chain: chainDisplayName(chain) }),
         notReturned: chain => t('history.export.notReturned', { chain: chainDisplayName(chain) }),
       })
-      await shareCsvFile(text, historyCsvName(Date.now()), t('history.export.title'))
+      await shareCsvFile(text, historyCsvName(Date.now()), asData(t)('history.export.title'))
     } catch (err) {
       // Only the kind of failure is logged, since the platform's message can carry the file's path.
       console.warn(`history export share failed: ${(err as Error | null)?.name ?? 'unknown'}`)

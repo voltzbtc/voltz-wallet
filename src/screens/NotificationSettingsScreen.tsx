@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { AppState, Linking, StyleSheet, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
+import { holdName } from '../i18n/direction'
 import { MenuRow } from '../components/MenuRow'
 import { Screen } from '../components/Screen'
 import { Txt } from '../components/Txt'
@@ -72,7 +73,8 @@ function stillToOpenLine(t: TFunction, names: string[]): string | null {
   if (names.length === 1) {
     return t('notifications.toOpenOne', { wallet: names[0] })
   }
-  const rest = names.slice(0, -1).join(t('notifications.toOpenSeparator'))
+  // Each held by itself, since the list is a value of the line.
+  const rest = names.slice(0, -1).map(holdName).join(t('notifications.toOpenSeparator'))
   const wallets = t('notifications.toOpenLast', { rest, last: names[names.length - 1] })
   return t('notifications.toOpenMany', { wallets })
 }
