@@ -124,13 +124,14 @@ const turn = (to: Window): Promise<void> =>
     Dimensions.set({ window, screen: window })
   })
 
+const counter = (): React.JSX.Element => (
+  <FontScaleProvider>
+    <MerchantScreen walletId={WALLET} onExit={onExit} />
+  </FontScaleProvider>
+)
 const mount = (): Promise<void> =>
   act(() => {
-    tree = ReactTestRenderer.create(
-      <FontScaleProvider>
-        <MerchantScreen walletId={WALLET} onExit={onExit} />
-      </FontScaleProvider>,
-    )
+    tree = ReactTestRenderer.create(counter())
   })
 async function open(window: Window): Promise<void> {
   await openCounter()
@@ -1428,6 +1429,25 @@ describe('a refusal in the least, where the scroll under the figure is one line 
     expect(drawn(told())).toEqual(saidIn(28))
     // The room told alone counts no height of the sentence that is gone.
     await area(43)
+    expect(drawn(told())).toEqual(saidIn(28))
+  })
+
+  test('has its size back once a bar at the side is gone, with the window as wide as it was', async () => {
+    const barred: Window = { ...LOWEST, right: 48 }
+    await open(barred)
+    await walkTo(tree, 'failed')
+    await area(44)
+    await laid(400)
+    expect(drawn(told())).toEqual(saidIn(11))
+    // The insets here are a plain object, so one that changes alone is drawn by hand.
+    const moves = async (to: Window): Promise<void> => {
+      await turn(to)
+      await act(() => tree.update(counter()))
+    }
+    // On the other side it leaves the text as wide.
+    await moves({ ...LOWEST, left: 48 })
+    expect(drawn(told())).toEqual(saidIn(11))
+    await moves(LOWEST)
     expect(drawn(told())).toEqual(saidIn(28))
   })
 

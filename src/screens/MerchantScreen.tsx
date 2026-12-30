@@ -1892,7 +1892,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
             list={figures}
             refusal={
               large && !reading && sentence !== null
-                ? [page.width, sizes.drawn(font.size.sm), sentence].join(' ')
+                ? [page.usable, sizes.drawn(font.size.sm), sentence].join(' ')
                 : null
             }
             line={lineHeight}
