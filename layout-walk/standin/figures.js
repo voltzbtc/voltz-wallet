@@ -3,10 +3,12 @@
 // on-chain address the one BIP-173 publishes.
 import { DEPIX, USDB } from '../../src/wallet/tokens'
 
-export { HASH, INVOICE, PREIMAGE } from '../../__tests__/support/receiptProof'
-
 export const DOMAIN = 'example.com'
 export const LN_NAME = 'twentyone'
+export const INVOICE =
+  'lnbc210u1p4ngg7ypp5l83s4jgaq2gjgnycqvn3szhv3xsc0vu9qds8ygumczltc0f4y53qsp5ztaz2vtwj3wchlnxv8td4n4xevm4ls4pqvwx674ctrwsae728u6qxqzjcnp4qfm69aaecvzz33phhcfsw7gvkx0u8gzler3aupah4jqqrnaxmmpegrzjq0259yy4cxgra45a9p4cv69t9cryjkhcpa552vsjf7uev69pz8hhe46jluqqq9gqqyqqqqqqqqqqqqqqjqcqzysdqg2ehkcar69qrsgqplvxdxh8jfllfkpqz8knv6wnkd56l4tyz6jfg0q74x7x492pfcjqq7walhyhzehzse2xjk63luqu4hnzmhgpv60rnc2zk28y49u3wmqq8s27dp'
+export const HASH = 'f9e30ac91d0291244c980327180aec89a187b385036072239bc0bebc3d352522'
+export const PREIMAGE = '4760eaff3a52136f1927f183d6a7fd2b04ad441bc79b8f185ccf5e12beea1c9c'
 export const BITCOIN_ADDRESS = 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4'
 export const SPARK_ADDRESS = `spark1p${'2l'.repeat(38)}walk`
 export const PUBKEY = `02${'21'.repeat(32)}`
