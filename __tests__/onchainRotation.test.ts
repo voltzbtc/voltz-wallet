@@ -67,8 +67,9 @@ let history: unknown[]
 let refuseNew: boolean
 
 const active = (): string => made[made.length - 1]
+// Numbered from 2, since bech32 data has no 1.
 const makeNew = (): string => {
-  made.push(`bc1qaddress${made.length}`)
+  made.push(`bc1qaddress${made.length + 2}`)
   return active()
 }
 const paid = (txId: string, details: unknown = { tag: 'Deposit', inner: { txId, vout: 0 } }) => ({
@@ -121,7 +122,7 @@ beforeEach(async () => {
   await disconnectSpark()
   jest.clearAllMocks()
   ;(RNFS as unknown as { __reset: () => void }).__reset()
-  made = ['bc1qaddress0']
+  made = ['bc1qaddress2']
   waiting = []
   history = []
   refuseNew = false
@@ -145,7 +146,7 @@ afterEach(() => __setEmergencyExitLiveForTests(null))
 
 describe('a new address after each use (R2)', () => {
   test('with no deposit the same address goes out every time', async () => {
-    expect([await address(), await address()]).toEqual(['bc1qaddress0', 'bc1qaddress0'])
+    expect([await address(), await address()]).toEqual(['bc1qaddress2', 'bc1qaddress2'])
     expect(newAsked()).toBe(0)
   })
 
@@ -154,39 +155,39 @@ describe('a new address after each use (R2)', () => {
     ['in the history', [], [paid('a')]],
     ['in the history with no details yet', [], [{ ...paid('a'), details: undefined }]],
   ])('a deposit %s retires the address once', async (_name, nowWaiting, nowHistory) => {
-    expect(await address()).toBe('bc1qaddress0')
+    expect(await address()).toBe('bc1qaddress2')
     waiting = nowWaiting
     history = nowHistory
 
-    expect([await address(), await address()]).toEqual(['bc1qaddress1', 'bc1qaddress1'])
+    expect([await address(), await address()]).toEqual(['bc1qaddress3', 'bc1qaddress3'])
     expect(newAsked()).toBe(1)
   })
 
   test('a deposit known while it waited is the same one once claimed', async () => {
     waiting = [{ txid: 'a', vout: 0 }]
-    expect(await address()).toBe('bc1qaddress1')
+    expect(await address()).toBe('bc1qaddress3')
     waiting = []
     history = [paid('a')]
 
-    expect(await address()).toBe('bc1qaddress1')
+    expect(await address()).toBe('bc1qaddress3')
   })
 
   // The SDK takes a claimed deposit off the waiting list before its payment is stored.
   test('a deposit only an event named counts', async () => {
     await address()
     await hears({ tag: SdkEvent_Tags.ClaimedDeposits, inner: { claimedDeposits: [{ txid: 'a', vout: 0 }] } })
-    expect(await address()).toBe('bc1qaddress1')
+    expect(await address()).toBe('bc1qaddress3')
     history = [paid('a')]
 
-    expect(await address()).toBe('bc1qaddress1')
+    expect(await address()).toBe('bc1qaddress3')
   })
 
   test('a wallet with no record and a deposit counts as used, once, across restarts', async () => {
     history = [paid('a'), paid('b')]
-    expect(await address()).toBe('bc1qaddress1')
+    expect(await address()).toBe('bc1qaddress3')
     await open()
 
-    expect(await address()).toBe('bc1qaddress1')
+    expect(await address()).toBe('bc1qaddress3')
   })
 
   test('a payment that is no deposit, or that leaves the wallet, retires nothing', async () => {
@@ -194,7 +195,7 @@ describe('a new address after each use (R2)', () => {
       { ...paid('a', { tag: 'Lightning', inner: {} }), method: PaymentMethod.Lightning },
       { ...paid('b'), paymentType: PaymentType.Send },
     ]
-    expect(await address()).toBe('bc1qaddress0')
+    expect(await address()).toBe('bc1qaddress2')
   })
 
   test('the history is asked for whole, in one read', async () => {
@@ -207,10 +208,10 @@ describe('a new address after each use (R2)', () => {
   test('a new address that could not be made is owed to the next request', async () => {
     waiting = [{ txid: 'a', vout: 0 }]
     refuseNew = true
-    expect(await sparkReceive('onchain')).toEqual({ destination: 'bc1qaddress0', feeSat: 0, mayBeUsed: true })
+    expect(await sparkReceive('onchain')).toEqual({ destination: 'bc1qaddress2', feeSat: 0, mayBeUsed: true })
     refuseNew = false
 
-    expect([await address(), await address()]).toEqual(['bc1qaddress1', 'bc1qaddress1'])
+    expect([await address(), await address()]).toEqual(['bc1qaddress3', 'bc1qaddress3'])
   })
 })
 
@@ -218,7 +219,7 @@ describe('the address shown is the one the SDK answers (R1)', () => {
   test('one made elsewhere since is the one handed out, whatever the record holds', async () => {
     await address()
     makeNew()
-    expect(await address()).toBe('bc1qaddress1')
+    expect(await address()).toBe('bc1qaddress3')
   })
 
   test("with no answer from the SDK the request fails with the SDK's error, though the record has one", async () => {
@@ -233,7 +234,7 @@ describe('an uncertain read hands out the active address and makes none (R3)', (
     waiting = [{ txid: 'a', vout: 0 }]
   })
 
-  const MAY_BE_USED = { destination: 'bc1qaddress0', feeSat: 0, mayBeUsed: true }
+  const MAY_BE_USED = { destination: 'bc1qaddress2', feeSat: 0, mayBeUsed: true }
   const syncFailed = () =>
     sdk.getInfo.mockResolvedValue({ balanceSats: 0n, tokenBalances: new Map(), lastSyncError: { tag: 'Network' } })
 
@@ -280,7 +281,7 @@ describe('an uncertain read hands out the active address and makes none (R3)', (
     jest.useFakeTimers({ doNotFake: ['Date', 'setImmediate', 'nextTick'] })
     try {
       // No timer is let run, so a wait for the sync would never end.
-      expect(await sparkReceive('onchain')).toEqual({ destination: 'bc1qaddress1', feeSat: 0 })
+      expect(await sparkReceive('onchain')).toEqual({ destination: 'bc1qaddress3', feeSat: 0 })
     } finally {
       jest.useRealTimers()
     }
@@ -292,14 +293,14 @@ describe('an uncertain read hands out the active address and makes none (R3)', (
     const asked = sparkReceive('onchain')
     await new Promise(resolve => setImmediate(resolve))
     await synced()
-    expect(await asked).toEqual({ destination: 'bc1qaddress0', feeSat: 0 })
+    expect(await asked).toEqual({ destination: 'bc1qaddress2', feeSat: 0 })
   })
 
   test('the record is torn, and it is kept aside', async () => {
     await RNFS.mkdir(DIR)
     await RNFS.writeFile(`${DIR}/primary.json`, 'torn', 'utf8')
 
-    expect(await address()).toBe('bc1qaddress0')
+    expect(await address()).toBe('bc1qaddress2')
     expect(newAsked()).toBe(0)
     expect(await RNFS.readFile(`${DIR}/primary.json.unreadable`, 'utf8')).toBe('torn')
   })
@@ -343,7 +344,7 @@ describe('an uncertain read hands out the active address and makes none (R3)', (
     await new Promise(resolve => setImmediate(resolve))
     waiting = [{ txid: 'a', vout: 0 }]
     await synced()
-    expect(await asked).toBe('bc1qaddress1')
+    expect(await asked).toBe('bc1qaddress3')
   })
 
   test('a deposit brought by a sync that lands while the lists are read counts', async () => {
@@ -354,7 +355,7 @@ describe('an uncertain read hands out the active address and makes none (R3)', (
       await synced()
       return { payments: [] }
     })
-    expect(await address()).toBe('bc1qaddress1')
+    expect(await address()).toBe('bc1qaddress3')
   })
 })
 
@@ -379,14 +380,14 @@ describe('what does not answer in time', () => {
 
   test('lists that never do cost the request 3 s', async () => {
     sdk.listPayments.mockReturnValue(new Promise(() => undefined))
-    expect(await answeredIn(3_000)).toMatchObject({ destination: 'bc1qaddress0', mayBeUsed: true })
+    expect(await answeredIn(3_000)).toMatchObject({ destination: 'bc1qaddress2', mayBeUsed: true })
     expect(newAsked()).toBe(0)
   })
 
   test('a disk that never does costs it 2 s for each of its two records, and no address is made', async () => {
     const stuck = deferred()
     jest.spyOn(RNFS, 'writeFile').mockReturnValue(stuck.promise)
-    expect(await answeredIn(4_000)).toMatchObject({ destination: 'bc1qaddress0', mayBeUsed: true })
+    expect(await answeredIn(4_000)).toMatchObject({ destination: 'bc1qaddress2', mayBeUsed: true })
     expect(newAsked()).toBe(0)
     // The writes wait in one line, and the next test writes too.
     stuck.resolve()
@@ -453,22 +454,22 @@ describe('the destination of an exit (R5)', () => {
     waiting = [{ txid: 'a', vout: 0 }]
     await address()
 
-    expect(await ask('bc1qaddress0')).toEqual(own)
-    expect(await ask('bc1qaddress1')).toEqual(own)
+    expect(await ask('bc1qaddress2')).toEqual(own)
+    expect(await ask('bc1qaddress3')).toEqual(own)
     sdk.receivePayment.mockRejectedValue(new Error('operators unreachable'))
-    expect(await ask('BC1QADDRESS0')).toEqual(own)
+    expect(await ask('BC1QADDRESS2')).toEqual(own)
     expect(await ask('bc1qstranger')).toEqual({ status: 'unchecked', address: 'bc1qstranger' })
   })
 
   // The address a wallet showed before the list existed is archived by the first hand-out that keeps one.
   test('the address archived by the very first hand-out is on the list', async () => {
     history = [paid('a')]
-    expect(await address()).toBe('bc1qaddress1')
-    expect(await ask('bc1qaddress0')).toEqual(own)
+    expect(await address()).toBe('bc1qaddress3')
+    expect(await ask('bc1qaddress2')).toEqual(own)
   })
 
   test('the active address is refused with nothing on the list', async () => {
-    expect(await ask('bc1qaddress0')).toEqual(own)
+    expect(await ask('bc1qaddress2')).toEqual(own)
   })
 
   test('a stranger passes once both answered', async () => {
@@ -486,7 +487,7 @@ describe('the destination of an exit (R5)', () => {
   test('an address made but not shown yet is on the list before the request answers', async () => {
     waiting = [{ txid: 'a', vout: 0 }]
     await address()
-    expect((await readHandedOut('primary')).addresses).toEqual(['bc1qaddress0', 'bc1qaddress1'])
+    expect((await readHandedOut('primary')).addresses).toEqual(['bc1qaddress2', 'bc1qaddress3'])
   })
 
   test('the address Moonpay was given is refused, and so is the one the purchase archived', async () => {
@@ -496,8 +497,8 @@ describe('the destination of an exit (R5)', () => {
     await sparkBuyBitcoinUrl()
     makeNew()
 
-    expect(await ask('bc1qaddress0')).toEqual(own)
-    expect(await ask('bc1qaddress1')).toEqual(own)
+    expect(await ask('bc1qaddress2')).toEqual(own)
+    expect(await ask('bc1qaddress3')).toEqual(own)
   })
 
   test.each<[string, () => unknown]>([
@@ -529,7 +530,7 @@ describe('a wallet switched while the request is out (R6)', () => {
 
     expect(await asked).toEqual(new Error('spark not connected'))
     expect(await readHandedOut('other')).toEqual({ known: [], used: null, addresses: [] })
-    expect((await readHandedOut('primary')).addresses).toEqual(['bc1qaddress0', 'bc1qaddress1'])
+    expect((await readHandedOut('primary')).addresses).toEqual(['bc1qaddress2', 'bc1qaddress3'])
   })
 
   test('makes no address when the switch came before one was asked for', async () => {
@@ -554,9 +555,9 @@ describe('a wallet switched while the request is out (R6)', () => {
     await open('other')
     sdk.parse.mockResolvedValue({
       tag: 'BitcoinAddress',
-      inner: [{ address: 'bc1qaddress0', network: BitcoinNetwork.Bitcoin, source: {} }],
+      inner: [{ address: 'bc1qaddress2', network: BitcoinNetwork.Bitcoin, source: {} }],
     })
-    expect(await sparkExitDestination('bc1qaddress0')).toEqual({ status: 'ok', address: 'bc1qaddress0' })
+    expect(await sparkExitDestination('bc1qaddress2')).toEqual({ status: 'ok', address: 'bc1qaddress2' })
   })
 })
 
@@ -566,7 +567,7 @@ describe('one hand-out makes at most one address (R7)', () => {
   })
 
   test('two at once share it', async () => {
-    expect(await Promise.all([address(), address()])).toEqual(['bc1qaddress1', 'bc1qaddress1'])
+    expect(await Promise.all([address(), address()])).toEqual(['bc1qaddress3', 'bc1qaddress3'])
     expect(newAsked()).toBe(1)
   })
 
@@ -600,8 +601,8 @@ describe('one hand-out makes at most one address (R7)', () => {
       const later = [address(), address()]
       await new Promise(resolve => setImmediate(resolve))
       earlier.letGo()
-      expect(await earlier.quote).toBe('bc1qaddress0')
-      expect(await Promise.all(later)).toEqual(['bc1qaddress1', 'bc1qaddress1'])
+      expect(await earlier.quote).toBe('bc1qaddress2')
+      expect(await Promise.all(later)).toEqual(['bc1qaddress3', 'bc1qaddress3'])
       expect(newAsked()).toBe(1)
     })
 
@@ -612,7 +613,7 @@ describe('one hand-out makes at most one address (R7)', () => {
       const later = address()
       await new Promise(resolve => setImmediate(resolve))
       earlier.letGo()
-      expect(await Promise.all([earlier.quote, later])).toEqual(['bc1qaddress1', 'bc1qaddress1'])
+      expect(await Promise.all([earlier.quote, later])).toEqual(['bc1qaddress3', 'bc1qaddress3'])
       expect(newAsked()).toBe(1)
     })
 
@@ -624,7 +625,7 @@ describe('one hand-out makes at most one address (R7)', () => {
       await new Promise(resolve => setImmediate(resolve))
       earlier.letGo()
       await expect(earlier.quote).rejects.toThrow('down')
-      expect(await later).toBe('bc1qaddress1')
+      expect(await later).toBe('bc1qaddress3')
     })
 
     test('asks nothing and writes nothing for a wallet removed while it waited', async () => {
@@ -662,12 +663,12 @@ describe('one hand-out makes at most one address (R7)', () => {
   test('a failed one is not shared with the next', async () => {
     sdk.receivePayment.mockRejectedValueOnce(new Error('down'))
     await expect(address()).rejects.toThrow('down')
-    expect(await address()).toBe('bc1qaddress1')
+    expect(await address()).toBe('bc1qaddress3')
   })
 
   test('a record that cannot be written makes no address, however often it is asked for', async () => {
     jest.spyOn(RNFS, 'writeFile').mockRejectedValue(new Error('full'))
-    expect([await address(), await address(), await address()]).toEqual(Array(3).fill('bc1qaddress0'))
+    expect([await address(), await address(), await address()]).toEqual(Array(3).fill('bc1qaddress2'))
     expect((await sparkReceive('onchain')).mayBeUsed).toBe(true)
     expect(newAsked()).toBe(0)
   })
@@ -685,7 +686,7 @@ describe('one hand-out makes at most one address (R7)', () => {
       }
       return real(at, text, 'utf8')
     })
-    expect([await address(), await address(), await address()]).toEqual(Array(3).fill('bc1qaddress2'))
+    expect([await address(), await address(), await address()]).toEqual(Array(3).fill('bc1qaddress4'))
   })
 })
 
