@@ -106,6 +106,8 @@ src/
                         list and its detail stand side by side
     hooks/useSelectedItem.ts   the one holder of the payment an open detail shows, chosen by a row or found by a
                         link, and whether the list still holds it
+    hooks/useReceiptCheck.ts   the one owner of a receipt's check: its runs, what each waits for, whose answer is
+                        dropped, and which answers keep listening
     hooks/useFocusOnShow.ts   the keyboard for a sheet that opens on a field
     hooks/useScreenReader.ts   whether a screen reader is on, for a drawing that says less than its words
     hooks/usePinLayout.ts   how the PIN screen stands in the height it gets, and how tall its keys are

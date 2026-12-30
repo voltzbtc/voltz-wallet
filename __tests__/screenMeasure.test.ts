@@ -18,6 +18,8 @@ const STEP = [
   // Charge mode.
   'MerchantIntroScreen',
   'MerchantScreen',
+  // The check of one receipt.
+  'ReceiptCheckScreen',
   // Forms, a contact, a wallet, a domain, the street limit, a passphrase, an import. The photo of either takes
   // the step by its own padding, since it takes the whole window with its actions beside it
   // (adjustWalletPhoto.test.tsx).
