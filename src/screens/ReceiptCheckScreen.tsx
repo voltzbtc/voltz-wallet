@@ -10,6 +10,7 @@ import { FigureRow, useListRow } from '../components/FigureRow'
 import { GradientButton } from '../components/GradientButton'
 import { MenuRow } from '../components/MenuRow'
 import { Notice } from '../components/Notice'
+import { Regroup } from '../components/Regroup'
 import { Screen } from '../components/Screen'
 import { ScreenTitle } from '../components/ScreenTitle'
 import { Skeleton } from '../components/Skeleton'
@@ -238,10 +239,10 @@ function Reading({ named }: { named: boolean }): React.JSX.Element {
 function FactBars({ line, style }: { line: number; style: ViewStyle }): React.JSX.Element {
   const sideBySide = useSideBySide()
   return (
-    <View style={[sideBySide ? styles.barRow : styles.barStack, style]}>
+    <Regroup style={[sideBySide ? styles.barRow : styles.barStack, style]}>
       <Bar width="22%" line={line} />
       <Bar width="47%" line={line} />
-    </View>
+    </Regroup>
   )
 }
 
