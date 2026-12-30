@@ -1334,6 +1334,17 @@ describe('a refusal in the least, where the scroll under the figure is one line 
   const area = (height: number) => act(() => list('charge-words').props.onLayout({ nativeEvent: { layout: { height } } }))
   const laid = (height: number) => act(() => told().props.onLayout({ nativeEvent: { layout: { y: 0, height } } }))
 
+  const over = () => list('charge-words').findAllByType(NativeText).find(node => node.props.accessibilityRole === 'alert')!
+  // An amount past the most a charge takes, typed before the price that says so.
+  const openOver = async (): Promise<void> => {
+    let lands!: (rates: Record<string, number>) => void
+    jest.mocked(sparkGetFiatRates).mockImplementationOnce(() => new Promise(resolve => (lands = resolve)))
+    await open(LOWEST)
+    await type(tree, '9999999')
+    await act(() => lands({ BRL: 100_000 }))
+    expect(over().props.children).toBe(say('receive.aboveMax', { max: 'R$\u00A0999.999,99' }))
+  }
+
   test('is drawn smaller until it is whole there, and only when it is not', async () => {
     for (const [passes, points] of [
       [40, 28],
@@ -1377,14 +1388,14 @@ describe('a refusal in the least, where the scroll under the figure is one line 
     expect(drawn(told())).toEqual(saidIn(28))
     await area(43.5)
     expect(drawn(told())).toEqual(saidIn(28))
-    await area(43.45)
-    const once = 28 * Math.sqrt(43.45 / 44) * 0.95
+    await area(43.49)
+    const once = 28 * Math.sqrt(43.49 / 44) * 0.95
     expect(drawn(told())).toEqual(saidIn(once))
     // The size it came down to is held to the same.
     await laid(39.9)
     expect(drawn(told())).toEqual(saidIn(once))
     await laid(40)
-    expect(drawn(told())).toEqual(saidIn(once * Math.sqrt(43.45 / 44) * 0.95))
+    expect(drawn(told())).toEqual(saidIn(once * Math.sqrt(43.49 / 44) * 0.95))
   })
 
   test('has its size back for another sentence, in another window and at another text size', async () => {
@@ -1411,13 +1422,7 @@ describe('a refusal in the least, where the scroll under the figure is one line 
     await turn(LOWEST)
     await close()
 
-    let lands!: (rates: Record<string, number>) => void
-    jest.mocked(sparkGetFiatRates).mockImplementationOnce(() => new Promise(resolve => (lands = resolve)))
-    await open(LOWEST)
-    await type(tree, '9999999')
-    await act(() => lands({ BRL: 100_000 }))
-    const over = () => list('charge-words').findAllByType(NativeText).find(node => node.props.accessibilityRole === 'alert')!
-    expect(over().props.children).toBe(say('receive.aboveMax', { max: 'R$\u00A0999.999,99' }))
+    await openOver()
     await area(44)
     for (const height of [400, 60]) {
       await act(() => over().props.onLayout({ nativeEvent: { layout: { y: 0, height } } }))
@@ -1430,6 +1435,28 @@ describe('a refusal in the least, where the scroll under the figure is one line 
     // The room told alone counts no height of the sentence that is gone.
     await area(43)
     expect(drawn(told())).toEqual(saidIn(28))
+  })
+
+  test('one that replaces another of the same height comes down by its own', async () => {
+    await openOver()
+    await area(44)
+    // A native view tells a frame once, so one that stays says nothing of a text as high as the last.
+    const heights = new Map<Node, number>()
+    const lays = async (height: number): Promise<void> => {
+      const view = over()
+      if (heights.get(view) !== height) {
+        heights.set(view, height)
+        await act(() => view.props.onLayout({ nativeEvent: { layout: { y: 0, height } } }))
+      }
+    }
+    await lays(400)
+    await lays(60)
+    expect(drawn(over())).toEqual(saidIn(11))
+    await press(tree, 'BTC')
+    expect(over().props.children).toBe(say('receive.aboveMax', { max: '9,99999999\u00A0BTC' }))
+    expect(drawn(over())).toEqual(saidIn(28))
+    await lays(60)
+    expect(drawn(over())).toEqual(saidIn(28 * Math.sqrt(44 / 64) * 0.95))
   })
 
   test('has its size back once a bar at the side is gone, with the window as wide as it was', async () => {

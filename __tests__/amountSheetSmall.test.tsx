@@ -635,7 +635,7 @@ test('a refusal that passes its place in a narrow half by half a point or less k
   for (const [box, points] of [
     [67.81, 14],
     [67.5, 14],
-    [67.45, 14 * Math.sqrt(67.45 / 68) * 0.95],
+    [67.49, 14 * Math.sqrt(67.49 / 68) * 0.95],
   ] as const) {
     lay(tree, box, 68)
     expect(drawnAt(tree)).toEqual(saidIn(points))
@@ -646,14 +646,39 @@ test('a refusal that passes its place in a narrow half by half a point or less k
 test('a refusal drawn smaller in a narrow half has its size back in every other window', async () => {
   const tree = mount(NARROW)
   await type(tree, '999999')
-  lay(tree, 68, 120)
-  expect(drawnAt(tree)).toEqual(saidIn(11))
-  // The keys' half is wider here, so it starts over.
+  // Each straight from the narrow half, since the sheet's own form draws the refusal elsewhere and drops the size.
+  // The keys' half is wider in the last.
   for (const window of [HALVES, LEAST, CLOSE, PHONE, { ...NARROW, width: 400 }]) {
+    turn(NARROW)
+    update(tree, {})
+    lay(tree, 68, 120)
+    expect(drawnAt(tree)).toEqual(saidIn(11))
     turn(window)
     update(tree, {})
     expect(drawnAt(tree)).toEqual(saidIn(14))
   }
+  ReactTestRenderer.act(() => tree.unmount())
+})
+
+test('a refusal that replaces another in a narrow half starts over, whatever the other came down to', async () => {
+  const free = { onUseAll: undefined, min: 1000, max: undefined }
+  const tree = mount(NARROW, { ...free, available: undefined })
+  await type(tree, '6')
+  await pressConfirm(tree)
+  const below = refusal(tree)
+  lay(tree, 68, 200)
+  expect(drawnAt(tree)).toEqual(saidIn(11))
+  // A balance lands, and the next digit passes it.
+  update(tree, { ...free, available: 5 })
+  expect(refusal(tree)).toBe(below)
+  await type(tree, '0')
+  expect(refusal(tree)).toBe('Not enough balance to complete.')
+  expect(drawnAt(tree)).toEqual(saidIn(14))
+  // No height of the one that is gone is taken for its own.
+  ReactTestRenderer.act(() => errorBox(tree).props.onLayout({ nativeEvent: { layout: { height: 68 } } }))
+  expect(drawnAt(tree)).toEqual(saidIn(14))
+  lay(tree, 68, 80)
+  expect(drawnAt(tree)).toEqual(saidIn(14 * Math.sqrt(68 / 80) * 0.95))
   ReactTestRenderer.act(() => tree.unmount())
 })
 
