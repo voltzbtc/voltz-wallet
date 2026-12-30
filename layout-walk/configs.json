@@ -1,0 +1,77 @@
+{
+ "note": "One entry per configuration, photographed once per entry of `variants`, which are commits whose src the walk is bundled from. `marker` is a word only the last of them has. `job` groups the ones that share a runner. `device` names a list under `devices`, and the first the runner offers is used and named in the manifest. `app` is how the prebuilt iOS app is patched before it is signed again: shipped is as built. `textSize` is the system's own name for an iPhone text size. `low` is a window that does not hold a whole verdict, where only what `expect` names is asked for. `buttons` asks for the three system buttons and refuses the photos without them. `suffix` ends the file name of each photo, before the variant's name.",
+ "variants": {
+  "before": "fdb4e6dea0fcd9b0de02f0a2cc3afaf8f7aee329",
+  "after": "b10efb55785b02501c70e7481e14edae0099618c"
+ },
+ "marker": "holdNamesInLine",
+ "hingeNeeds": "27.3",
+ "core": [],
+ "only": {
+  "configs": [],
+  "screens": []
+ },
+ "devices": {
+  "iphone": [
+   "iPhone 18",
+   "iPhone 18 Pro",
+   "iPhone 17",
+   "iPhone 17 Pro",
+   "iPhone 16"
+  ]
+ },
+ "ios": [
+  {
+   "name": "iphone",
+   "job": "phone",
+   "device": "iphone",
+   "app": "shipped",
+   "orientation": "portrait",
+   "screens": [
+    "domain-ending-ar-dark",
+    "data-deletion-ar-dark",
+    "domain-move-ar-dark",
+    "contact-removal-ar-dark",
+    "login-done-ar-dark",
+    "domain-ending-he-dark",
+    "data-deletion-he-dark",
+    "domain-move-he-dark",
+    "contact-removal-he-dark",
+    "login-done-he-dark",
+    "domain-ending-ur-dark",
+    "data-deletion-ur-dark",
+    "domain-move-ur-dark",
+    "contact-removal-ur-dark",
+    "login-done-ur-dark"
+   ]
+  }
+ ],
+ "android": [
+  {
+   "name": "android-phone",
+   "job": "phone",
+   "dp": [
+    411,
+    914
+   ],
+   "density": 320,
+   "screens": [
+    "domain-ending-ar-dark",
+    "data-deletion-ar-dark",
+    "domain-move-ar-dark",
+    "contact-removal-ar-dark",
+    "login-done-ar-dark",
+    "domain-ending-he-dark",
+    "data-deletion-he-dark",
+    "domain-move-he-dark",
+    "contact-removal-he-dark",
+    "login-done-he-dark",
+    "domain-ending-ur-dark",
+    "data-deletion-ur-dark",
+    "domain-move-ur-dark",
+    "contact-removal-ur-dark",
+    "login-done-ur-dark"
+   ]
+  }
+ ]
+}

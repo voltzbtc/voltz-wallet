@@ -1,0 +1,451 @@
+{
+ "note": "One entry per photo. `boot` and the rest of the state are written by standin/seed.js, `domain` puts the wallet on a domain of its own whose year is ending, `open` the route the walk opens. A driver then takes `steps`: await words, tap words, bring words into sight, scroll. `expect` has to be on screen for the photo to count, which it is by the words around a name and never by the order the name is drawn in. That order is for whoever looks at the pair.",
+ "screens": [
+  {
+   "name": "domain-ending-ar-dark",
+   "boot": "app",
+   "lang": "ar",
+   "theme": "dark",
+   "currency": "SAR",
+   "domain": "ending",
+   "open": {
+    "route": "LnAddress"
+   },
+   "expect": [
+    {
+     "key": "domain.noticeEndingBody"
+    }
+   ]
+  },
+  {
+   "name": "data-deletion-ar-dark",
+   "boot": "app",
+   "lang": "ar",
+   "theme": "dark",
+   "currency": "SAR",
+   "domain": "ending",
+   "open": {
+    "route": "DeleteData"
+   },
+   "expect": [
+    {
+     "key": "deleteData.whatGoes"
+    },
+    {
+     "key": "deleteData.domain_one"
+    },
+    {
+     "key": "deleteData.owedUnchecked"
+    }
+   ]
+  },
+  {
+   "name": "domain-move-ar-dark",
+   "boot": "app",
+   "lang": "ar",
+   "theme": "dark",
+   "currency": "SAR",
+   "domain": "ending",
+   "open": {
+    "route": "Domain"
+   },
+   "steps": [
+    {
+     "tap": {
+      "key": "domain.move"
+     }
+    },
+    {
+     "await": {
+      "key": "domain.movePick"
+     }
+    },
+    {
+     "tap": {
+      "text": "21 Club"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "text": "21.example.com"
+    },
+    {
+     "text": "21 Club"
+    },
+    {
+     "key": "domain.moveBody"
+    }
+   ]
+  },
+  {
+   "name": "contact-removal-ar-dark",
+   "boot": "app",
+   "lang": "ar",
+   "theme": "dark",
+   "currency": "SAR",
+   "open": {
+    "route": "ContactEdit",
+    "params": {
+     "contact": {
+      "id": "walk-contact-21",
+      "name": "21 Club",
+      "address": "21@example.com"
+     }
+    }
+   },
+   "steps": [
+    {
+     "await": {
+      "key": "contacts.addressLabel"
+     }
+    },
+    {
+     "tap": {
+      "key": "contacts.remove"
+     },
+     "seek": true
+    }
+   ],
+   "expect": [
+    {
+     "key": "contacts.removeTitle"
+    },
+    {
+     "key": "contacts.removeBody"
+    }
+   ]
+  },
+  {
+   "name": "login-done-ar-dark",
+   "boot": "app",
+   "lang": "ar",
+   "theme": "dark",
+   "currency": "SAR",
+   "open": {
+    "route": "Login",
+    "params": {
+     "destination": "keyauth://21.example.com/login?tag=login&k1=0001020304050607080900010203040506070809000102030405060708090102&action=register"
+    }
+   },
+   "steps": [
+    {
+     "tap": {
+      "key": "login.actionRegister"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "key": "login.doneBody"
+    }
+   ]
+  },
+  {
+   "name": "domain-ending-he-dark",
+   "boot": "app",
+   "lang": "he",
+   "theme": "dark",
+   "currency": "ILS",
+   "domain": "ending",
+   "open": {
+    "route": "LnAddress"
+   },
+   "expect": [
+    {
+     "key": "domain.noticeEndingBody"
+    }
+   ]
+  },
+  {
+   "name": "data-deletion-he-dark",
+   "boot": "app",
+   "lang": "he",
+   "theme": "dark",
+   "currency": "ILS",
+   "domain": "ending",
+   "open": {
+    "route": "DeleteData"
+   },
+   "expect": [
+    {
+     "key": "deleteData.whatGoes"
+    },
+    {
+     "key": "deleteData.domain_one"
+    },
+    {
+     "key": "deleteData.owedUnchecked"
+    }
+   ]
+  },
+  {
+   "name": "domain-move-he-dark",
+   "boot": "app",
+   "lang": "he",
+   "theme": "dark",
+   "currency": "ILS",
+   "domain": "ending",
+   "open": {
+    "route": "Domain"
+   },
+   "steps": [
+    {
+     "tap": {
+      "key": "domain.move"
+     }
+    },
+    {
+     "await": {
+      "key": "domain.movePick"
+     }
+    },
+    {
+     "tap": {
+      "text": "21 Club"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "text": "21.example.com"
+    },
+    {
+     "text": "21 Club"
+    },
+    {
+     "key": "domain.moveBody"
+    }
+   ]
+  },
+  {
+   "name": "contact-removal-he-dark",
+   "boot": "app",
+   "lang": "he",
+   "theme": "dark",
+   "currency": "ILS",
+   "open": {
+    "route": "ContactEdit",
+    "params": {
+     "contact": {
+      "id": "walk-contact-21",
+      "name": "21 Club",
+      "address": "21@example.com"
+     }
+    }
+   },
+   "steps": [
+    {
+     "await": {
+      "key": "contacts.addressLabel"
+     }
+    },
+    {
+     "tap": {
+      "key": "contacts.remove"
+     },
+     "seek": true
+    }
+   ],
+   "expect": [
+    {
+     "key": "contacts.removeTitle"
+    },
+    {
+     "key": "contacts.removeBody"
+    }
+   ]
+  },
+  {
+   "name": "login-done-he-dark",
+   "boot": "app",
+   "lang": "he",
+   "theme": "dark",
+   "currency": "ILS",
+   "open": {
+    "route": "Login",
+    "params": {
+     "destination": "keyauth://21.example.com/login?tag=login&k1=0001020304050607080900010203040506070809000102030405060708090102&action=register"
+    }
+   },
+   "steps": [
+    {
+     "tap": {
+      "key": "login.actionRegister"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "key": "login.doneBody"
+    }
+   ]
+  },
+  {
+   "name": "domain-ending-ur-dark",
+   "boot": "app",
+   "lang": "ur",
+   "theme": "dark",
+   "currency": "USD",
+   "domain": "ending",
+   "open": {
+    "route": "LnAddress"
+   },
+   "expect": [
+    {
+     "key": "domain.noticeEndingBody"
+    }
+   ]
+  },
+  {
+   "name": "data-deletion-ur-dark",
+   "boot": "app",
+   "lang": "ur",
+   "theme": "dark",
+   "currency": "USD",
+   "domain": "ending",
+   "open": {
+    "route": "DeleteData"
+   },
+   "expect": [
+    {
+     "key": "deleteData.whatGoes"
+    },
+    {
+     "key": "deleteData.domain_one"
+    },
+    {
+     "key": "deleteData.owedUnchecked"
+    }
+   ]
+  },
+  {
+   "name": "domain-move-ur-dark",
+   "boot": "app",
+   "lang": "ur",
+   "theme": "dark",
+   "currency": "USD",
+   "domain": "ending",
+   "open": {
+    "route": "Domain"
+   },
+   "steps": [
+    {
+     "tap": {
+      "key": "domain.move"
+     }
+    },
+    {
+     "await": {
+      "key": "domain.movePick"
+     }
+    },
+    {
+     "tap": {
+      "text": "21 Club"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "text": "21.example.com"
+    },
+    {
+     "text": "21 Club"
+    },
+    {
+     "key": "domain.moveBody"
+    }
+   ]
+  },
+  {
+   "name": "contact-removal-ur-dark",
+   "boot": "app",
+   "lang": "ur",
+   "theme": "dark",
+   "currency": "USD",
+   "open": {
+    "route": "ContactEdit",
+    "params": {
+     "contact": {
+      "id": "walk-contact-21",
+      "name": "21 Club",
+      "address": "21@example.com"
+     }
+    }
+   },
+   "steps": [
+    {
+     "await": {
+      "key": "contacts.addressLabel"
+     }
+    },
+    {
+     "tap": {
+      "key": "contacts.remove"
+     },
+     "seek": true
+    }
+   ],
+   "expect": [
+    {
+     "key": "contacts.removeTitle"
+    },
+    {
+     "key": "contacts.removeBody"
+    }
+   ]
+  },
+  {
+   "name": "login-done-ur-dark",
+   "boot": "app",
+   "lang": "ur",
+   "theme": "dark",
+   "currency": "USD",
+   "open": {
+    "route": "Login",
+    "params": {
+     "destination": "keyauth://21.example.com/login?tag=login&k1=0001020304050607080900010203040506070809000102030405060708090102&action=register"
+    }
+   },
+   "steps": [
+    {
+     "tap": {
+      "key": "login.actionRegister"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "key": "login.doneBody"
+    }
+   ]
+  }
+ ],
+ "leftOut": [
+  {
+   "name": "Send and History",
+   "why": "their lines hold the name in the translation itself, before and after"
+  },
+  {
+   "name": "The warning before an address is changed",
+   "why": "it comes after a name is typed, which neither driver does, and its line takes the same address as the data deletion"
+  },
+  {
+   "name": "The wallets still to open, under Notifications",
+   "why": "the app forgets them on a phone with notifications off, as the simulator is"
+  },
+  {
+   "name": "The decoy PIN",
+   "why": "its lines come after a PIN is typed"
+  },
+  {
+   "name": "What is shared",
+   "why": "it leaves the app as text, which a photo does not show"
+  },
+  {
+   "name": "The largest text and the small windows",
+   "why": "the order of a line does not change with its size"
+  }
+ ]
+}
