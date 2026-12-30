@@ -157,7 +157,7 @@ describe('the invoice of a receipt', () => {
     expect((await sparkReadReceiptInvoice(INVOICE)).answer).toBeNull()
   })
 
-  // An address, a name or a URL would send a request, and so can text the SDK reads as nothing of its own.
+  // Only text of an invoice's shape is handed to the SDK.
   test.each([
     'yourname@usevoltz.app',
     '$cashtag',

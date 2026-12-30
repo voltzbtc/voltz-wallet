@@ -291,7 +291,7 @@ describe('the room the preview takes', () => {
   // The walked receipt, one with every line a send can state over the densest QR, and one with none of them.
   const RECEIPTS: [string, HistoryItem][] = [
     ['a payment sent', SENT],
-    ['a payment sent with the longest lines', { ...SENT, invoice: `lnbc${'2'.repeat(1500)}`, lnAddress: `${'nome'.repeat(12)}@usevoltz.app` }],
+    ['a payment sent with the longest lines', { ...SENT, invoice: `lnbc1${'2'.repeat(1499)}`, lnAddress: `${'nome'.repeat(12)}@usevoltz.app` }],
     ['a payment received', { ...SENT, direction: 'received', destination: undefined, lnAddress: undefined, preimage: undefined }],
   ]
 
