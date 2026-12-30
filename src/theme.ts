@@ -267,6 +267,9 @@ export const textScale = {
   // Where the amount sheet's title stops growing at the same point. It is pinned over the figure there,
   // so every point it takes comes out of what scrolls.
   sheetTitleMax: 2.5,
+  // Where the title of a receipt's check and the amount in its group stop growing, and from where the mark over
+  // them is the small one. A larger title takes the first view alone, and the amount is what the answer is about.
+  answerMax: 2,
   // Where a notice's icon stops growing with the text beside it. Past it the icon takes width the words need.
   noticeIconMax: 1.5,
   // A word drawn in Android's native header does not follow the text size, since the bar keeps its

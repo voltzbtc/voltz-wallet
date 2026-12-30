@@ -23,6 +23,9 @@ type Props = {
   // The title is an address, a hash or another string with no words in it, which fits only by
   // breaking. Every other title keeps its words whole.
   identifier?: boolean
+  // Where the title stops growing with the system text size, for a screen whose figure stops there too.
+  // The text under it always follows the system.
+  maxFontSizeMultiplier?: number
 }
 
 // What a screen opens with when the title is its own: the chevron, the title and the subtitle under
@@ -36,6 +39,7 @@ export function ScreenTitle({
   centered = false,
   alone = false,
   identifier = false,
+  maxFontSizeMultiplier,
 }: Props): React.JSX.Element {
   const align = centered ? styles.centeredText : undefined
   return (
@@ -49,6 +53,7 @@ export function ScreenTitle({
             wholeWords={!identifier}
             leastScale={textScale.wordLeast}
             unspacedWraps
+            maxFontSizeMultiplier={maxFontSizeMultiplier}
             style={[styles.title, align]}>
             {title}
           </Txt>

@@ -15,6 +15,7 @@ import { ScreenTitle } from '../components/ScreenTitle'
 import { Skeleton } from '../components/Skeleton'
 import { SuccessMark } from '../components/SuccessMark'
 import { TabIcon } from '../components/TabIcon'
+import { useProvidedSizes } from '../components/Text'
 import { TransactionDetailSheet } from '../components/TransactionDetailSheet'
 import { Txt } from '../components/Txt'
 import { useAnnounced } from '../hooks/useAnnounced'
@@ -30,11 +31,12 @@ import { deviceDateTimePrefs } from '../wallet/deviceLocale'
 import { formatDate, formatTime, type DateTimePrefs } from '../wallet/history'
 import type { OwnPayment, ReceiptVerdict } from '../wallet/receiptCheck'
 import { sparkGetLinkedPayment } from '../wallet/spark'
-import { font, radius, rhythm, space, stackedFooter } from '../theme'
+import { font, radius, rhythm, space, stackedFooter, textScale } from '../theme'
 
 type Translate = (key: string, opts?: Record<string, unknown>) => string
 
-// Under this height the mark is the small one, so that what decides stays in sight over the footer.
+// Under this height the mark is the small one, so that what decides stays in sight over the footer. It is the small
+// one too where the title has grown as far as it goes.
 const LOW_WINDOW = 700
 const MARK_ICON = 32
 // How long View waits for the payment, which is on the device.
@@ -170,7 +172,8 @@ export function ReceiptCheckScreen(): React.JSX.Element {
 }
 
 function useMarkSize(): 96 | 40 {
-  return useWindowLayout().height < LOW_WINDOW ? 40 : 96
+  const title = useProvidedSizes().growth(font.size.xxl)
+  return useWindowLayout().height < LOW_WINDOW || title >= textScale.answerMax ? 40 : 96
 }
 
 // The shape of the most common answer, with no word about waiting.
@@ -220,6 +223,8 @@ function Result({
   const unknown = verdict.state === 'cannotTell'
   const facts: Fact[] =
     walletName === null ? words.facts : [...words.facts, { label: t('drawer.walletName'), value: walletName }]
+  // Read together with the amount, the title gives way to it, so that both are whole before anyone scrolls.
+  const cap = amountSat === undefined ? undefined : textScale.answerMax
   const hasCard = facts.length > 0 || payment !== undefined
   const bare = !hasCard && warning === undefined && notes.length === 0
 
@@ -277,9 +282,15 @@ function Result({
               alone={bare}
               title={title}
               subtitle={text}
+              maxFontSizeMultiplier={cap}
               figure={
                 amountSat === undefined ? undefined : (
-                  <Amount role="display" value={formatSats(amountSat)} unit={t('common.sats')} />
+                  <Amount
+                    role="display"
+                    value={formatSats(amountSat)}
+                    unit={t('common.sats')}
+                    maxFontSizeMultiplier={cap}
+                  />
                 )
               }
             />

@@ -86,6 +86,14 @@ it('never breaks inside a word of its title, down to the least size a word may t
   expect(words.unspacedWraps).toBe(true)
 })
 
+it('stops growing only where the screen says so', () => {
+  expect(title(render(<ScreenTitle title="Paid" figure={<Text>1</Text>} />)).props.maxFontSizeMultiplier).toBeUndefined()
+  const capped = render(<ScreenTitle title="Paid" subtitle="Under it" maxFontSizeMultiplier={2} />)
+  expect(title(capped).props.maxFontSizeMultiplier).toBe(2)
+  // The text under it follows the system size in full.
+  expect(capped.root.findByProps({ role: 'body' }).props.maxFontSizeMultiplier).toBeUndefined()
+})
+
 it('lets an identifier break, which fits only by breaking', () => {
   const named = title(render(<ScreenTitle identifier title="spark1…syc4dln3" />)).props
   expect(named.wholeWords).toBe(false)

@@ -89,7 +89,7 @@ describe('the icon beside the text', () => {
     expect(icon(at(0.823, node))).toEqual({ size: 20, top: 0, inRow: true })
   })
 
-  // By hand: the line is the leading times the scale and the icon 20 times it, up to 30.
+  // Counted by hand. The line is the leading times the scale and the icon 20 times it, up to 30.
   it.each([
     ['body', 1.353, body, 27.06, 2.706],
     ['caption', 1.353, caption, 27.06, 0],

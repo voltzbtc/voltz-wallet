@@ -1,11 +1,13 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { AccessibilityInfo, AppState, Dimensions, Text } from 'react-native'
+import { AccessibilityInfo, AppState, Dimensions, StyleSheet, Text } from 'react-native'
 import RNFS from 'react-native-fs'
 import i18n from '../src/i18n'
+import { Amount } from '../src/components/Amount'
 import { Notice } from '../src/components/Notice'
 import { SuccessMark } from '../src/components/SuccessMark'
 import { TabIcon } from '../src/components/TabIcon'
+import { FontScaleProvider } from '../src/components/Text'
 import { TransactionDetailSheet } from '../src/components/TransactionDetailSheet'
 import { UnderLock } from '../src/components/UnderLock'
 import { RECEIPT_LIST_WAIT_MS, RECEIPT_WAIT_MS } from '../src/hooks/useReceiptCheck'
@@ -27,6 +29,7 @@ import {
   sparkWatchReceipt,
 } from '../src/wallet/spark'
 import { HASH, INVOICE, PREIMAGE } from './support/receiptProof'
+import { restoreWindow, setWindow } from './support/window'
 
 // The screen that says whether a receipt's payment reached the open wallet, over the real verdict, registry and
 // session, with the SDK's reads as doubles that can answer, fail, stay silent and answer late.
@@ -166,6 +169,22 @@ async function open(): Promise<Tree> {
   return tree
 }
 
+// In a phone's window at a system text size, as the app draws it under its provider.
+async function openAt(width: number, height: number, fontScale: number): Promise<Tree> {
+  setWindow(width, height, fontScale)
+  let tree!: Tree
+  await ReactTestRenderer.act(async () => {
+    tree = ReactTestRenderer.create(
+      <FontScaleProvider>
+        <ReceiptCheckScreen />
+      </FontScaleProvider>,
+    )
+  })
+  trees.push(tree)
+  await flush()
+  return tree
+}
+
 // Every paragraph as it is read, one a line: a figure and its unit are two runs of one.
 function words(tree: Tree): string {
   const textOf = (node: ReactTestRenderer.ReactTestInstance | string): string =>
@@ -234,6 +253,7 @@ beforeEach(async () => {
 afterEach(async () => {
   await ReactTestRenderer.act(async () => trees.forEach(tree => tree.unmount()))
   trees = []
+  restoreWindow()
   expect([mockEars.size, mockConnected.size, mockSwitched.size, appListeners.size]).toEqual([0, 0, 0, 0])
   setSession({ kind: 'full' })
   jest.useRealTimers()
@@ -466,6 +486,55 @@ describe('each state', () => {
     expect(state(tree)).toBe('received')
     expect(words(tree)).not.toContain('Made on')
     expect(words(tree)).not.toMatch(/19(69|70)/)
+  })
+})
+
+describe('at the largest text the answer and the amount are whole in the first view', () => {
+  const titled = (tree: Tree) => tree.root.findByProps({ role: 'title' }).props
+  const LARGEST = 3.143
+
+  test.each(CASES.map(c => [c.name, c] as const))('%s', async (_, c) => {
+    c.given()
+    const tree = await openAt(402, 874, LARGEST)
+    const figures = tree.root.findAllByType(Amount)
+    const capped = c.state === 'received' || c.state === 'otherAmount'
+    expect(figures).toHaveLength(capped ? 1 : 0)
+    // A title with no amount in its group follows the system size, as its text does.
+    expect(titled(tree).maxFontSizeMultiplier).toBe(capped ? 2 : undefined)
+    if (capped) {
+      // The figure's box is its own line of 48 at twice its size, and not at three times.
+      const box = StyleSheet.flatten(figures[0]!.findAllByType(Text)[0]!.props.style)
+      expect(box.minHeight).toBe(96)
+    }
+  })
+
+  test('nothing that decides is cut, whatever the size', async () => {
+    invoices.mockResolvedValue(of(paper({ amountMsat: 210_000_000n })))
+    lists.mockResolvedValue(of([own()]))
+    const tree = await openAt(402, 874, LARGEST)
+    expect(state(tree)).toBe('otherAmount')
+    expect(titled(tree).lines).toBeUndefined()
+    const cut = tree.root.findAllByType(Text).filter(n => n.props.numberOfLines !== undefined)
+    // The amount alone keeps one line, and shrinks to it.
+    expect(cut.map(n => n.props.adjustsFontSizeToFit)).toEqual([true])
+    expect(words(tree)).toContain(amount)
+  })
+
+  test.each([
+    [1, 96],
+    [1.786, 96],
+    [2, 40],
+    [LARGEST, 40],
+  ])('at %s the paid mark is %i, since the title stops growing where the mark gives way', async (scale, size) => {
+    lists.mockResolvedValue(of([own()]))
+    const tree = await openAt(402, 874, scale)
+    expect(tree.root.findByType(SuccessMark).props.size).toBe(size)
+  })
+
+  test('a narrow window at the default text size keeps its mark', async () => {
+    lists.mockResolvedValue(of([own()]))
+    const tree = await openAt(280, 720, 1)
+    expect(tree.root.findByType(SuccessMark).props.size).toBe(96)
   })
 })
 
