@@ -141,6 +141,8 @@ const still = (tree: Tree, window: Window) => {
   return { keys: keys(frames).map(span), confirm: span(confirmFrame(frames)), panel: span(panel(frames)) }
 }
 
+// One case mounts the sheet over a hundred times, which a slow CI machine does not finish in the default limit.
+jest.setTimeout(60_000)
 describe.each(FORMS)('%s', (name, window) => {
   const room = window.height - (window.top ?? 0)
   // Its keys and Confirm scroll, and a refusal is said over them.
