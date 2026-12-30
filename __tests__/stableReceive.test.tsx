@@ -790,7 +790,7 @@ describe('an amount carried to another route', () => {
     expect(texts(tree)).toContain(i18n.t('receive.belowMin', { min: '20 USDC' }))
   })
 
-  // Urdu opens this line with the network's name, so the drawn one takes a mark that the shared one must not carry.
+  // Urdu opens this line with the network's name, so the drawn one takes marks that the shared one must not carry.
   test('in Urdu the line it hands to be shared opens with what is read', async () => {
     jest.mocked(sparkListReceiveRoutes).mockResolvedValue([TRON, HIGH_USDT])
     const onShareable = jest.fn()
@@ -809,7 +809,10 @@ describe('an amount carried to another route', () => {
       expect(text).toContain(quote().address)
       expect(text).not.toMatch(/[\u200E\u200F\u2066-\u2069]/)
       const spoken = tree.root.findAll(n => typeof n.props.label === 'string').map(n => n.props.label as string)
-      expect(spoken.some(label => label.startsWith(`\u200F${text.split('\n')[0]}`))).toBe(true)
+      // The drawn one also holds the amount to its unit.
+      const drawn = text.split('\n')[0]!.replace(/[\d.,]+\u00A0USDC/, amount => `\u2068${amount}\u2069`)
+      expect(drawn).toMatch(/\u2068/)
+      expect(spoken.some(label => label.startsWith(`\u200F${drawn}`))).toBe(true)
     } finally {
       await ReactTestRenderer.act(async () => {
         await i18n.changeLanguage('en-US')

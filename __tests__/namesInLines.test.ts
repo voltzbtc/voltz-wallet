@@ -1,7 +1,7 @@
 import i18n from 'i18next'
 import '../src/i18n'
 import { isDataLine } from '../src/i18n'
-import { asData, holdAmountsInLine, holdNamesInLine, openLineRTL, opensRTL, withoutIsolates } from '../src/i18n/direction'
+import { asData, holdAmountsInLine, holdPlacedInLine, openLineRTL, opensRTL, withoutIsolates } from '../src/i18n/direction'
 import { LANGUAGES, isRTL } from '../src/i18n/languages'
 import { brokenWord } from '../src/components/Text'
 import { newCharge } from '../src/wallet/merchant'
@@ -11,7 +11,7 @@ import { savedWalletName, walletEditChanged } from '../src/wallet/walletEdit'
 
 // A name in a line that reads right to left. A digit or a mark at its end takes the line's direction, so
 // `21@usevoltz.app` reads `usevoltz.app@21`, and the line holds it in a first strong isolate where it stands
-// (holdNamesInLine). What leaves the app carries no character nobody typed.
+// (holdPlacedInLine). What leaves the app carries no character nobody typed.
 
 const FSI = '\u2068'
 const PDI = '\u2069'
@@ -74,9 +74,13 @@ describe('N1, a drawn line keeps every name in one piece', () => {
     }
   })
 
-  test.each(READS_WHOLE)('`%s` reads whole as it is, and the line takes no isolate', name => {
+  // The figure these lines are filled with is held where the template gives it a unit, and only there.
+  test.each(READS_WHOLE)('`%s` reads whole as it is, and the line takes no isolate for it', name => {
     for (const line of drawnRTL.filter(({ template }) => without(template) === template)) {
-      expect(i18n.t(line.key, { ...valuesOf(line, name), lng: line.lng })).not.toMatch(/[\u2066-\u2069]/)
+      const said = i18n.t(line.key, { ...valuesOf(line, name), lng: line.lng })
+      const amounts = count(line.template, '}}\u00A0sats')
+      expect([line.lng, line.key, count(said, held('21\u00A0sats'))]).toEqual([line.lng, line.key, amounts])
+      expect(said.replaceAll(held('21\u00A0sats'), '')).not.toMatch(/[\u2066-\u2069]/)
     }
   })
 
@@ -89,13 +93,13 @@ describe('N1, a drawn line keeps every name in one piece', () => {
   })
 
   test('the name is found by its place, not by its letters', () => {
-    expect(holdNamesInLine('שלום. (.)', 'שלום. ({{name}})', { name: '.' })).toBe(`שלום. (${held('.')})`)
+    expect(holdPlacedInLine('שלום. (.)', 'שלום. ({{name}})', { name: '.' })).toBe(`שלום. (${held('.')})`)
   })
 
   test('a value that is no text, and a line that is not the template filled, pass untouched', () => {
-    expect(holdNamesInLine('שלום 21', 'שלום {{name}}', { name: 21 })).toBe('שלום 21')
-    expect(holdNamesInLine('שלום {{name}}', 'שלום {{name}}', { name: undefined })).toBe('שלום {{name}}')
-    expect(holdNamesInLine('אחר 21 Club', 'שלום {{name}}', { name: '21 Club' })).toBe('אחר 21 Club')
+    expect(holdPlacedInLine('שלום 21', 'שלום {{name}}', { name: 21 })).toBe('שלום 21')
+    expect(holdPlacedInLine('שלום {{name}}', 'שלום {{name}}', { name: undefined })).toBe('שלום {{name}}')
+    expect(holdPlacedInLine('אחר 21 Club', 'שלום {{name}}', { name: '21 Club' })).toBe('אחר 21 Club')
   })
 })
 

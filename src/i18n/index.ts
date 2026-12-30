@@ -3,7 +3,7 @@ import { AppState } from 'react-native'
 import { initReactI18next } from 'react-i18next'
 import * as RNLocalize from 'react-native-localize'
 import { setLocalCurrency, setNumberLanguage } from '../wallet/fiat'
-import { holdAmountsInLine, holdMoneyPlaceholder, holdNamesInLine, LEAVES_AS_DATA, openLineRTL } from './direction'
+import { holdAmountsInLine, holdMoneyPlaceholder, holdPlacedInLine, LEAVES_AS_DATA, openLineRTL } from './direction'
 import { isRTL } from './languages'
 import { installPluralRules } from './pluralRules'
 
@@ -118,9 +118,9 @@ const DATA_LINES: ReadonlySet<string> = new Set([
 export const isDataLine = (key: string): boolean => key.startsWith('push.') || DATA_LINES.has(key)
 
 // Runs on every line once its values are in, the one place where the template, the values and the line they
-// stand in are all known. The names are held first, since where they stand is read from the template, then the
-// line takes its direction, and the amounts are held by it (holdNamesInLine, openLineRTL and holdAmountsInLine in
-// direction.ts).
+// stand in are all known. The names and the amounts in sats or in a token are held first, since where they stand is
+// read from the template, then the line takes its direction, and the amounts of a currency are held by it
+// (holdPlacedInLine, openLineRTL and holdAmountsInLine in direction.ts).
 const lineDirected: PostProcessorModule = {
   type: 'postProcessor',
   name: 'lineDirected',
@@ -133,7 +133,7 @@ const lineDirected: PostProcessorModule = {
       return line
     }
     const directed =
-      typeof template === 'string' ? openLineRTL(holdNamesInLine(line, template, options), template) : line
+      typeof template === 'string' ? openLineRTL(holdPlacedInLine(line, template, options), template) : line
     return holdAmountsInLine(directed, options)
   },
 }
