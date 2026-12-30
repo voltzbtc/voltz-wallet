@@ -121,14 +121,41 @@ describe('what it states', () => {
 
   // Half of a phone on each line reads as no phone.
   test.each([
-    ['Rua das Laranjeiras, 21, (21) 92121-2121', '(21) 92121-2121'],
-    ['Mercearia Laranjeiras, loja 21 · (11) 2121-2121', '(11) 2121-2121'],
-    ['Friedrich-Wilhelm-Straße 21, 10117 Berlin, +49 30 2121212121', '+49 30 2121212121'],
-    ['רחוב דיזנגוף 121, תל אביב, 03 123 4567', '03 123 4567'],
-  ])('a phone in the shop’s line keeps to one line of the paper: %s', (shopLine, phone) => {
-    const lines = paperReceiptLayout({ ...VIEW, shopLine }).lines.filter(line => line.part === 'shopLine')
-    expect(lines).toHaveLength(2)
-    expect(lines.filter(line => line.text.includes(phone))).toHaveLength(1)
+    ['Rua das Laranjeiras, 21, (21) 92121-2121', ['(21) 92121-2121']],
+    ['Rua das Laranjeiras 21 (21) 92121-2121', ['(21) 92121-2121']],
+    ['Mercearia Laranjeiras, loja 21 · (11) 2121-2121', ['(11) 2121-2121']],
+    ['Friedrich-Wilhelm-Straße 21, 10117 Berlin, +49 30 2121212121', ['+49 30 2121212121']],
+    ['רחוב דיזנגוף 121, תל אביב, 03 123 4567', ['03 123 4567']],
+    ['(11) 2121-2121 / (11) 92121-2121', ['(11) 2121-2121', '(11) 92121-2121']],
+    ['(11) 92121-2121/(11) 92121-2122', ['(11) 92121-2121', '(11) 92121-2122']],
+    ['(212) 212-1212 / (212) 212-1213', ['(212) 212-1212', '(212) 212-1213']],
+    ['01 21 21 21 21 / 06 21 21 21 21', ['01 21 21 21 21', '06 21 21 21 21']],
+    ['טל 03 212 1212 / 052 212 1212 / 054 212 1212', ['03 212 1212', '052 212 1212', '054 212 1212']],
+  ])('each phone in the shop’s line is whole on one line of the paper: %s', (shopLine, phones) => {
+    const drawnLines = paperReceiptLayout({ ...VIEW, shopLine })
+      .lines.filter(line => line.part === 'shopLine')
+      .map(line => line.text)
+    expect(drawnLines).toHaveLength(2)
+    for (const phone of phones) {
+      expect(drawnLines.filter(text => text.includes(phone))).toHaveLength(1)
+    }
+    expect(drawnLines.every(text => text === text.trim() && !text.includes('\u00A0'))).toBe(true)
+  })
+
+  // Phones with only a space between them are joined as one, which fits at a smaller size.
+  test('a size at which the phones fit whole comes before one that breaks them', () => {
+    const shopLine = '03 212 1212 052 212 1212 054 212 1212'
+    const drawnLines = paperReceiptLayout({ ...VIEW, shopLine }).lines.filter(line => line.part === 'shopLine')
+    expect(textWidth(shopLine, font.size.xl)).toBeGreaterThan(INNER)
+    expect(drawnLines.map(line => line.text)).toEqual([shopLine])
+  })
+
+  test('a phone too wide for the paper at every size breaks between its groups', () => {
+    const shopLine = `(${'2'.repeat(12)}) ${'21'.repeat(9)} ${'12'.repeat(9)}`
+    const drawnLines = paperReceiptLayout({ ...VIEW, shopLine })
+      .lines.filter(line => line.part === 'shopLine')
+      .map(line => line.text)
+    expect(drawnLines.join(' ')).toBe(shopLine)
   })
 
   test('a shop’s line too wide for two lines at any size takes as many as it needs, whole', () => {

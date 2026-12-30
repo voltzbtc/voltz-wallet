@@ -173,25 +173,32 @@ const GROUPS = /\+?(?:\(\+?\d+\)|\d+)(?:[\s./-]*(?:\(\d+\)|\d+))*/g
 const OPENS_A_PHONE = /^[+(0]/
 const ONE_GROUP = /^\d+$/
 
-// `mark` applied to each number of the line that is written in groups. Groups with a space between them are one
-// number only where they open as a phone does, with a plus, a parenthesis or a zero, since a house number can
-// stand before a phone.
-function eachGroupedNumber(line: string, mark: (number: string) => string): string {
-  return line.replace(GROUPS, run =>
-    !ONE_GROUP.test(run) && (OPENS_A_PHONE.test(run) || !/\s/.test(run)) ? mark(run) : run,
-  )
-}
+// One phone, which opens with a country code, an area code in parentheses or a zero and ends where the next one
+// begins. The groups of a phone that opens with another digit cannot be told from a house number before a phone.
+const PHONE = /(?:\+\d{1,3}[\s.-]?(?:\(\d+\)[\s.-]?)?|\(\+?\d+\)[\s.-]?|0)\d+(?:[\s.-]\d+)*/
+const EACH_PHONE = new RegExp(`(^|\\D)(${PHONE.source})`, 'g')
+const EACH_NUMBER = new RegExp(`(^|\\D)(${PHONE.source}|\\d+(?:[./-]\\d+)+)`, 'g')
 
-// A line the person typed with the spaces inside each number made unbreakable, so a phone keeps to one line of
-// the paper.
-export function joinNumbers(line: string): string {
-  return eachGroupedNumber(line, number => number.replace(/\s+/g, '\u00A0'))
-}
+const holdLTR = (text: string): string => `${LTR_ISOLATE}${text}${POP_ISOLATE}`
 
 // A right-to-left line the person typed, with each number written in groups held left to right. The algorithm lays
 // the groups out from the last to the first, so `03 123 4567` reads `4567 123 03`, which is no phone or another
-// one. Arabic-Indic digits stay as typed, since their groups run right to left inside an isolate too. Only for
-// what is drawn, as holdName.
+// one. A run of groups that opens as a phone does, or has no space, is held whole. Any other can be a house number
+// and a phone, so each number in it is held apart. Arabic-Indic digits stay as typed, since their groups run right
+// to left inside an isolate too. Only for what is drawn, as holdName.
 export function holdNumbers(line: string): string {
-  return eachGroupedNumber(line, number => `${LTR_ISOLATE}${number}${POP_ISOLATE}`)
+  return line.replace(GROUPS, run => {
+    if (ONE_GROUP.test(run)) {
+      return run
+    }
+    return OPENS_A_PHONE.test(run) || !/\s/.test(run)
+      ? holdLTR(run)
+      : run.replace(EACH_NUMBER, (_, before: string, number: string) => before + holdLTR(number))
+  })
+}
+
+// A line the person typed with the spaces inside each phone made unbreakable, for what is wrapped before it is
+// drawn.
+export function joinPhones(line: string): string {
+  return line.replace(EACH_PHONE, (_, before: string, phone: string) => before + phone.replace(/\s/g, '\u00A0'))
 }

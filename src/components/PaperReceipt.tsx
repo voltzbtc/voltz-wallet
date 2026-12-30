@@ -1,7 +1,7 @@
 import React, { forwardRef } from 'react'
 import { I18nManager } from 'react-native'
 import Svg, { G, Path, Rect } from 'react-native-svg'
-import { holdNumbers, joinNumbers, opensRTL } from '../i18n/direction'
+import { holdNumbers, joinPhones, opensRTL } from '../i18n/direction'
 import { lettersOf } from '../i18n/letters'
 import { font, palettes, rhythm, space } from '../theme'
 import { cardQrPath, exportSizeFor, qrModuleCount } from '../wallet/addressCard'
@@ -115,6 +115,28 @@ function wrapWithin(text: string, own: number, most: number): Wrapped {
   return tries.find(({ lines }) => lines.length <= most) ?? fewestLines(tries)
 }
 
+// A word cut after each slash, which can stand between two phones with no space, and a phone cut after each of its
+// groups.
+const slashPieces = (word: string): string[] => word.match(/[^/]*\/|[^/]+/g) ?? [word]
+const groupPieces = (phone: string): string[] => phone.match(/[^\u00A0]*\u00A0|[^\u00A0]+/g) ?? [phone]
+
+// The shop's line in no more than two lines, each phone whole on one of them. A size at which every phone fits
+// comes before one that breaks a phone, and a phone too wide at every size breaks between its groups.
+function wrapShopLine(text: string): Wrapped {
+  const joined = joinPhones(text)
+  const tries: Wrapped[] = []
+  for (let size = PARTS.shopLine.size; size >= LINE_MIN; size -= 1) {
+    const pieces = (word: string): string[] =>
+      slashPieces(word).flatMap(piece => (fits(piece, size) ? [piece] : groupPieces(piece)))
+    tries.push({ lines: wrap(joined, size, pieces), size })
+  }
+  const phones = joined.split(' ').flatMap(slashPieces).filter(piece => piece.includes('\u00A0'))
+  const whole = tries.filter(({ size }) => phones.every(phone => fits(phone, size)))
+  const from = whole.length > 0 ? whole : tries
+  const { lines, size } = from.find(tried => tried.lines.length <= 2) ?? fewestLines(from)
+  return { lines: lines.map(line => line.replaceAll('\u00A0', ' ').trim()), size }
+}
+
 // The least size of a row's value, that of the identifiers, so no value is smaller than the rest of the paper.
 const VALUE_MIN = PARTS.id.size
 
@@ -162,8 +184,7 @@ export function paperReceiptLayout(view: ReceiptCardView) {
     head('shop', wrap(view.shop, PARTS.shop.size))
   }
   if (view.shopLine) {
-    const { lines: joined, size } = wrapWithin(joinNumbers(view.shopLine), PARTS.shopLine.size, 2)
-    const texts = joined.map(line => line.replaceAll('\u00A0', ' '))
+    const { lines: texts, size } = wrapShopLine(view.shopLine)
     const held = opensRTL(view.shopLine) ? texts.map(holdNumbers) : texts
     head('shopLine', held, size, view.shop ? PAPER_GAPS.shopToLine : PAPER_GAPS.headLine)
   }
