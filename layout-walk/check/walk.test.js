@@ -72,6 +72,9 @@ async function open(name, lang, platform) {
     delete globalThis[own]
   }
   require('react-native/Libraries/Core/setUpXHR')
+  // Jest reads every global when it resets the modules, and this one asks for a native module as it is read. No
+  // screen reads a file.
+  delete globalThis.FileReader
   require('../standin/network')
   const Root = require('../standin/Root').default
   let tree
