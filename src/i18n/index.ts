@@ -3,7 +3,7 @@ import { AppState } from 'react-native'
 import { initReactI18next } from 'react-i18next'
 import * as RNLocalize from 'react-native-localize'
 import { setLocalCurrency, setNumberLanguage } from '../wallet/fiat'
-import { holdAmountsInLine, holdMoneyPlaceholder } from './direction'
+import { holdAmountsInLine, holdMoneyPlaceholder, openLineRTL } from './direction'
 import { isRTL } from './languages'
 import { installPluralRules } from './pluralRules'
 
@@ -88,23 +88,44 @@ const moneyHeld: FormatterModule = {
     holdMoneyPlaceholder(value, options?.interpolationkey, lng !== undefined && isRTL(lng)) as string,
 }
 
-// Runs on every line once its values are in, the one place where an amount and the line it stands in are
-// both known (holdAmountsInLine in direction.ts).
-const amountsHeld: PostProcessorModule = {
+// Lines that leave as data rather than as text to read, which take no invisible mark. The wording of a push
+// (`push.*`) is part of the statement the device signs for the gateway, and these are cells of the history's CSV.
+const CSV_CELLS: ReadonlySet<string> = new Set([
+  'history.export.quotedOutgoing',
+  'history.export.unknownOutgoing',
+  'history.export.conversionInPayment',
+  'history.export.refundOfSend',
+  'history.export.refundedSend',
+  'history.export.notReturned',
+])
+const isData = (key: string): boolean => key.startsWith('push.') || CSV_CELLS.has(key)
+
+// Runs on every line once its values are in, the one place where the template, the amounts and the line they
+// stand in are all known. The line takes its direction first, since the amounts are held by it (openLineRTL
+// and holdAmountsInLine in direction.ts).
+const lineDirected: PostProcessorModule = {
   type: 'postProcessor',
-  name: 'amountsHeld',
-  process: (line, _key, options) =>
-    options.lng !== undefined && isRTL(options.lng) ? holdAmountsInLine(line, options) : line,
+  name: 'lineDirected',
+  process: (line, _key, options) => {
+    if (options.lng === undefined || !isRTL(options.lng)) {
+      return line
+    }
+    const { res: template, usedKey } = options.i18nResolved as { res?: unknown; usedKey: string }
+    const opened = typeof template === 'string' && !isData(usedKey) ? openLineRTL(line, template) : line
+    return holdAmountsInLine(opened, options)
+  },
 }
 
-i18n.use(initReactI18next).use(moneyHeld).use(amountsHeld).init({
+i18n.use(initReactI18next).use(moneyHeld).use(lineDirected).init({
   resources,
   // English both for a device no bundled locale matches and for a key a locale lacks, since it is
   // readable to more people.
   lng: best?.languageTag ?? 'en-US',
   fallbackLng: 'en-US',
   interpolation: { escapeValue: false, alwaysFormat: true },
-  postProcess: amountsHeld.name,
+  postProcess: lineDirected.name,
+  // Hands the post processor the template and the key a line came from.
+  postProcessPassResolved: true,
 })
 
 export default i18n

@@ -1,6 +1,8 @@
+import fs from 'fs'
+import path from 'path'
 import i18n from 'i18next'
 import '../src/i18n'
-import { holdAmountsInLine, holdDirection, holdNumbers, joinPhones, opensRTL } from '../src/i18n/direction'
+import { holdAmountsInLine, holdDirection, holdNumbers, joinPhones, openLineRTL, opensRTL } from '../src/i18n/direction'
 import { LANGUAGES, isRTL } from '../src/i18n/languages'
 import ar from '../src/i18n/locales/ar.json'
 import he from '../src/i18n/locales/he.json'
@@ -63,11 +65,13 @@ describe.each(['ar', 'he', 'ur'])('in %s', language => {
     expect(i18n.t('home.sats', { amount })).not.toMatch(ISOLATES)
   })
 
-  // These leave the app through Share and mail, where an invisible isolate breaks a paste.
+  // These leave the app through Share and mail, where an invisible isolate or mark breaks a paste.
   test('a value that is not money is never touched', () => {
-    expect(i18n.t('useDomain.stepLine', { label: 'TXT', value: 'v=spf1 -all' })).not.toMatch(ISOLATES)
-    expect(i18n.t('withdrawal.receiptRef', { ref: 'ref-1a2b' })).not.toMatch(ISOLATES)
-    expect(i18n.t('recover.mailBody', { pubkey: '02ab12cd', reference: 'ref-9' })).not.toMatch(ISOLATES)
+    const unseen = /[\u200F\u2066-\u2069]/
+    expect(i18n.t('useDomain.stepLine', { label: 'TXT', value: 'v=spf1 -all' })).not.toMatch(unseen)
+    expect(i18n.t('withdrawal.receiptRef', { ref: 'ref-1a2b' })).not.toMatch(unseen)
+    expect(i18n.t('recover.mailBody', { pubkey: '02ab12cd', reference: 'ref-9' })).not.toMatch(unseen)
+    expect(i18n.t('recover.mailSubject')).not.toMatch(unseen)
   })
 })
 
@@ -84,6 +88,15 @@ const COINS = [
   { id: 'AMD', symbol: 'դր.', fractionSize: 2 },
 ]
 
+// The lines of a locale file by their keys.
+function linesOf(file: object, prefix = ''): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(file).flatMap(([key, value]) =>
+      typeof value === 'string' ? [[prefix + key, value]] : Object.entries(linesOf(value, `${prefix}${key}.`)),
+    ),
+  )
+}
+
 async function speak(language: string): Promise<void> {
   await i18n.changeLanguage(language)
   configureFiatFormats(COINS as Parameters<typeof configureFiatFormats>[0], language)
@@ -93,24 +106,25 @@ async function speak(language: string): Promise<void> {
 // direction each platform gives the paragraph (docs/i18n.md). The balance reads `US$ 48,628.89`, and the
 // line below it has to agree.
 describe('an amount in a line that runs the other way', () => {
-  test.each(['ar', 'he'])('in %s a line that opens with Latin letters holds it whole', async language => {
+  test.each(['ar', 'he'])('in %s a line with no letter of the language holds it whole', async language => {
     await speak(language)
     for (const currency of ['USD', 'BRL', 'EUR', 'JPY', 'CHF', 'SAR']) {
       const price = formatFiat(48_628.89, currency)
       expect(i18n.t('home.priceOfOneBitcoin', { price })).toBe(`1\u00A0BTC = ${wholeRTL(holdDirection(price))}`)
       const amount = `${formatSats(1234)} sats`
       expect(i18n.t('notice.withFiat', { amount, fiat: price })).toBe(`${amount} (≈ ${wholeRTL(holdDirection(price))})`)
-      expect(i18n.t('street.bioOffFace', { limit: price })).toContain(wholeRTL(holdDirection(price)))
     }
   })
 
-  // The line reads right to left in the locale file, and left to right once a Latin name opens it.
-  test.each(['ar', 'he'])('in %s the line is judged with its values in', async language => {
+  // The amount is held by the direction the line takes, so it stands as it does after a name of the language.
+  test.each(['ar', 'he'])('in %s a sentence that a Latin name opens holds its amount as any other does', async language => {
     await speak(language)
-    const price = formatFiat(21, 'USD')
-    const sold = (name: string) => i18n.t('store.namePrice', { name, price })
-    expect(sold('alice@usevoltz.app')).toContain(wholeRTL(holdDirection(price)))
-    expect(sold(language === 'ar' ? 'اسم' : 'שם')).not.toMatch(/\u2067/)
+    const native = language === 'ar' ? 'اسم' : 'שם'
+    for (const currency of ['USD', 'EUR', 'CHF', 'SAR']) {
+      const sold = (name: string) => i18n.t('store.namePrice', { name, price: formatFiat(21, currency) })
+      expect(sold('alice@usevoltz.app')).toBe(RLM + sold(native).replace(native, 'alice@usevoltz.app'))
+    }
+    expect(i18n.t('store.namePrice', { name: 'Alice', price: formatFiat(21, 'USD') })).not.toMatch(/\u2067/)
   })
 
   // Every line of the locale files, so one added later is covered. The other values are sats.
@@ -118,24 +132,19 @@ describe('an amount in a line that runs the other way', () => {
     ['ar', ar],
     ['he', he],
     ['ur', ur],
-  ])('in %s no line that opens with Latin letters leaves an amount loose', async (language, file) => {
+  ])('in %s no line that reads left to right leaves an amount loose', async (language, file) => {
     await speak(language)
-    const keys: string[] = []
-    const collect = (node: object, path: string): void =>
-      Object.entries(node).forEach(([key, value]) =>
-        typeof value === 'string' ? keys.push(`${path}${key}`) : collect(value, `${path}${key}.`),
-      )
-    collect(file, '')
+    const keys = Object.keys(linesOf(file))
     const price = formatFiat(48_628.89, 'EUR')
     let turned = 0
     for (const key of keys) {
-      const line = i18n.t(key, { price, limit: price, sent: price, fiat: price, amount: formatSats(1234), name: 'Alice' })
+      const line = i18n.t(key, { price, limit: price, sent: price, fiat: price, amount: `${formatSats(1234)} sats`, name: 'Alice' })
       if (line.includes(price) && (language === 'ur' ? /[\u0600-\u06FF]/.test(line) : !opensRTL(line))) {
         turned += 1
         expect([key, line]).toEqual([key, expect.stringContaining(language === 'ur' ? wholeLTR(price) : wholeRTL(price))])
       }
     }
-    expect(turned).toBeGreaterThanOrEqual(3)
+    expect(turned).toBeGreaterThanOrEqual(language === 'ur' ? 3 : 2)
   })
 
   // After an Arabic letter the digits do not take the sign with them, and a loose `€12.50` reads `12.50€`.
@@ -228,6 +237,108 @@ test.each(LANGUAGES.map(language => language.code).filter(code => !isRTL(code)))
     }
   },
 )
+
+const NATIVE_LETTER = /(?=\p{L})[\u0590-\u08FF]/u
+const MONEY = ['amount', 'price', 'min', 'max', 'fee', 'sats', 'change', 'fiat', 'limit', 'limitNow', 'sent']
+const isPush = (key: string) => key.startsWith('push.')
+const CSV_CELL = /^history\.export\.(quotedOutgoing|unknownOutgoing|conversionInPayment|refundOfSend|refundedSend|notReturned)$/
+
+// Each line of a file with its placeholders filled every way: a name in Latin letters, one in the language's own
+// and a number, each beside money that reads one way, the other and by a word.
+function everyFilled(file: object): { key: string; template: string; values: Record<string, string> }[] {
+  const names = ['Alice', 'سارة', 'דנה', '21']
+  const money = [...['USD', 'EUR', 'CHF', 'SAR'].map(currency => formatFiat(48_628.89, currency)), `${formatSats(1234)} sats`]
+  return Object.entries(linesOf(file)).flatMap(([key, template]) => {
+    const asked = [...template.matchAll(/\{\{(\w+)\}\}/g)].map(match => match[1]!)
+    return (asked.length > 0 ? names : ['']).flatMap(name =>
+      (asked.some(placeholder => MONEY.includes(placeholder)) ? money : ['']).map(amount => ({
+        key,
+        template,
+        values: Object.fromEntries(asked.map(placeholder => [placeholder, MONEY.includes(placeholder) ? amount : name])),
+      })),
+    )
+  })
+}
+
+// A phone gives a paragraph the direction of its first strong letter, so a sentence that opens with a Latin word
+// or value would have its pieces and its lines the wrong way round.
+describe('a line of a right-to-left language', () => {
+  const FILES: [string, object][] = [
+    ['ar', ar],
+    ['he', he],
+    ['ur', ur],
+  ]
+
+  test.each(FILES)('in %s opens right to left when it has a letter of its own, and is as it was otherwise', async (language, file) => {
+    await speak(language)
+    const wrong: unknown[] = []
+    const opened = new Set<string>()
+    for (const { key, template, values } of everyFilled(file)) {
+      const line = i18n.t(key, values)
+      const loose = i18n.t(key, { ...values, applyPostProcessor: false })
+      const own = NATIVE_LETTER.test(template) && !isPush(key) && !CSV_CELL.test(key)
+      const turned = own && !opensRTL(loose)
+      if (line !== holdAmountsInLine(turned ? RLM + loose : loose, values)) {
+        wrong.push([key, line])
+      }
+      // Each paragraph takes a direction of its own.
+      if (own && !line.split('\n').every(paragraph => paragraph === '' || opensRTL(paragraph))) {
+        wrong.push([key, line])
+      }
+      if (turned) {
+        opened.add(key)
+      }
+    }
+    expect(wrong).toEqual([])
+    expect(opened.size).toBeGreaterThan(50)
+  })
+
+  // The letters and marks are the value's, or stand for no letter, and the line is laid out as it was.
+  test('stays as it is when the letters are those of its values', async () => {
+    await speak('ur')
+    const riyals = formatFiat(21, 'SAR')
+    expect(i18n.t('home.priceOfOneBitcoin', { price: riyals })).toBe(`1\u00A0BTC = ${wholeRTL(riyals)}`)
+    expect(i18n.t('decoy.walletWithId', { name: 'Voltz سارة', id: 'ab12' })).toBe('Voltz سارة (ab12)')
+    // Its comma is an Arabic one.
+    expect(i18n.t('common.twoLabels', { first: 'Alice', second: 'سارة' })).toBe('Alice، سارة')
+    await speak('he')
+    expect(i18n.t('home.priceOfOneBitcoin', { price: formatFiat(21, 'EUR') })).toMatch(/^1/)
+  })
+
+  test('is judged by what stands outside its isolates', () => {
+    expect(openLineRTL('\u2068דנה\u2069 Voltz', '\u2068דנה\u2069 Voltz')).toBe('\u2068דנה\u2069 Voltz')
+    expect(openLineRTL('\u2068Alice\u2069 Voltz שלום', '\u2068{{name}}\u2069 Voltz שלום')).toBe(`${RLM}\u2068Alice\u2069 Voltz שלום`)
+  })
+
+  // The wording of a push is signed for the gateway, whatever language the app is in.
+  test.each(FILES)('in %s carries no mark in the wording of a push', (language, file) => {
+    const push = Object.entries(linesOf(file)).filter(([key]) => isPush(key))
+    expect(push.length).toBeGreaterThan(20)
+    for (const [key, template] of push) {
+      expect([key, i18n.t(key, { lng: language })]).toEqual([key, template])
+    }
+  })
+
+  // Read from the call that writes the file, so a cell added to it is covered.
+  test.each(FILES)('in %s carries no mark in a cell of the CSV', async language => {
+    await speak(language)
+    const sheet = fs.readFileSync(path.join(__dirname, '..', 'src', 'components', 'HistoryExportSheet.tsx'), 'utf8')
+    const cells = [...sheet.split('historyCsv(rows, {')[1]!.split('})\n')[0]!.matchAll(/t\('([\w.]+)'/g)].map(match => match[1]!)
+    expect(cells.length).toBeGreaterThanOrEqual(6)
+    for (const key of cells) {
+      expect([key, i18n.t(key, { chain: 'Polygon' })]).toEqual([key, expect.not.stringMatching(/[\u200F\u2066-\u2069]/)])
+    }
+  })
+})
+
+test.each(LANGUAGES.map(language => language.code).filter(code => !isRTL(code)))('in %s every line is as written', async language => {
+  await speak(language)
+  const file = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'src', 'i18n', 'locales', `${language}.json`), 'utf8'))
+  const changed = everyFilled(file).filter(
+    ({ key, template, values }) => i18n.t(key, values) !== template.replace(/\{\{(\w+)\}\}/g, (_, name: string) => values[name]!),
+  )
+  expect(changed).toEqual([])
+})
 
 // Loose, the last group comes first in a right-to-left line, on CoreText.
 describe('a number in groups, in a line the person typed', () => {
