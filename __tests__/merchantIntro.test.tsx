@@ -4,6 +4,7 @@ import { Platform, StyleSheet, Text, TextInput } from 'react-native'
 import RNFS from 'react-native-fs'
 import i18n from '../src/i18n'
 import { MerchantIntroScreen } from '../src/screens/MerchantIntroScreen'
+import { Card } from '../src/components/Card'
 import { ErrorBox } from '../src/components/ErrorBox'
 import { Field } from '../src/components/Field'
 import { MenuRow } from '../src/components/MenuRow'
@@ -17,12 +18,14 @@ import { onChargeModeChanged, readChargeMode } from '../src/wallet/merchantMode'
 import { canPickPrinter, counterHasReceipts, pickPrinter } from '../src/wallet/receiptOut'
 import * as settings from '../src/wallet/settings'
 
+const mockNavigate = jest.fn()
 // `mockFocus.again()` stands for the screen gaining focus once more.
 const mockFocus = { again: () => undefined as void }
 jest.mock('@react-navigation/native', () => {
   const react = require('react')
   return {
     ...jest.requireActual('@react-navigation/native'),
+    useNavigation: () => ({ navigate: mockNavigate }),
     useFocusEffect: (effect: () => void | (() => void)) => {
       const [focus, setFocus] = react.useState(0)
       mockFocus.again = () => setFocus((n: number) => n + 1)
@@ -75,6 +78,7 @@ afterAll(async () => {
 })
 
 beforeEach(async () => {
+  mockNavigate.mockClear()
   ;(RNFS as unknown as { __reset: () => void }).__reset()
   jest.mocked(exitHoldOnSigner).mockResolvedValue('none')
   await RNFS.writeFile(
@@ -178,6 +182,38 @@ test('a start refused on an unread plan says it could not check, not that an exi
   expect(text()).toContain(i18n.t('merchant.exitUnknown'))
   expect(text()).not.toContain(i18n.t('merchant.exitHeld'))
   expect(await readChargeMode()).toEqual({ kind: 'off' })
+})
+
+// The way in for the owner, before the phone is handed over. It reads alone, so nothing on this screen holds it back.
+describe('the row that checks a receipt', () => {
+  const row = () => tree!.root.findAllByType(MenuRow).find(node => node.props.label === i18n.t('receiptCheck.row'))!
+
+  test.each([true, false])('is first under the Receipts label with a receipt at the counter %s, in a card of its own', async has => {
+    jest.mocked(counterHasReceipts).mockReturnValue(has)
+    try {
+      await mount()
+      const [first, settingsCard, ...more] = tree!.root
+        .findAllByType(Card)
+        .slice(1)
+        .map(card => card.findAllByType(MenuRow).map(node => node.props.label))
+      expect(first).toEqual([i18n.t('receiptCheck.row')])
+      expect(settingsCard !== undefined).toBe(has)
+      expect(more).toHaveLength(0)
+      const shown = text()
+      expect(shown.indexOf(i18n.t('receiptCheck.row'))).toBe(shown.indexOf(i18n.t('merchant.receipts')) + 1)
+      expect(row().props).toMatchObject({ icon: 'scan', divider: false })
+    } finally {
+      jest.mocked(counterHasReceipts).mockReturnValue(true)
+    }
+  })
+
+  test.each(['none', 'exit', 'unread'] as const)('opens the camera for a receipt alone, with the exit read as %s', async hold => {
+    jest.mocked(exitHoldOnSigner).mockResolvedValue(hold)
+    await mount()
+    await ReactTestRenderer.act(async () => row().props.onPress())
+    expect(mockNavigate.mock.calls).toEqual([['Scan', { mode: 'receipt' }]])
+    expect(await readChargeMode()).toEqual({ kind: 'off' })
+  })
 })
 
 // The one place the owner says what a receipt at the counter may do, before the phone is handed over.
@@ -304,7 +340,7 @@ describe('the Receipts card', () => {
     try {
       await mount()
       expect(tree!.root.findByType(Screen).props.keyboard).toBe(false)
-      expect(text()).not.toContain(i18n.t('merchant.receipts'))
+      expect(text()).not.toContain(i18n.t('merchant.phoneScreens'))
       expect(tree!.root.findAllByType(Field)).toHaveLength(0)
       expect(tree!.root.findAllByType(Toggle)).toHaveLength(0)
       await ReactTestRenderer.act(async () => {
@@ -516,8 +552,8 @@ describe('the Receipts card', () => {
     test('is not there on a phone that prints through its print screen alone', async () => {
       jest.mocked(canPickPrinter).mockReturnValue(false)
       await mount()
-      expect(text()).toContain(i18n.t('merchant.receipts'))
-      expect(tree!.root.findAllByType(MenuRow)).toHaveLength(0)
+      expect(text()).toContain(i18n.t('merchant.phoneScreens'))
+      expect(tree!.root.findAllByType(MenuRow).map(node => node.props.label)).toEqual([i18n.t('receiptCheck.row')])
     })
 
     test('is chosen from the list, named, kept for this wallet and removed', async () => {
