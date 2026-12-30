@@ -1,0 +1,465 @@
+{
+ "note": "One entry per photo. `boot` and the rest of the state are written by standin/seed.js, `receipt` names what the wallet answers (standin/receipts.js), `street` turns street protection on with that limit on a phone whose face unlock is off, `domain` puts the wallet on a domain whose year is ending, `open` the route the walk opens. A driver then takes `steps`: await words, tap words, bring words into sight, scroll. `expect` has to be on screen for the photo to count, `exactly` as a whole label, `also` only where the window is not a low one, and `absent` nowhere on it.",
+ "screens": [
+  {
+   "name": "reading-pt-BR-dark",
+   "boot": "app",
+   "lang": "pt-BR",
+   "theme": "dark",
+   "currency": "BRL",
+   "receipt": "reading",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [],
+   "exactly": [
+    {
+     "key": "receiptCheck.screenTitle"
+    }
+   ],
+   "absent": [
+    {
+     "key": "receiptCheck.other"
+    },
+    {
+     "key": "receiptCheck.cannotTell"
+    }
+   ]
+  },
+  {
+   "name": "received-pt-BR-dark",
+   "boot": "app",
+   "lang": "pt-BR",
+   "theme": "dark",
+   "currency": "BRL",
+   "receipt": "received",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.received"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.compare"
+    },
+    {
+     "text": "Loja"
+    },
+    {
+     "key": "receiptCheck.view"
+    }
+   ],
+   "absent": [
+    {
+     "key": "receiptCheck.noAmount"
+    }
+   ]
+  },
+  {
+   "name": "other-amount-pt-BR-dark",
+   "boot": "app",
+   "lang": "pt-BR",
+   "theme": "dark",
+   "currency": "BRL",
+   "receipt": "other-amount",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "expect": [
+    {
+     "key": "receiptCheck.otherAmount"
+    }
+   ],
+   "also": [
+    {
+     "key": "receiptCheck.otherAmountWarning"
+    },
+    {
+     "text": "Loja"
+    },
+    {
+     "key": "receiptCheck.view"
+    }
+   ],
+   "absent": []
+  },
+  {
+   "name": "other-amount-pt-BR-dark-end",
+   "boot": "app",
+   "lang": "pt-BR",
+   "theme": "dark",
+   "currency": "BRL",
+   "receipt": "other-amount",
+   "open": {
+    "route": "ReceiptCheck"
+   },
+   "steps": [
+    {
+     "await": {
+      "key": "receiptCheck.otherAmount"
+     }
+    },
+    {
+     "scroll": "down",
+     "times": 4
+    }
+   ],
+   "expect": [
+    {
+     "key": "receiptCheck.otherAmountWarning"
+    }
+   ]
+  },
+  {
+   "name": "street-off-ur-dark",
+   "boot": "app",
+   "lang": "ur",
+   "theme": "dark",
+   "currency": "USD",
+   "street": 210,
+   "platforms": [
+    "ios"
+   ],
+   "open": {
+    "route": "StreetProtection"
+   },
+   "expect": [
+    {
+     "key": "street.bioOffFace"
+    }
+   ]
+  },
+  {
+   "name": "street-biometrics-off-ur-dark",
+   "boot": "app",
+   "lang": "ur",
+   "theme": "dark",
+   "currency": "USD",
+   "street": 210,
+   "platforms": [
+    "android"
+   ],
+   "open": {
+    "route": "StreetProtection"
+   },
+   "expect": [
+    {
+     "key": "street.bioOffBiometric"
+    }
+   ]
+  },
+  {
+   "name": "domain-ending-ur-dark",
+   "boot": "app",
+   "lang": "ur",
+   "theme": "dark",
+   "currency": "USD",
+   "domain": "ending",
+   "open": {
+    "route": "LnAddress"
+   },
+   "expect": [
+    {
+     "key": "domain.noticeEndingBody"
+    }
+   ]
+  },
+  {
+   "name": "data-deletion-ur-dark",
+   "boot": "app",
+   "lang": "ur",
+   "theme": "dark",
+   "currency": "USD",
+   "domain": "ending",
+   "open": {
+    "route": "DeleteData"
+   },
+   "expect": [
+    {
+     "key": "deleteData.domain_one"
+    },
+    {
+     "key": "deleteData.owedUnchecked"
+    }
+   ]
+  },
+  {
+   "name": "receive-bitcoin-ur-dark",
+   "boot": "app",
+   "lang": "ur",
+   "theme": "dark",
+   "currency": "USD",
+   "open": {
+    "route": "Receive"
+   },
+   "steps": [
+    {
+     "await": {
+      "text": "twentyone@example.com"
+     }
+    },
+    {
+     "tap": {
+      "key": "receive.moreOptions"
+     }
+    },
+    {
+     "tap": {
+      "key": "receive.optionBitcoin"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "key": "receive.hintBitcoin"
+    }
+   ]
+  },
+  {
+   "name": "street-off-he-dark",
+   "boot": "app",
+   "lang": "he",
+   "theme": "dark",
+   "currency": "ILS",
+   "street": 2100,
+   "platforms": [
+    "ios"
+   ],
+   "open": {
+    "route": "StreetProtection"
+   },
+   "expect": [
+    {
+     "key": "street.bioOffFace"
+    }
+   ]
+  },
+  {
+   "name": "gift-cards-he-dark",
+   "boot": "app",
+   "lang": "he",
+   "theme": "dark",
+   "currency": "ILS",
+   "platforms": [
+    "android"
+   ],
+   "open": {
+    "drawer": true
+   },
+   "steps": [
+    {
+     "tap": {
+      "key": "gifts.row"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "key": "gifts.body"
+    }
+   ]
+  },
+  {
+   "name": "domain-ending-he-dark",
+   "boot": "app",
+   "lang": "he",
+   "theme": "dark",
+   "currency": "ILS",
+   "domain": "ending",
+   "open": {
+    "route": "LnAddress"
+   },
+   "expect": [
+    {
+     "key": "domain.noticeEndingBody"
+    }
+   ]
+  },
+  {
+   "name": "data-deletion-he-dark",
+   "boot": "app",
+   "lang": "he",
+   "theme": "dark",
+   "currency": "ILS",
+   "domain": "ending",
+   "open": {
+    "route": "DeleteData"
+   },
+   "expect": [
+    {
+     "key": "deleteData.domain_one"
+    },
+    {
+     "key": "deleteData.owedUnchecked"
+    }
+   ]
+  },
+  {
+   "name": "login-done-he-dark",
+   "boot": "app",
+   "lang": "he",
+   "theme": "dark",
+   "currency": "ILS",
+   "open": {
+    "route": "Login",
+    "params": {
+     "destination": "keyauth://shop.example.com/login?tag=login&k1=0001020304050607080900010203040506070809000102030405060708090102&action=register"
+    }
+   },
+   "steps": [
+    {
+     "tap": {
+      "key": "login.actionRegister"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "key": "login.doneBody"
+    }
+   ]
+  },
+  {
+   "name": "street-off-ar-dark",
+   "boot": "app",
+   "lang": "ar",
+   "theme": "dark",
+   "currency": "SAR",
+   "street": 2100,
+   "platforms": [
+    "ios"
+   ],
+   "open": {
+    "route": "StreetProtection"
+   },
+   "expect": [
+    {
+     "key": "street.bioOffFace"
+    }
+   ]
+  },
+  {
+   "name": "gift-cards-ar-dark",
+   "boot": "app",
+   "lang": "ar",
+   "theme": "dark",
+   "currency": "SAR",
+   "platforms": [
+    "android"
+   ],
+   "open": {
+    "drawer": true
+   },
+   "steps": [
+    {
+     "tap": {
+      "key": "gifts.row"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "key": "gifts.body"
+    }
+   ]
+  },
+  {
+   "name": "domain-ending-ar-dark",
+   "boot": "app",
+   "lang": "ar",
+   "theme": "dark",
+   "currency": "SAR",
+   "domain": "ending",
+   "open": {
+    "route": "LnAddress"
+   },
+   "expect": [
+    {
+     "key": "domain.noticeEndingBody"
+    }
+   ]
+  },
+  {
+   "name": "data-deletion-ar-dark",
+   "boot": "app",
+   "lang": "ar",
+   "theme": "dark",
+   "currency": "SAR",
+   "domain": "ending",
+   "open": {
+    "route": "DeleteData"
+   },
+   "expect": [
+    {
+     "key": "deleteData.domain_one"
+    },
+    {
+     "key": "deleteData.owedUnchecked"
+    }
+   ]
+  },
+  {
+   "name": "charge-refused-zh-dark",
+   "boot": "charge",
+   "charge": "keypad",
+   "invoice": "fails",
+   "lang": "zh",
+   "theme": "dark",
+   "currency": "BRL",
+   "steps": [
+    {
+     "tap": {
+      "text": "2"
+     },
+     "seek": true
+    },
+    {
+     "tap": {
+      "text": "1"
+     },
+     "seek": true
+    },
+    {
+     "tap": {
+      "key": "merchant.charge"
+     },
+     "seek": true
+    }
+   ],
+   "expect": [
+    {
+     "key": "merchant.createFailed"
+    }
+   ]
+  }
+ ],
+ "leftOut": [
+  {
+   "name": "The other verdicts of a receipt",
+   "why": "their words and their order do not change, and the notice they share is in the other amount"
+  },
+  {
+   "name": "The refused charge on an iPhone",
+   "why": "what changed is a rounding to whole pixels at a density of 2.625, which no iPhone has"
+  },
+  {
+   "name": "The refused charge in Portuguese",
+   "why": "its sentence takes two lines in that window and comes down in size before and after, and the change is about one that fits in one line"
+  },
+  {
+   "name": "The street limit in Hebrew and Arabic on Android, and the gift cards on an iPhone",
+   "why": "Android names no face there, so the line opens with a word of the language, and the gift cards are on Android only"
+  },
+  {
+   "name": "The notice for adults only",
+   "why": "its screen leads to one with recovery words"
+  },
+  {
+   "name": "The end of the page after waiting and received",
+   "why": "their first views at each size are what a person sees change"
+  }
+ ]
+}
