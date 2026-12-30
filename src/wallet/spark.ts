@@ -3418,6 +3418,27 @@ export async function sparkReadPaymentOfHash(paymentId: string, hash: string): P
   return readForReceipt(async sdk => ownPaymentOf((await sdk.getPayment({ paymentId })).payment, hash))
 }
 
+/**
+ * Runs `onChange` at each Synced of the live connection and at each receive that succeeds on it, after either of
+ * which the record can hold a payment it lacked. Nothing of the event is handed on, since the record is what a
+ * receipt is judged by. Resolves to what stops it, and rejects with nothing connected.
+ */
+export async function sparkWatchReceipt(onChange: () => void): Promise<() => void> {
+  const connection = requireConnection()
+  let stopped = false
+  const off = await sparkAddEventListener(event => {
+    const received =
+      event.tag === SdkEvent_Tags.PaymentSucceeded && event.inner.payment.paymentType === PaymentType.Receive
+    if ((received || event.tag === SdkEvent_Tags.Synced) && !stopped && live === connection) {
+      onChange()
+    }
+  })
+  return () => {
+    stopped = true
+    off()
+  }
+}
+
 // The wallet's own Spark address read for the app's use alone, never shown: a conversion's, whose spend
 // is held at its confirm.
 function ownReceive(method: 'spark'): Promise<SparkReceiveQuote> {

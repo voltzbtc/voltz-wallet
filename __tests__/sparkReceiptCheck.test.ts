@@ -4,6 +4,7 @@ import {
   ConversionStatus,
   PaymentStatus,
   PaymentType,
+  SdkEvent_Tags,
   SparkHtlcStatus,
   connect,
 } from '@breeztech/breez-sdk-spark-react-native'
@@ -17,6 +18,7 @@ import {
   sparkGetPayment,
   sparkReadPaymentOfHash,
   sparkReadReceiptInvoice,
+  sparkWatchReceipt,
 } from '../src/wallet/spark'
 import { getActiveWalletId } from '../src/wallet/walletRegistry'
 import { HASH, INVOICE, PREIMAGE } from './support/receiptProof'
@@ -374,5 +376,56 @@ describe('the reads and the verdict together', () => {
 
   test('say a receipt is of no payment of this wallet once both answered with nothing', async () => {
     expect(await check()).toEqual({ state: 'notHere' })
+  })
+})
+
+describe('the watch of a receipt that can still change', () => {
+  type Handler = { onEvent: (event: unknown) => unknown }
+  async function watching() {
+    const onChange = jest.fn()
+    sdk.addEventListener.mockClear()
+    const stop = await sparkWatchReceipt(onChange)
+    expect(sdk.addEventListener).toHaveBeenCalledTimes(1)
+    const [handler] = sdk.addEventListener.mock.calls[0] as [Handler]
+    return { onChange, stop, emit: (event: unknown) => handler.onEvent(event) }
+  }
+  const synced = { tag: SdkEvent_Tags.Synced }
+  const succeeded = (paymentType: PaymentType) => ({
+    tag: SdkEvent_Tags.PaymentSucceeded,
+    inner: { payment: receive({ paymentType }) },
+  })
+
+  test('hears every sync, not the first alone, and every receive that succeeds', async () => {
+    const { onChange, emit } = await watching()
+    await emit(synced)
+    await emit(synced)
+    await emit(succeeded(PaymentType.Receive))
+    expect(onChange.mock.calls).toEqual([[], [], []])
+  })
+
+  test('hears no send and nothing pending', async () => {
+    const { onChange, emit } = await watching()
+    await emit(succeeded(PaymentType.Send))
+    await emit({ ...succeeded(PaymentType.Receive), tag: SdkEvent_Tags.PaymentPending })
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
+  test('hears nothing once stopped', async () => {
+    const { onChange, stop, emit } = await watching()
+    stop()
+    await emit(synced)
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
+  test('hears nothing of a connection that was replaced', async () => {
+    const { onChange, emit } = await watching()
+    await disconnectSpark()
+    await emit(synced)
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
+  test('rejects with nothing connected', async () => {
+    await disconnectSpark()
+    await expect(sparkWatchReceipt(jest.fn())).rejects.toThrow()
   })
 })
