@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, join, relative } from 'node:path'
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
 import { AppState, BackHandler, DeviceEventEmitter, StyleSheet, Text } from 'react-native'
@@ -259,6 +261,29 @@ test('starting the mode takes the wallet down for the charge (I1)', async () => 
   await settle()
   expect(allText(tree)).toContain('CHARGE primary')
   expect(mockNav.live).toBe(0)
+})
+
+// The check of a receipt reads the history, so whoever holds the phone at the counter has no way to it. Its screen
+// and the camera are routes of the navigator, which the mode takes down, and the charge screen reaches neither.
+test('the counter has no way to the check of a receipt', () => {
+  const src = join(__dirname, '..', 'src')
+  const reachedFrom = (entry: string, seen = new Set<string>()): Set<string> => {
+    const file = ['', '.tsx', '.ts', '/index.ts'].map(end => join(src, entry) + end).find(path => /\.tsx?$/.test(path) && existsSync(path))
+    if (!file || seen.has(relative(src, file))) {
+      return seen
+    }
+    seen.add(relative(src, file))
+    for (const [, from] of readFileSync(file, 'utf8').matchAll(/^(?:import|export|\}) (?!type\b)[^'\n]*from '(\.[^']+)'/gm)) {
+      reachedFrom(relative(src, join(dirname(file), from!)), seen)
+    }
+    return seen
+  }
+  const checks = ['screens/ScanScreen.tsx', 'screens/ReceiptCheckScreen.tsx', 'hooks/useReceiptCheck.ts']
+  const navigator = reachedFrom('navigation/RootNavigator')
+  const counter = reachedFrom('screens/MerchantScreen')
+  expect(checks.filter(file => navigator.has(file))).toEqual(checks)
+  expect(counter.size).toBeGreaterThan(50)
+  expect(checks.filter(file => counter.has(file))).toEqual([])
 })
 
 describe('the exit (I2)', () => {
