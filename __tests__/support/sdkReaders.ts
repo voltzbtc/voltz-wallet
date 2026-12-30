@@ -27,8 +27,8 @@ const urlSafe = (text: string) =>
 
 /**
  * The URL a text the SDK does not read itself is sent to under this config, or undefined when it goes nowhere:
- * the SDK's own readers while they are on, then the app's, the first match winning (get_all_external_input_parsers
- * and parse_external_input).
+ * the SDK's own readers while they are on, then the app's (get_all_external_input_parsers), and of two that match,
+ * the one asked first (parse_external_input).
  */
 export function readerUrlFor(config: ReaderConfig, text: string): string | undefined {
   const readers = [
