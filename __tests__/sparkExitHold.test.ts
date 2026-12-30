@@ -34,6 +34,7 @@ import {
   sparkStopSpendsOnItsOwn,
   sparkConnectedWalletId,
   __forgetNameReadsForTests,
+  SHOP_CODE_READERS,
 } from '../src/wallet/spark'
 import { getActiveWalletId } from '../src/wallet/walletRegistry'
 import { domainFor } from '../src/wallet/lnurlDomainPref'
@@ -254,6 +255,14 @@ describe('leaf optimization while an exit is alive', () => {
     await saveExitPlan(planOf({ walletId: 'other' }))
     await connectSpark(MNEMONIC, 'other')
     expect(lastConfig().leafOptimizationConfig).toEqual({ autoEnabled: false, multiplicity: 1 })
+    await forgetExitPlan('other')
+  })
+
+  test('a live plan leaves the outside readers of a shop code as they are', async () => {
+    await saveExitPlan(planOf({ walletId: 'other' }))
+    await connectSpark(MNEMONIC, 'other')
+    expect(lastConfig().useDefaultExternalInputParsers).toBe(false)
+    expect(lastConfig().externalInputParsers).toEqual(SHOP_CODE_READERS)
     await forgetExitPlan('other')
   })
 

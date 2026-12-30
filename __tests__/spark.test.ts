@@ -104,6 +104,7 @@ import {
   sparkFollowSend,
   sparkSentRail,
   sparkAddEventListener,
+  SHOP_CODE_READERS,
 } from '../src/wallet/spark'
 import { ensureRegistered, getActiveWalletId } from '../src/wallet/walletRegistry'
 import { loadPassphraseFor } from '../src/wallet/seed'
@@ -1195,6 +1196,16 @@ describe('connect config', () => {
     expect(configOfLastConnect().preferSparkOverLightning).toBe(false)
 
     await connectSpark(MNEMONIC, 'primary')
+  })
+
+  // The SDK's own readers take any character for a dot of a shop's name (docs/trust-model.md).
+  test("asks the app's outside readers about a code it does not read, and none of the SDK's own", async () => {
+    for (const walletId of ['config-probe', 'primary']) {
+      await connectSpark(MNEMONIC, walletId)
+
+      expect(configOfLastConnect().useDefaultExternalInputParsers).toBe(false)
+      expect(configOfLastConnect().externalInputParsers).toEqual(SHOP_CODE_READERS)
+    }
   })
 
   test('opts into cross-chain sends and keeps the SDK slippage defaults', async () => {

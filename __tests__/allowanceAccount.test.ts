@@ -4,6 +4,7 @@ import { SdkBuilder, SdkEvent_Tags, connect } from '@breeztech/breez-sdk-spark-r
 import {
   ALLOWANCE_SYNC_WAIT_MS,
   LANDING_WAIT_MS,
+  SHOP_CODE_READERS,
   SparkConnectSuperseded,
   closeAllowanceAccount,
   connectActiveSpark,
@@ -267,6 +268,8 @@ describe('the instance it builds (I11)', () => {
     expect(built.config.privateEnabledDefault).toBe(false)
     expect((built.config.leafOptimizationConfig as { autoEnabled: boolean }).autoEnabled).toBe(false)
     expect(built.config.apiKey).toBe('test-spark-api-key')
+    expect(built.config.useDefaultExternalInputParsers).toBe(false)
+    expect(built.config.externalInputParsers).toEqual(SHOP_CODE_READERS)
   })
 
   test('the folder is kept out of backups before the SDK writes in it', async () => {

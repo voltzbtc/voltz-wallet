@@ -110,6 +110,7 @@ import {
   type RecoverFundsResponse,
   type CrossChainAddressDetails,
   type CrossChainRoutePair,
+  type ExternalInputParser,
   type LightningAddressInfo,
   type LnurlAuthRequestDetails,
   type LnurlPayRequestDetails,
@@ -549,8 +550,36 @@ function flatClaimCeiling(amountSat: bigint): MaxFee {
   return { onchain: new MaxOnchainFee.Fixed({ amount: amountSat }), proportionalPpm: undefined, fixedSats: undefined }
 }
 
+// The outside readers `parse` asks about text the SDK does not read itself, both at MoneyBadger, which turns
+// a South African shop's own code into a Lightning charge. They are the SDK's two
+// (DEFAULT_EXTERNAL_INPUT_PARSERS, core/src/models/mod.rs at 0.32.0) with every dot escaped, since a bare dot
+// takes any character and the whole text is sent to the host (docs/trust-model.md). An SDK upgrade reads that
+// list again (__tests__/shopCodeReaders.test.ts).
+export const SHOP_CODE_READERS: readonly ExternalInputParser[] = [
+  {
+    providerId: 'picknpay',
+    inputRegex: '(.*)(za\\.co\\.electrum\\.picknpay)(.*)',
+    parserUrl: 'https://cryptoqr.net/.well-known/lnurlp/<input>',
+  },
+  {
+    providerId: 'bootleggers',
+    inputRegex: '(.*)(wigroup\\.co|yoyogroup\\.co)(.*)',
+    parserUrl: 'https://cryptoqr.net/.well-known/lnurlw/<input>',
+  },
+]
+
+// What every instance starts from, the wallet's and the second account's.
+function baseConfig(): Config {
+  return {
+    ...defaultConfig(Network.Mainnet),
+    apiKey: getBreezSparkApiKey(),
+    useDefaultExternalInputParsers: false,
+    externalInputParsers: [...SHOP_CODE_READERS],
+  }
+}
+
 function buildConfig(lnurlDomain: string | undefined, exitHeld: boolean): Config {
-  const config = { ...defaultConfig(Network.Mainnet), apiKey: getBreezSparkApiKey() }
+  const config = baseConfig()
   // The optimizer swaps leaves after any payment (guide/optimize.html, swap_minimizing_leaves in
   // leaf_optimizer.rs), and a swap of a leaf an exit is spending wastes the fees paid for its steps. While
   // the wallet's exit is alive, or its plan cannot be read, it is off; the multiplicity stays as it was.
@@ -610,7 +639,7 @@ function buildConfig(lnurlDomain: string | undefined, exitHeld: boolean): Config
 // its invoices carry no Spark route hint, and the SDK does not turn private mode on at its first connect;
 // whether private mode is on is read at each opening instead (allowancePublic).
 function buildAllowanceConfig(): Config {
-  const config = { ...defaultConfig(Network.Mainnet), apiKey: getBreezSparkApiKey() }
+  const config = baseConfig()
   config.lnurlDomain = undefined
   config.privateEnabledDefault = false
   config.preferSparkOverLightning = false

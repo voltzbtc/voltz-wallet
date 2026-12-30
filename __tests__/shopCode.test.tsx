@@ -268,3 +268,11 @@ test('a till code in a lightning: link reaches the same review, without the sche
 
   expectReview(tree)
 })
+
+test('a text that only resembles the name of a till code asks no one, and is not recognised', async () => {
+  const tree = await scan(TILL_CODE.replace(NAME, NAME.replace(/\./g, '-')))
+
+  expect(asked).toEqual([])
+  expect(mockPopTo).not.toHaveBeenCalled()
+  expect(texts(tree)).toContain(i18n.t('errors.invalidInput'))
+})
