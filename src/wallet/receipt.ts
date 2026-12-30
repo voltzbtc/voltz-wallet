@@ -1,7 +1,7 @@
 import { sha256 } from '@noble/hashes/sha2.js'
 import { create } from 'qrcode'
 import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js'
-import { holdDirection, holdFigure, holdName, opensRTL } from '../i18n/direction'
+import { holdDirection, holdFigure, holdName, opensRTL, withoutIsolates } from '../i18n/direction'
 import { withUnit, formatSats } from './amount'
 import { formatFiat, localizeAmount } from './fiat'
 import { formatDate, formatTime, type DateTimePrefs } from './history'
@@ -366,9 +366,10 @@ export function receiptQrNote(kind: ReceiptQrKind, t: Translate): string {
 }
 
 // The text that goes beside the image, or alone: the same lines, then the page to check, so whoever
-// receives it can verify the payment.
+// receives it can verify the payment. It leaves the app, so `t` is the one asData gives and a figure held for the
+// image is written without its isolates.
 export function receiptText(receipt: Receipt, t: Translate): string {
-  const lines = [receiptTitle(receipt, t), receipt.amount]
+  const lines = [receiptTitle(receipt, t), withoutIsolates(receipt.amount)]
   if (receipt.counter?.shopLine) {
     lines.unshift(receipt.counter.shopLine)
   }
@@ -376,7 +377,7 @@ export function receiptText(receipt: Receipt, t: Translate): string {
     lines.unshift(receipt.counter.shop)
   }
   for (const row of receipt.rows) {
-    lines.push(line(receiptRowLabel(row.key, t), row.value, t))
+    lines.push(line(receiptRowLabel(row.key, t), withoutIsolates(row.value), t))
   }
   for (const id of receipt.ids) {
     lines.push(line(receiptIdLabel(id.key, t), id.value, t))

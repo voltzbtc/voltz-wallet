@@ -3,7 +3,7 @@ import ReactTestRenderer from 'react-test-renderer'
 import { Linking, Platform, ScrollView, Share, Text, TextInput } from 'react-native'
 import fs from 'fs'
 import path from 'path'
-import '../src/i18n'
+import i18n from '../src/i18n'
 import { WithdrawalSection } from '../src/components/WithdrawalSection'
 import { Sheet } from '../src/components/Sheet'
 import { sparkSignMessage } from '../src/wallet/spark'
@@ -560,6 +560,26 @@ describe('the confirmation and the receipt', () => {
     expect(message).toContain(fill(w.receiptRef!, { ref: SATS_REF }))
     expect(message).toContain(w.receiptSats)
     share.mockRestore()
+  })
+
+  test.each(['ar', 'he', 'ur'])('and in %s it is held on screen and plain in what is saved', async lng => {
+    await i18n.changeLanguage(lng)
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' } as never)
+    try {
+      lists = [[purchase({ subject: '21', paymentRef: SATS_REF, channel: 'sats', transactionId: undefined })]]
+      withdrawAnswer = () => receipt({ paymentRef: SATS_REF, channel: 'sats', transactionId: undefined })
+      const tree = await render()
+      expect(texts(tree).join('\n')).toContain('\u206821@usevoltz.app\u2069')
+      await press(tree, i18n.t('withdrawal.row'))
+      await press(tree, i18n.t('withdrawal.confirm'))
+      await press(tree, i18n.t('withdrawal.saveReceipt'))
+      const message = (share.mock.calls[0]![0] as { message: string }).message
+      expect(message).toContain('21@usevoltz.app')
+      expect(message).not.toMatch(/[\u200E\u200F\u2066-\u2069]/)
+    } finally {
+      share.mockRestore()
+      await i18n.changeLanguage('en-US')
+    }
   })
 })
 

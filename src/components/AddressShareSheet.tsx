@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native'
 import type Svg from 'react-native-svg'
 import { useTranslation } from 'react-i18next'
+import { asData } from '../i18n/direction'
 import { answerWithin } from '../wallet/answerWithin'
 import { cardExportSize, shareAddressText, shareCardImage } from '../wallet/addressCard'
 import { payLinkFor } from '../wallet/lnaddress'
@@ -79,7 +80,7 @@ export function AddressShareSheet({ card, onClose, mayShare }: Props): React.JSX
     if (!png) {
       throw new Error('card not drawn')
     }
-    await shareCardImage(png, message, t('receive.lnShareTitle'))
+    await shareCardImage(png, message, asData(t)('receive.lnShareTitle'))
   }
 
   function press(asImage: boolean): void {

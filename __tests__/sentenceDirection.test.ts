@@ -242,6 +242,8 @@ const NATIVE_LETTER = /(?=\p{L})[\u0590-\u08FF]/u
 const MONEY = ['amount', 'price', 'min', 'max', 'fee', 'sats', 'change', 'fiat', 'limit', 'limitNow', 'sent']
 const isPush = (key: string) => key.startsWith('push.')
 const CSV_CELL = /^history\.export\.(quotedOutgoing|unknownOutgoing|conversionInPayment|refundOfSend|refundedSend|notReturned)$/
+// Shared, and copied from its first character by whoever gets it.
+const INVITATION = /^receive\.lnShareMessage(Link)?$/
 
 // Each line of a file with its placeholders filled every way: a name in Latin letters, one in the language's own
 // and a number, each beside money that reads one way, the other and by a word.
@@ -276,7 +278,7 @@ describe('a line of a right-to-left language', () => {
     for (const { key, template, values } of everyFilled(file)) {
       const line = i18n.t(key, values)
       const loose = i18n.t(key, { ...values, applyPostProcessor: false })
-      const own = NATIVE_LETTER.test(template) && !isPush(key) && !CSV_CELL.test(key)
+      const own = NATIVE_LETTER.test(template) && !isPush(key) && !CSV_CELL.test(key) && !INVITATION.test(key)
       const turned = own && !opensRTL(loose)
       if (line !== holdAmountsInLine(turned ? RLM + loose : loose, values)) {
         wrong.push([key, line])

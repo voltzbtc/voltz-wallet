@@ -790,6 +790,33 @@ describe('an amount carried to another route', () => {
     expect(texts(tree)).toContain(i18n.t('receive.belowMin', { min: '20 USDC' }))
   })
 
+  // Urdu opens this line with the network's name, so the drawn one takes a mark that the shared one must not carry.
+  test('in Urdu the line it hands to be shared opens with what is read', async () => {
+    jest.mocked(sparkListReceiveRoutes).mockResolvedValue([TRON, HIGH_USDT])
+    const onShareable = jest.fn()
+    let tree!: ReactTestRenderer.ReactTestRenderer
+    await ReactTestRenderer.act(async () => {
+      tree = ReactTestRenderer.create(<StableReceivePanel coin="USDT" onShareable={onShareable} />)
+    })
+    mounted = tree
+    await flush()
+    await enterAmount(tree, 5)
+    try {
+      await ReactTestRenderer.act(async () => {
+        await i18n.changeLanguage('ur')
+      })
+      const text = onShareable.mock.lastCall![0] as string
+      expect(text).toContain(quote().address)
+      expect(text).not.toMatch(/[\u200E\u200F\u2066-\u2069]/)
+      const spoken = tree.root.findAll(n => typeof n.props.label === 'string').map(n => n.props.label as string)
+      expect(spoken.some(label => label.startsWith(`\u200F${text.split('\n')[0]}`))).toBe(true)
+    } finally {
+      await ReactTestRenderer.act(async () => {
+        await i18n.changeLanguage('en-US')
+      })
+    }
+  })
+
   // The landed quote's address is for the previous network, so the share is taken back with the QR.
   test('a landed quote on the old network is taken from the share by the refusal', async () => {
     jest.mocked(sparkListReceiveRoutes).mockResolvedValue([TRON, HIGH_USDT])

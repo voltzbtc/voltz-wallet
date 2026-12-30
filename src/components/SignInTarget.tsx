@@ -1,6 +1,7 @@
 import React from 'react'
 import { StyleSheet, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
+import { holdName } from '../i18n/direction'
 import type { LnurlAuthAction } from '../wallet/lnurlAuth'
 import { hasPunycodeLabel } from '../wallet/lnurlAuth'
 import type { PhotoCrop } from '../wallet/photoCrop'
@@ -120,7 +121,7 @@ export function SignInFacts({ domain, wallet = null }: FactsProps): React.JSX.El
           </Txt>
         </Row>
         {wallet && (
-          <View accessible accessibilityLabel={t('common.twoLabels', { first: t('login.with'), second: wallet.name })}>
+          <View accessible accessibilityLabel={t('common.twoLabels', { first: t('login.with'), second: holdName(wallet.name) })}>
             <Row pad="default" spread gap="md">
               <Txt role="body" tone="muted">
                 {t('login.with')}

@@ -3,6 +3,7 @@ import { AppState, BackHandler, Platform, ScrollView, StyleSheet, View, type Tex
 import QRCode from 'react-native-qrcode-svg'
 import type Svg from 'react-native-svg'
 import { useTranslation } from 'react-i18next'
+import { asData } from '../i18n/direction'
 import VoltzWordmark from '../assets/voltz-text.svg'
 import { BackButton } from '../components/BackHeader'
 import { FooterAnswer, Screen } from '../components/Screen'
@@ -751,14 +752,15 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
       }
       // Read with the file written, right before the sheet, since a phone can be locked in between.
       const mayOpen = async (): Promise<boolean> => live() && (await offersNow()).send && live()
-      const text = receiptText(receipt, t)
+      const said = asData(t)
+      const text = receiptText(receipt, said)
       if (as === 'photo') {
-        await shareCardImage(png, text, t('receipt.share'), RECEIPT_PREFIX, mayOpen)
+        await shareCardImage(png, text, said('receipt.share'), RECEIPT_PREFIX, mayOpen)
         return null
       }
       const file = await writeReceiptPdf(png, receiptPdfName(madeAtMs(record)))
       if (await mayOpen()) {
-        await sharePdfFile(file, text, t('receipt.share'), receiptTitle(receipt, t))
+        await sharePdfFile(file, text, said('receipt.share'), receiptTitle(receipt, said))
       }
       return null
     })
