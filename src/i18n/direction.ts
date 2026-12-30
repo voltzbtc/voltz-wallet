@@ -167,3 +167,47 @@ export function holdAmountsInLine(line: string, values: Readonly<Record<string, 
 export function holdFigure(figure: string): string {
   return opensRTL(figure) ? holdDirection(figure) : figure
 }
+
+// Groups of digits, one in parentheses as an area code is, with what a phone or a tax number puts between them.
+const GROUPS = /\+?(?:\(\+?\d+\)|\d+)(?:[\s./-]*(?:\(\d+\)|\d+))*/g
+const OPENS_A_PHONE = /^[+(0]/
+const ONE_GROUP = /^\d+$/
+
+// Where a phone opens inside a run of groups, after a space or a slash: at a country code, an area code in
+// parentheses or a zero. Three zeros open the branch of a tax number. A zero after a slash can be a month, so there
+// a group as long as a phone's has to follow it.
+const PHONE_AFTER = /[\s/](?=\+\d|\(\+?\d)|\s(?=0(?!00)\d)|\/(?=0(?!00)\d+\s\d{3})/
+const WITHOUT_SPACE = /\d+(?:[./-]\d+)+/g
+
+const holdLTR = (text: string): string => `${LTR_ISOLATE}${text}${POP_ISOLATE}`
+
+// A right-to-left line the person typed, with each number written in groups held left to right. The algorithm lays
+// the groups out from the last to the first, so `03 123 4567` reads `4567 123 03`, which is no phone or another
+// one. A run of groups that opens as a phone does, or has no space, is held whole. Any other can be a house number
+// before a phone, so it is held from where the phone opens to its end, and what stands before is left in the
+// line's own order. Arabic-Indic digits stay as typed, since their groups run right to left inside an isolate too.
+// Only for what is drawn, as holdName.
+export function holdNumbers(line: string): string {
+  return line.replace(GROUPS, run => {
+    if (ONE_GROUP.test(run)) {
+      return run
+    }
+    if (OPENS_A_PHONE.test(run) || !/\s/.test(run)) {
+      return holdLTR(run)
+    }
+    const at = run.search(PHONE_AFTER)
+    const before = (at < 0 ? run : run.slice(0, at + 1)).replace(WITHOUT_SPACE, holdLTR)
+    return at < 0 ? before : before + holdLTR(run.slice(at + 1))
+  })
+}
+
+// One phone, which ends where the next one begins. The groups of a phone that opens with another digit cannot be
+// told from a house number before a phone.
+const EACH_PHONE =
+  /(^|\D)((?:\+\d{1,3}[\s.-]?(?:\(\d+\)[\s.-]?)?|\(\+?\d+\)[\s.-]?|0(?!00))\d+(?:[\s.-]\d+)*)/g
+
+// A line the person typed with the spaces inside each phone made unbreakable, for what is wrapped before it is
+// drawn.
+export function joinPhones(line: string): string {
+  return line.replace(EACH_PHONE, (_, before: string, phone: string) => before + phone.replace(/\s/g, '\u00A0'))
+}

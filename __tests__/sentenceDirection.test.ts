@@ -1,6 +1,6 @@
 import i18n from 'i18next'
 import '../src/i18n'
-import { holdAmountsInLine, holdDirection, opensRTL } from '../src/i18n/direction'
+import { holdAmountsInLine, holdDirection, holdNumbers, joinPhones, opensRTL } from '../src/i18n/direction'
 import { LANGUAGES, isRTL } from '../src/i18n/languages'
 import ar from '../src/i18n/locales/ar.json'
 import he from '../src/i18n/locales/he.json'
@@ -228,3 +228,62 @@ test.each(LANGUAGES.map(language => language.code).filter(code => !isRTL(code)))
     }
   },
 )
+
+// Loose, the last group comes first in a right-to-left line, on CoreText.
+describe('a number in groups, in a line the person typed', () => {
+  test.each([
+    ['רחוב הרצל 21, ', '03 123 4567'],
+    ['רחוב הרצל 21, ', '(03) 123-4567'],
+    ['رقم 21، ', '+966 11 212 3456'],
+    ['رقم 21، ', '+966(11)2123456'],
+    ['رقم 21، ', '011-212-3456'],
+    ['رقم 21، ', '+966112123456'],
+    ['ע.מ. ', '51-212121-0'],
+  ])('%s%s keeps its groups in order', (before, number) => {
+    expect(holdNumbers(before + number)).toBe(before + wholeLTR(number))
+    expect(holdNumbers(`${number}, ${before}`)).toBe(`${wholeLTR(number)}, ${before}`)
+  })
+
+  test('one with a single group, and groups that may be two numbers, stay as typed', () => {
+    for (const line of ['רחוב הרצל 21', 'רחוב הרצל 21 (קומה 2)', 'רחוב הרצל 21 23', 'شارع 21 2121212', 'رقم ٠١١ ٢١٢ ٣٤٥٦', '21, 22', '']) {
+      expect(holdNumbers(line)).toBe(line)
+      expect(joinPhones(line)).toBe(line)
+    }
+  })
+
+  // The run opens with the house number, which is no phone.
+  test.each([
+    ['רחוב הרצל 21 ', '03 212 1212', ''],
+    ['רחוב הרצל 21 ', '(03) 212 1212', ' קומה 2'],
+    ['רחוב הרצל 21 ', '03-2121212/3', ''],
+    ['רחוב הרצל 21 ', '03 212 1212 / 052 212 1212', ''],
+    ['רחוב הרצל 21/', '052 212 1212', ''],
+    ['רחוב הרצל 21/', '(03) 212 1212', ''],
+    ['شارع 21 ', '+966 11 212 1212', ''],
+    ['شارع الحمرا 21 ', '03/212121', ''],
+    ['شارع الحمرا 21 - ', '01/212121', ''],
+  ])('a phone right after a house number is held to its end, apart from it: %s%s', (before, phone, after) => {
+    expect(holdNumbers(before + phone + after)).toBe(before + wholeLTR(phone) + after)
+  })
+
+  test('a month after a slash opens no phone', () => {
+    expect(holdNumbers('יום 10/02 21')).toBe(`יום ${wholeLTR('10/02')} 21`)
+  })
+
+  test('a tax number and a phone with only a space between them are held one by one', () => {
+    expect(holdNumbers('עוסק 21.212/21 03 212 1212')).toBe(`עוסק ${wholeLTR('21.212/21')} ${wholeLTR('03 212 1212')}`)
+  })
+
+  test('the groups of each phone are joined, and nothing else of the line is', () => {
+    const joined = (line: string) => joinPhones(line).replaceAll('\u00A0', '~')
+    expect(joined('Rua 21, (21) 92121 2121, sala 21')).toBe('Rua 21, (21)~92121~2121, sala 21')
+    expect(joined('Rua 21 (21) 2121-2121')).toBe('Rua 21 (21)~2121-2121')
+    expect(joined('(11) 2121-2121 / (11) 92121-2121')).toBe('(11)~2121-2121 / (11)~92121-2121')
+    expect(joined('(11) 2121-2121/(11) 92121-2121')).toBe('(11)~2121-2121/(11)~92121-2121')
+    expect(joined('+49 30 212121 +44 (20) 2121 2121')).toBe('+49~30~212121 +44~(20)~2121~2121')
+    expect(joined('01 21 21 21 21 - 06 21 21 21 21')).toBe('01~21~21~21~21 - 06~21~21~21~21')
+    expect(joined('21.212/0001-21 21 2121-2121')).toBe('21.212/0001-21 21 2121-2121')
+    // Its zeros stand inside a number, and open none.
+    expect(joined('Rua 2100 21')).toBe('Rua 2100 21')
+  })
+})

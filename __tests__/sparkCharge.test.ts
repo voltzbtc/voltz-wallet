@@ -33,6 +33,7 @@ const fieldsOf = (value: unknown): Record<string, unknown> =>
   (value as { fields: Record<string, unknown> }).fields
 
 const HASH = '21'.repeat(32)
+const PREIMAGE = 'c0'.repeat(32)
 const MADE_AT = 1_796_750_100
 
 const lightning = (invoice: string, over: Record<string, unknown> = {}) => ({
@@ -43,7 +44,7 @@ const lightning = (invoice: string, over: Record<string, unknown> = {}) => ({
   fees: 0n,
   timestamp: BigInt(MADE_AT),
   method: 0,
-  details: { tag: 'Lightning', inner: { invoice, htlcDetails: { paymentHash: HASH, preimage: 'c0'.repeat(32), status: 2 } } },
+  details: { tag: 'Lightning', inner: { invoice, htlcDetails: { paymentHash: HASH, preimage: PREIMAGE, status: 2 } } },
   ...over,
 })
 
@@ -103,6 +104,7 @@ describe('what a record says of a charge', () => {
       invoice: 'lnbc1a',
       amountSat: 7852,
       paymentHash: HASH,
+      preimage: PREIMAGE,
       madeAt: MADE_AT,
     })
   })
@@ -118,6 +120,7 @@ describe('what a record says of a charge', () => {
       invoice: 'lnbc1a',
       amountSat: 7852,
       paymentHash: null,
+      preimage: null,
       madeAt: MADE_AT,
     })
   })
@@ -128,13 +131,22 @@ describe('what a record says of a charge', () => {
     expect(record).toMatchObject({ completed: true, invoice: 'lnbc1a' })
   })
 
-  test('a pending one is not completed', () => {
-    expect(chargeRecordOf(lightning('lnbc1a', { status: PaymentStatus.Pending }) as never).completed).toBe(false)
+  // The SDK's pending record of a charge carries the preimage before the money is in.
+  test.each([PaymentStatus.Pending, PaymentStatus.Failed])('one of status %s is not completed and hands on no preimage', status => {
+    const record = chargeRecordOf(lightning('lnbc1a', { status }) as never)
+    expect(record.completed).toBe(false)
+    expect(record.preimage).toBeNull()
+  })
+
+  test.each([[undefined], ['']])('a receive whose preimage reads %p still completes its invoice, with none', preimage => {
+    const details = { tag: 'Lightning', inner: { invoice: 'lnbc1a', htlcDetails: { paymentHash: HASH, preimage, status: 2 } } }
+    const record = chargeRecordOf(lightning('lnbc1a', { details }) as never)
+    expect(record).toMatchObject({ completed: true, invoice: 'lnbc1a', paymentHash: HASH, preimage: null })
   })
 
   test('a Spark transfer names no invoice', () => {
     const spark = lightning('x', { details: { tag: 'Spark', inner: { invoiceDetails: undefined } } })
-    expect(chargeRecordOf(spark as never)).toMatchObject({ invoice: null, paymentHash: null })
+    expect(chargeRecordOf(spark as never)).toMatchObject({ invoice: null, paymentHash: null, preimage: null })
   })
 
   test('a send is a send', () => {
@@ -173,6 +185,7 @@ describe('watching charges', () => {
         invoice: 'lnbc1shown',
         amountSat: 7852,
         paymentHash: HASH,
+        preimage: PREIMAGE,
         madeAt: MADE_AT,
       },
     ])
@@ -219,6 +232,7 @@ describe('reading the history for charges', () => {
         invoice: 'lnbc1a',
         amountSat: 7852,
         paymentHash: HASH,
+        preimage: PREIMAGE,
         madeAt: MADE_AT,
       },
     ])

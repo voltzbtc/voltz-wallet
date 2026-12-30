@@ -953,3 +953,57 @@ test('the custody line promises no return of a conversion', () => {
       'movimenta seus fundos. Enquanto uma conversão acontece, esse valor fica com a Flashnet.',
   )
 })
+
+// Beside a receipt's QR nothing says the invoice was paid: the page behind it checks that the preimage is the
+// invoice's own, and whoever makes an invoice has that preimage before anyone pays. The forms of "paid" in
+// each language, which its own word on the Paid screen has to be one of.
+const PAID: Record<string, RegExp> = {
+  en: /(?<!\p{L})paid(?!\p{L})/iu,
+  pt: /(?<!\p{L})(?:pag[oa]s?|quitad[oa]s?)(?!\p{L})/iu,
+  es: /(?<!\p{L})pagad[oa]s?(?!\p{L})/iu,
+  fr: /(?<!\p{L})(?:payée?s?|réglée?s?)(?!\p{L})/iu,
+  de: /bezahlt|beglichen/iu,
+  it: /(?<!\p{L})(?:pagat|saldat)[oaie](?!\p{L})/iu,
+  pl: /(?:za|o)płacon|uiszczon/iu,
+  ru: /(?:о|у|за)плачен/iu,
+  tr: /öden(?:di|miş)/iu,
+  id: /(?<!\p{L})(?:lunas|dibayar|terbayar)/iu,
+  vi: /đã (?:được )?(?:thanh toán|trả)/iu,
+  ja: /支払い?済|支払いました|支払われ|決済済/u,
+  ko: /(?:결제|지불) ?(?:완료|됨|했|되었)/u,
+  zh: /已(?:付|支付|結清|结清|繳|缴)|(?:付款|支付)(?:成功|完成)/u,
+  th: /(?:ชำระ|จ่าย)(?:เงิน)?(?:แล้ว|สำเร็จ)/u,
+  ar: /تم (?:الدفع|السداد)|مدفوع|دُفع/u,
+  he: /שול[םמ]|נפרע/u,
+  hi: /भुगतान (?:हो|किया|हुआ)|चुका/u,
+  ur: /ادا (?:ہو|شدہ|کر|کی)|ادائیگی (?:ہو|مکمل)/u,
+}
+const BESIDE_QR = ['receipt.proof', 'receipt.qrProof', 'receipt.compare']
+
+test.each(codes)('%s says nothing was paid beside a receipt’s QR', code => {
+  const strings = load(code)
+  const paid = PAID[language(code)]
+  expect(strings['merchant.paid']).toMatch(paid)
+  for (const key of BESIDE_QR) {
+    expect([key, strings[key]]).toEqual([key, expect.not.stringMatching(paid)])
+  }
+})
+
+// The one name for the proof that wallets have in common, in Latin letters in every language.
+test.each(codes)('%s names the proof of a receipt by the word preimage too', code => {
+  expect(load(code)['receipt.proof']).toMatch(/[(（]preimage[)）]$/i)
+})
+
+// Two invoices can share one hash and ask for different amounts, so a customer who finds the preimage alone in
+// the wallet that paid knows nothing of how much was paid. The line asks for both, and the word between them is
+// "and", never "or".
+const AND: Record<string, string> = {
+  en: ' and ', pt: ' e ', es: ' y ', fr: ' et ', de: ' und ', it: ' e ', pl: ' i ', ru: ' и ', tr: ' ve ', id: ' dan ',
+  vi: ' và ', ja: ' と ', ko: '와 ', zh: '和', th: ' และ', ar: ' و', he: ' ו', hi: ' और ', ur: ' اور ',
+}
+
+test.each(codes)('%s has a customer compare the preimage and the amount in sats', code => {
+  const line = load(code)['receipt.compare']
+  const [, between] = line.match(/preimage(.*)sats/i) ?? []
+  expect([line, between]).toEqual([line, expect.stringContaining(AND[language(code)]!)])
+})

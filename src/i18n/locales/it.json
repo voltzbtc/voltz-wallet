@@ -1605,9 +1605,11 @@
     "output": "Output",
     "tokenTx": "Hash della transazione",
     "checkAt": "Verifica su",
-    "qrProof": "Il QR contiene la fattura e la prova di pagamento.",
+    "proof": "Prova (preimage)",
+    "qrProof": "Scansiona per verificare la prova.",
     "qrMempool": "Il QR apre la transazione su mempool.space.",
     "qrSparkscan": "Il QR apre la transazione su Sparkscan.",
+    "compare": "Controlla nel tuo wallet la preimage e l'importo in sats.",
     "notTax": "Non è un documento fiscale."
   },
   "street": {
@@ -1735,6 +1737,7 @@
     "introPinAndroid": "Per tenere il telefono su questa schermata, attiva il blocco su schermo nelle impostazioni di sicurezza del telefono.",
     "receipts": "Ricevute",
     "shopName": "Nome del negozio sulla ricevuta",
+    "shopLine": "Indirizzo, telefono o partita IVA",
     "shopNameOptional": "Facoltativo",
     "phoneScreens": "Consenti al banco di aprire le schermate di stampa e condivisione del telefono",
     "phoneScreensIos": "Queste schermate mostrano le app, i file e i contatti del tuo telefono a chi lo tiene in mano. Restano chiuse mentre Accesso guidato è attivo. Una stampante scelta qui stampa senza aprirle.",

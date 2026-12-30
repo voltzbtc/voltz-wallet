@@ -702,7 +702,8 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
 
   // Built at a press and not with Paid, so nothing it needs can hold Paid back or take it down.
   function receiptOf(paid: PaidPhase): Receipt {
-    const receipt = chargeReceiptFor(paid.charge, paid.record, prefsNow.current, t, deviceDateTimePrefs())
+    const locale = { ...deviceDateTimePrefs(), language: i18n.language }
+    const receipt = chargeReceiptFor(paid.charge, paid.record, prefsNow.current, t, locale)
     if (receipt === null) {
       throw new Error('no receipt for this charge')
     }

@@ -22,6 +22,7 @@ import {
   type ReceiptQrKind,
   type ReceiptRowKey,
 } from '../src/wallet/receipt'
+import { NO_RECEIPT_PREFS } from '../src/wallet/settings'
 
 // The images the app hands out are drawn by react-native-svg, which places each letter by itself unless
 // the line carries an `inlineSize`. The scripts whose letters join, reorder or stack come out wrong that
@@ -47,6 +48,7 @@ function viewIn(shop: string | null = null): ReceiptCardView {
     rows: ROWS.map(key => ({ label: receiptRowLabel(key, t), value: 'seunome@usevoltz.app' })),
     ids: IDS.map(key => ({ label: receiptIdLabel(key, t), value: HASH })),
     qr: { payload: 'https://mempool.space/tx/21', level: 'M', note: receiptQrNote('proof', t) },
+    compare: t('receipt.compare'),
     footnote: t('receipt.notTax'),
   }
 }
@@ -129,7 +131,7 @@ describe('the three cards, in every language', () => {
         const said = (part: string): string => lines.filter(line => line.part === part).map(line => line.text).join(' ')
         expect(said('title')).toBe(t('receipt.counterTitle'))
         expect(said('label')).toBe([...ROWS.map(key => receiptRowLabel(key, t)), ...IDS.map(key => receiptIdLabel(key, t))].join(' '))
-        expect(said('note')).toBe(receiptQrNote(kind, t))
+        expect(said('note')).toBe(`${receiptQrNote(kind, t)} ${t('receipt.compare')}`)
         expect(said('footnote')).toBe(t('receipt.notTax'))
       }
     },
@@ -236,9 +238,10 @@ describe('a line', () => {
 describe('the direction a line reads in', () => {
   test('is the language’s for what the app says, even opening with a Latin word', async () => {
     await speak('ur')
-    const note = t('receipt.qrProof')
+    const note = receiptQrNote('mempool', t)
     expect(note).toMatch(/^QR /)
-    const lines = linesOf(<ReceiptCard view={viewIn()} width={280} label="receipt" />)
+    const view = viewIn()
+    const lines = linesOf(<ReceiptCard view={{ ...view, qr: { ...view.qr!, note } }} width={280} label="receipt" />)
     expect(lines.map(line => line.text)).toContain(RLM + note)
     const invite = t('receive.lnShareInvite')
     const card = linesOf(<AddressCard address="seunome@usevoltz.app" qrValue="LNURL1" invite={invite} size={280} label="card" />)
@@ -259,6 +262,23 @@ describe('the direction a line reads in', () => {
     expect(lines.length).toBeGreaterThan(1)
     expect(lines.map(line => line.rtl)).toEqual(lines.map(() => true))
     expect(lines.some(line => !opensRTL(line.text))).toBe(true)
+  })
+
+  // Loose, `03 123 4567` reads `4567 123 03` there.
+  test('of the shop’s line is its own, with a phone in it held left to right', () => {
+    const shopLine = (text: string) =>
+      paperReceiptLayout({ ...viewIn(), shopLine: text }).lines.filter(line => line.part === 'shopLine')
+    expect(shopLine('רחוב הרצל 21, 03 123 4567')).toMatchObject([
+      { rtl: true, text: 'רחוב הרצל 21, \u206603 123 4567\u2069' },
+    ])
+    const long = shopLine('رقم 21، شارع الملك عبد العزيز، حي العليا، 011 212 3456')
+    expect(long).toHaveLength(2)
+    expect(long.map(line => [line.rtl, line.text])).toEqual([
+      [true, expect.not.stringMatching(/[\u2066-\u2069]/)],
+      [true, expect.stringMatching(/\u2066011 212 3456\u2069$/)],
+    ])
+    // In a line that reads left to right the groups stand in order.
+    expect(shopLine('Herzl 21, 03 123 4567')).toMatchObject([{ rtl: false, text: 'Herzl 21, 03 123 4567' }])
   })
 
   test('follows the first strong letter, past figures, marks of width none and what an isolate holds', () => {
@@ -296,8 +316,8 @@ describe('a symbol that mixes letters and signs, on a charge’s receipt', () =>
     await speak(code)
     configureFiatFormats(COINS, code)
     const charge = newCharge('lnbc21', 7852, { typed: '21.00', currency, rate: 267449 }, 0)
-    const paid = { direction: 'receive', completed: true, invoice: 'lnbc21', amountSat: 7853, paymentHash: HASH, madeAt: null } as const
-    const receipt = chargeReceiptFor(charge, paid, { shopName: null }, t, { locale: code, use24Hour: true })!
+    const paid = { direction: 'receive', completed: true, invoice: 'lnbc21', amountSat: 7853, paymentHash: HASH, preimage: null, madeAt: null } as const
+    const receipt = chargeReceiptFor(charge, paid, NO_RECEIPT_PREFS, t, { locale: code, use24Hour: true, language: code })!
     const view = { ...viewIn(), amount: receipt.amount, rows: receipt.rows.map(({ key, value }) => ({ label: receiptRowLabel(key, t), value })) }
     const drawn = linesOf(<PaperReceipt view={view} width={384} mark="brand" label="receipt" />).map(line => line.text)
     const price = receipt.rows.find(row => row.key === 'priceUsed')!.value

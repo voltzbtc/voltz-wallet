@@ -1585,9 +1585,11 @@
     "output": "Çıktı",
     "tokenTx": "İşlem hash’i",
     "checkAt": "Kontrol et",
-    "qrProof": "QR kodu faturayı ve ödeme kanıtını içerir.",
+    "proof": "Kanıt (preimage)",
+    "qrProof": "Kanıtı kontrol etmek için tarayın.",
     "qrMempool": "QR kodu işlemi mempool.space’te açar.",
     "qrSparkscan": "QR kodu işlemi Sparkscan’de açar.",
+    "compare": "Cüzdanınızda preimage ve sats tutarını kontrol edin.",
     "notTax": "Vergi belgesi değildir."
   },
   "street": {
@@ -1715,6 +1717,7 @@
     "introPinAndroid": "Telefonu bu ekranda tutmak için telefonun güvenlik ayarlarından uygulama sabitlemeyi açın.",
     "receipts": "Makbuzlar",
     "shopName": "Makbuzdaki mağaza adı",
+    "shopLine": "Adres, telefon veya vergi numarası",
     "shopNameOptional": "İsteğe bağlı",
     "phoneScreens": "Tezgâhta telefonun yazdırma ve paylaşma ekranlarının açılmasına izin ver",
     "phoneScreensIos": "Bu ekranlar telefonunuzdaki uygulamaları, dosyaları ve kişileri onu elinde tutan kişiye gösterir. Rehberli Erişim açıkken kapalı kalırlar. Burada seçilen yazıcı bu ekranları açmadan yazdırır.",

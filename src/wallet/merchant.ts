@@ -352,8 +352,9 @@ export function watchedSince(charges: readonly Charge[]): number | null {
 
 /**
  * What a payment record says that bears on a charge. `invoice` is the BOLT11 of a Lightning record and
- * null for every other kind, `completed` is the record's own status. The hash and the time are the
- * receipt's alone: a record that lacks one still pays its charge, and the receipt leaves that line out.
+ * null for every other kind, `completed` is the record's own status. The hash, the preimage and the time
+ * are the receipt's alone: a record that lacks one still pays its charge, and the receipt leaves that line
+ * out.
  */
 export type ChargeRecord = {
   direction: 'receive' | 'send'
@@ -361,6 +362,8 @@ export type ChargeRecord = {
   invoice: string | null
   amountSat: number
   paymentHash: string | null
+  /** Null until the record is completed. The SDK's pending record already carries one. */
+  preimage: string | null
   /** Unix seconds the payment was made at. */
   madeAt: number | null
 }

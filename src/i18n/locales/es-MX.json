@@ -1605,9 +1605,11 @@
     "output": "Salida",
     "tokenTx": "Hash de la transacción",
     "checkAt": "Verificar en",
-    "qrProof": "El QR contiene la factura y la prueba de pago.",
+    "proof": "Prueba (preimage)",
+    "qrProof": "Escanea para verificar la prueba.",
     "qrMempool": "El QR abre la transacción en mempool.space.",
     "qrSparkscan": "El QR abre la transacción en Sparkscan.",
+    "compare": "Verifica en tu cartera la preimage y el monto en sats.",
     "notTax": "No es un documento fiscal."
   },
   "street": {
@@ -1735,6 +1737,7 @@
     "introPinAndroid": "Para dejar el teléfono fijo en esta pantalla, activa la fijación de pantalla en los ajustes de seguridad del teléfono.",
     "receipts": "Comprobantes",
     "shopName": "Nombre de la tienda en el comprobante",
+    "shopLine": "Dirección, teléfono o RFC",
     "shopNameOptional": "Opcional",
     "phoneScreens": "Permitir que en el mostrador se abran las pantallas de imprimir y compartir del teléfono",
     "phoneScreensIos": "Estas pantallas muestran las apps, los archivos y los contactos de tu teléfono a quien lo tenga. Se quedan cerradas mientras Acceso guiado está activado. Una impresora elegida aquí imprime sin ellas.",
